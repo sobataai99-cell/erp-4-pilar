@@ -107,7 +107,7 @@ export default async function DashboardPage() {
           <ul className="space-y-3 px-5 py-4 text-sm">
             <li className="flex items-center justify-between gap-2">
               <span className="text-slate-600">Pesanan belum selesai</span>
-              <Link href="/marketing/sales-orders" className="font-bold text-blue-700 hover:underline">
+              <Link href="/marketing/sales-orders" className="font-bold text-blue-800 hover:underline">
                 {soBelum.length} SO
               </Link>
             </li>
@@ -119,25 +119,25 @@ export default async function DashboardPage() {
             </li>
             <li className="flex items-center justify-between gap-2">
               <span className="text-slate-600">Work order berjalan</span>
-              <Link href="/produksi/work-orders" className="font-bold text-blue-700 hover:underline">
+              <Link href="/produksi/work-orders" className="font-bold text-blue-800 hover:underline">
                 {woBerjalan.length} WO
               </Link>
             </li>
             <li className="flex items-center justify-between gap-2">
               <span className="text-slate-600">Cuti menunggu approval</span>
-              <Link href="/hr/attendance" className="font-bold text-blue-700 hover:underline">
+              <Link href="/hr/attendance" className="font-bold text-blue-800 hover:underline">
                 {cutiMenunggu.length} pengajuan
               </Link>
             </li>
             <li className="flex items-center justify-between gap-2">
               <span className="text-slate-600">Kehadiran {latestDate || "hari ini"}</span>
-              <Link href="/hr/attendance" className="font-bold text-blue-700 hover:underline">
+              <Link href="/hr/attendance" className="font-bold text-blue-800 hover:underline">
                 {hadirHariIni.filter((a) => a.status === "hadir" || a.status === "terlambat").length}/{hadirHariIni.length} hadir
               </Link>
             </li>
             <li className="flex items-center justify-between gap-2">
               <span className="text-slate-600">Leads baru menunggu</span>
-              <Link href="/marketing/leads" className="font-bold text-blue-700 hover:underline">
+              <Link href="/marketing/leads" className="font-bold text-blue-800 hover:underline">
                 {leads.filter((l) => l.stage === "baru").length} lead
               </Link>
             </li>
@@ -148,7 +148,7 @@ export default async function DashboardPage() {
       {/* 4 pilar */}
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {PILLARS.map((p) => (
-          <Link key={p.id} href={PILLAR_ROUTES[p.id]} className="group rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.08)] transition hover:border-blue-400">
+          <Link key={p.id} href={PILLAR_ROUTES[p.id]} className="group rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.08)] transition hover:border-blue-500">
             <div className={`h-1.5 w-10 rounded-full ${PILLAR_STYLE[p.id].bar}`} />
             <p className="mt-3 text-xs font-semibold tracking-wide text-slate-500 uppercase">
               Pilar {p.no}
@@ -164,7 +164,7 @@ export default async function DashboardPage() {
         <CardHeader title="4 alur integrasi antar-pilar" sub="Satu transaksi dicatat satu kali di sumbernya, lalu mengalir otomatis ke pilar lain." />
         <div className="grid gap-4 px-5 py-4 md:grid-cols-2">
           {INTEGRATION_FLOWS.map((f) => (
-            <div key={f.title} className="rounded-xl bg-blue-50/70 p-4">
+            <div key={f.title} className="rounded-xl bg-blue-100/70 p-4">
               <p className="text-sm font-bold text-slate-900">{f.title}</p>
               <ol className="mt-2 space-y-1">
                 {f.steps.map((s, i) => (

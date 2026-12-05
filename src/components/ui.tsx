@@ -31,14 +31,14 @@ export function PageHeader({ title, sub, action }: { title: string; sub?: string
   );
 }
 
-/** Gradien kartu statistik — palet "ERP Blue", agak digelapkan dari contoh. */
+/** Gradien kartu statistik — palet "ERP Blue" navy, digelapkan satu tingkat lagi. */
 const STAT_GRADIENTS = {
-  blue: "bg-gradient-to-br from-[#1e40af] to-[#1d4ed8]",
-  green: "bg-gradient-to-br from-[#166534] to-[#15803d]",
-  orange: "bg-gradient-to-br from-[#c2410c] to-[#ea580c]",
-  red: "bg-gradient-to-br from-[#b91c1c] to-[#dc2626]",
-  cyan: "bg-gradient-to-br from-[#0e7490] to-[#0891b2]",
-  purple: "bg-gradient-to-br from-[#6b21a8] to-[#7e22ce]",
+  blue: "bg-gradient-to-br from-[#172554] to-[#1e3a8a]",
+  green: "bg-gradient-to-br from-[#14532d] to-[#166534]",
+  orange: "bg-gradient-to-br from-[#9a3412] to-[#c2410c]",
+  red: "bg-gradient-to-br from-[#7f1d1d] to-[#991b1b]",
+  cyan: "bg-gradient-to-br from-[#155e75] to-[#0e7490]",
+  purple: "bg-gradient-to-br from-[#581c87] to-[#6b21a8]",
 } as const;
 
 export type StatVariant = keyof typeof STAT_GRADIENTS;
@@ -152,7 +152,7 @@ export function Td({ children, className = "" }: { children: ReactNode; classNam
 export function RowButton({ label, tone = "default" }: { label: string; tone?: "default" | "danger" | "primary" }) {
   const cls =
     tone === "primary"
-      ? "bg-blue-700 text-white hover:bg-blue-800"
+      ? "bg-blue-800 text-white hover:bg-blue-900"
       : tone === "danger"
         ? "bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200 hover:bg-rose-100"
         : "bg-white text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-50";
@@ -175,13 +175,13 @@ export function Field({ label, children, hint }: { label: string; children: Reac
 }
 
 export const inputCls =
-  "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
+  "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-200";
 
 export function SubmitButton({ label, className = "" }: { label: string; className?: string }) {
   return (
     <button
       type="submit"
-      className={`rounded-xl bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 ${className}`}
+      className={`rounded-xl bg-blue-800 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-900 ${className}`}
     >
       {label}
     </button>

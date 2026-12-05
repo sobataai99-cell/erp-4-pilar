@@ -31,10 +31,10 @@ export default async function MarketingPage() {
         <CardHeader title="Modul Marketing" sub="Klik modul untuk membuka halaman kerjanya." />
         <div className="grid gap-3 p-5 sm:grid-cols-2">
           {modules.map((m) => (
-            <Link key={m.id} href={MODULE_ROUTES[m.name] ?? "/marketing"} className="rounded-xl border border-slate-200 p-4 transition hover:border-blue-400 hover:shadow-[0_2px_10px_rgba(29,78,216,0.12)]">
+            <Link key={m.id} href={MODULE_ROUTES[m.name] ?? "/marketing"} className="rounded-xl border border-slate-200 p-4 transition hover:border-blue-500 hover:shadow-[0_2px_10px_rgba(30,64,175,0.12)]">
               <p className="text-sm font-bold text-slate-900">{m.name}</p>
               <p className="mt-1 text-xs leading-relaxed text-slate-500">{m.description}</p>
-              <p className="mt-2 text-xs font-semibold text-blue-700">Buka modul →</p>
+              <p className="mt-2 text-xs font-semibold text-blue-800">Buka modul →</p>
             </Link>
           ))}
         </div>

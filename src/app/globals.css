@@ -2,20 +2,20 @@
 
 @theme {
   /* Tema "ERP Blue" — lebih berwarna, agak digelapkan dari contoh. */
-  --color-ivory: #e8edf5;
-  --color-cream: #dfe6f2;
-  --color-charcoal: #16213a;
+  --color-ivory: #dbe3ef;
+  --color-cream: #cfdae9;
+  --color-charcoal: #0f1930;
   --color-muted: #64748b;
-  --color-line: #d3dcee;
+  --color-line: #c3cfe3;
 }
 
 body {
-  background: #e8edf5;
-  color: #16213a;
+  background: #dbe3ef;
+  color: #0f1930;
   font-family: var(--font-geist-sans, system-ui, -apple-system, "Segoe UI", sans-serif);
 }
 
 ::selection {
-  background: #1d4ed8;
+  background: #1e40af;
   color: #ffffff;
 }

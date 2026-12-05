@@ -65,7 +65,7 @@ export default function Sidebar({
         {!collapsed && (
           <div className="min-w-0">
             <p className="truncate text-base font-bold tracking-tight text-white">ERP 4 Pilar</p>
-            <p className="truncate text-xs text-blue-200/80">{companyName}</p>
+            <p className="truncate text-xs text-blue-300/80">{companyName}</p>
           </div>
         )}
       </div>
@@ -73,11 +73,11 @@ export default function Sidebar({
       {/* Pemilih role */}
       {!collapsed && (
         <div className="px-4 pb-3">
-          <label className="mb-1 block text-[11px] font-semibold tracking-wider text-blue-200/70 uppercase">Masuk sebagai</label>
+          <label className="mb-1 block text-[11px] font-semibold tracking-wider text-blue-300/70 uppercase">Masuk sebagai</label>
           <select
             value={activeRole}
             onChange={(e) => onRoleChange(e.target.value)}
-            className="w-full rounded-xl border border-white/25 bg-white/10 px-3 py-2 text-sm font-semibold text-white outline-none focus:border-blue-300"
+            className="w-full rounded-xl border border-white/25 bg-white/10 px-3 py-2 text-sm font-semibold text-white outline-none focus:border-blue-400"
             aria-label="Pilih role"
           >
             {roles.map((r) => (
@@ -86,7 +86,7 @@ export default function Sidebar({
               </option>
             ))}
           </select>
-          <p className="mt-1.5 text-[11px] leading-snug text-blue-200/60">Menu & tombol menyesuaikan hak akses role ini.</p>
+          <p className="mt-1.5 text-[11px] leading-snug text-blue-300/60">Menu & tombol menyesuaikan hak akses role ini.</p>
         </div>
       )}
 
@@ -106,7 +106,7 @@ export default function Sidebar({
                   href={PILLAR_ROUTES[pid]}
                   onClick={() => setMobileOpen(false)}
                   className={`flex flex-1 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
-                    pathname === PILLAR_ROUTES[pid] ? "bg-blue-700 text-white shadow-md" : "text-blue-100 hover:bg-white/10 hover:text-white"
+                    pathname === PILLAR_ROUTES[pid] ? "bg-blue-800 text-white shadow-md" : "text-blue-200 hover:bg-white/10 hover:text-white"
                   }`}
                 >
                   <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-white ${pillar.dot}`}>
@@ -119,7 +119,7 @@ export default function Sidebar({
                     type="button"
                     onClick={() => setOpenPillar(isOpen ? null : pid)}
                     aria-label={isOpen ? "Tutup sub-menu" : "Buka sub-menu"}
-                    className="rounded-lg px-2 py-2 text-xs text-blue-200/80 hover:bg-white/10 hover:text-white"
+                    className="rounded-lg px-2 py-2 text-xs text-blue-300/80 hover:bg-white/10 hover:text-white"
                   >
                     {isOpen ? "▾" : "▸"}
                   </button>
@@ -133,7 +133,7 @@ export default function Sidebar({
                       href={m.href}
                       onClick={() => setMobileOpen(false)}
                       className={`block rounded-lg px-3 py-2 text-[13px] leading-snug transition ${
-                        pathname === m.href ? "bg-white/15 font-semibold text-white" : "text-blue-200/80 hover:bg-white/10 hover:text-white"
+                        pathname === m.href ? "bg-white/15 font-semibold text-white" : "text-blue-300/80 hover:bg-white/10 hover:text-white"
                       }`}
                     >
                       {m.name}
@@ -156,7 +156,7 @@ export default function Sidebar({
         <button
           type="button"
           onClick={() => setCollapsed(!collapsed)}
-          className="w-full rounded-xl px-3 py-2 text-left text-xs font-semibold text-blue-200/70 hover:bg-white/10 hover:text-white"
+          className="w-full rounded-xl px-3 py-2 text-left text-xs font-semibold text-blue-300/70 hover:bg-white/10 hover:text-white"
         >
           {collapsed ? "»" : "« Ciutkan menu"}
         </button>
@@ -181,12 +181,12 @@ export default function Sidebar({
           <p className="truncate text-base font-bold tracking-tight text-slate-900">ERP 4 Pilar</p>
           <p className="truncate text-xs text-slate-500">{companyName}</p>
         </div>
-        <span className="shrink-0 rounded-full bg-blue-700 px-3 py-1 text-xs font-semibold text-white">{activeRole}</span>
+        <span className="shrink-0 rounded-full bg-blue-800 px-3 py-1 text-xs font-semibold text-white">{activeRole}</span>
       </div>
 
       {/* Sidebar desktop */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 hidden bg-gradient-to-b from-[#16215c] to-[#1e2f7a] transition-all lg:block ${collapsed ? "w-20" : "w-64"}`}
+        className={`fixed inset-y-0 left-0 z-40 hidden bg-gradient-to-b from-[#0a0f38] to-[#141a52] transition-all lg:block ${collapsed ? "w-20" : "w-64"}`}
         aria-label="Sidebar"
       >
         {nav}
@@ -195,10 +195,10 @@ export default function Sidebar({
       {/* Drawer (HP) */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
-          <button type="button" aria-label="Tutup menu" onClick={() => setMobileOpen(false)} className="absolute inset-0 bg-[#16215c]/60" />
-          <aside className="absolute inset-y-0 left-0 w-72 max-w-[85vw] bg-gradient-to-b from-[#16215c] to-[#1e2f7a] shadow-2xl">
+          <button type="button" aria-label="Tutup menu" onClick={() => setMobileOpen(false)} className="absolute inset-0 bg-[#0a0f38]/60" />
+          <aside className="absolute inset-y-0 left-0 w-72 max-w-[85vw] bg-gradient-to-b from-[#0a0f38] to-[#141a52] shadow-2xl">
             <div className="flex justify-end p-2">
-              <button type="button" onClick={() => setMobileOpen(false)} aria-label="Tutup" className="rounded-lg px-3 py-2 text-lg text-blue-200/80 hover:text-white">
+              <button type="button" onClick={() => setMobileOpen(false)} aria-label="Tutup" className="rounded-lg px-3 py-2 text-lg text-blue-300/80 hover:text-white">
                 ✕
               </button>
             </div>
@@ -220,7 +220,7 @@ export default function Sidebar({
             key={n.href}
             href={n.href}
             className={`flex-1 px-1 py-2.5 text-center text-[11px] font-semibold ${
-              pathname === n.href || (n.href !== "/" && pathname.startsWith(n.href)) ? "text-blue-700" : "text-slate-400"
+              pathname === n.href || (n.href !== "/" && pathname.startsWith(n.href)) ? "text-blue-800" : "text-slate-400"
             }`}
           >
             {n.label}
@@ -236,7 +236,7 @@ function NavLink({ href, label, active, collapsed, icon }: { href: string; label
     <Link
       href={href}
       className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
-        active ? "bg-blue-700 text-white shadow-md" : "text-blue-100 hover:bg-white/10 hover:text-white"
+        active ? "bg-blue-800 text-white shadow-md" : "text-blue-200 hover:bg-white/10 hover:text-white"
       }`}
     >
       <span className="flex h-6 w-6 shrink-0 items-center justify-center text-base">{icon}</span>

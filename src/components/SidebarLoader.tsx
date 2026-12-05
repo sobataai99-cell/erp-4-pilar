@@ -47,7 +47,7 @@ export function SidebarSkeleton() {
         <div className="h-9 w-10 animate-pulse rounded-xl bg-slate-200" />
         <div className="h-5 w-32 animate-pulse rounded bg-slate-200" />
       </div>
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 bg-gradient-to-b from-[#16215c] to-[#1e2f7a] lg:block" aria-hidden="true">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 bg-gradient-to-b from-[#0a0f38] to-[#141a52] lg:block" aria-hidden="true">
         <div className="px-4 pt-5 pb-4">
           <div className="h-10 w-40 animate-pulse rounded-xl bg-white/10" />
         </div>
