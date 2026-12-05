@@ -1,0 +1,510 @@
+// Katalog standar ERP 4 Pilar — lapisan standardisasi.
+// Diambil dari konfigurator lama (server/src/catalog.ts), dijadikan data seed:
+// 29 modul standar (Marketing 7, Produksi 7, Finansial 8, HR 7) + 8 role +
+// aturan least-privilege (defaultLevel). Modul bisa dinonaktifkan, modul
+// kustom bisa ditambah, dan setiap sel hak akses bisa diubah setelah seed.
+
+export type PillarId = "marketing" | "produksi" | "finansial" | "hr";
+export type Level = "none" | "lihat" | "kelola" | "approve" | "penuh";
+
+/** Tahap pipeline penjualan (enum leads.stage). */
+export const LEAD_STAGES = ["baru", "kualifikasi", "penawaran", "negosiasi", "menang", "kalah"] as const;
+
+/** Sumber lead (dipakai di form tambah lead). */
+export const LEAD_SOURCES = ["WhatsApp", "Instagram", "TikTok", "Referral", "Walk-in", "Marketplace", "Pameran", "Lainnya"];
+
+export interface CatalogModule {
+  pillar: PillarId;
+  name: string;
+  description: string;
+  workflow: string[];
+  outputs: string;
+}
+
+export const CATALOG_MODULES: CatalogModule[] = [
+  {
+    pillar: "marketing",
+    name: "Leads & CRM",
+    description:
+      "Satu pintu masuk semua calon customer: dari iklan, referral, walk-in, sampai marketplace — tercatat, tidak tercecer di chat pribadi.",
+    workflow: [
+      "Tangkap lead dari semua channel",
+      "Kualifikasi: kebutuhan, budget, urgensi",
+      "Follow-up terjadwal dengan pengingat",
+      "Konversi menjadi customer atau arsip dengan alasan",
+    ],
+    outputs: "Customer aktif diteruskan ke Pipeline Penjualan; riwayat interaksi terbaca Produksi & Finansial.",
+  },
+  {
+    pillar: "marketing",
+    name: "Pipeline Penjualan",
+    description:
+      "Papan tahap penjualan dari prospek sampai closing, supaya owner bisa melihat macetnya penjualan ada di tahap mana.",
+    workflow: ["Prospecting & pendekatan", "Presentasi / demo produk", "Negosiasi", "Closing — menang atau kalah dengan alasan tercatat"],
+    outputs: "Deal menang menjadi dasar Quotation & Sales Order; alasan kalah menjadi bahan evaluasi campaign.",
+  },
+  {
+    pillar: "marketing",
+    name: "Quotation & Penawaran",
+    description:
+      "Penawaran harga resmi bernomor, berversi, dan berstatus — tidak ada lagi harga berbeda-beda dari lisan.",
+    workflow: [
+      "Susun item, harga, diskon, syarat pembayaran",
+      "Approval diskon di atas batas oleh Manajer/Direktur",
+      "Kirim ke customer & catat respon",
+      "Revisi berversi sampai disetujui",
+    ],
+    outputs: "Quotation disetujui menjadi Sales Order; nilai & termin terbaca Finansial untuk perencanaan piutang.",
+  },
+  {
+    pillar: "marketing",
+    name: "Sales Order & Kontrak",
+    description:
+      "Komitmen penjualan yang mengikat tiga pilar: Produksi menyiapkan, Finansial menagih, Marketing memantau.",
+    workflow: [
+      "Buat SO dari quotation yang disetujui",
+      "Cek ketersediaan stok / kapasitas produksi",
+      "Konfirmasi jadwal kirim ke customer",
+      "Pantau realisasi sampai lunas & selesai",
+    ],
+    outputs: "Memicu Work Order di Produksi dan faktur + piutang (AR) di Finansial secara otomatis.",
+  },
+  {
+    pillar: "marketing",
+    name: "Campaign & Promosi",
+    description:
+      "Perencanaan dan evaluasi aktivitas pemasaran: setiap rupiah promosi bisa ditelusur menjadi lead dan penjualan.",
+    workflow: [
+      "Tetapkan target, budget, dan periode campaign",
+      "Eksekusi & catat channel yang dipakai",
+      "Tandai lead yang berasal dari campaign ini",
+      "Evaluasi: biaya per lead & konversi ke closing",
+    ],
+    outputs: "Budget campaign tercatat sebagai beban pemasaran di Finansial; hasil evaluasi memandu campaign berikutnya.",
+  },
+  {
+    pillar: "marketing",
+    name: "Customer & After-Sales",
+    description:
+      "Database customer dan layanan purna jual: komplain, garansi, dan peluang repeat order dikelola, bukan diingat-ingat.",
+    workflow: [
+      "Catat profil & riwayat transaksi customer",
+      "Terima dan tiket-kan komplain / klaim garansi",
+      "Selesaikan dengan penanggung jawab & tenggat",
+      "Jadwalkan follow-up repeat order",
+    ],
+    outputs: "Komplain teknis diteruskan ke QC Produksi; histori customer menjadi dasar segmentasi campaign.",
+  },
+  {
+    pillar: "marketing",
+    name: "Target & Laporan Penjualan",
+    description:
+      "Target per tim/periode dan realisasinya, dibaca dari pipeline dan SO yang sama — bukan rekap manual di spreadsheet.",
+    workflow: [
+      "Tetapkan target per sales & per periode",
+      "Pantau realisasi dari SO yang closing",
+      "Review mingguan: pipeline vs target",
+      "Evaluasi bulanan & penyesuaian strategi",
+    ],
+    outputs: "Realisasi penjualan terbaca di Dashboard utama dan menjadi pembanding di laporan Finansial.",
+  },
+  {
+    pillar: "produksi",
+    name: "Master Produk & BOM",
+    description:
+      "Daftar produk jadi beserta Bill of Materials / resepnya: bahan, takaran, dan HPP standar setiap produk.",
+    workflow: [
+      "Definisikan produk & satuan",
+      "Susun BOM: bahan baku + jumlah per unit",
+      "Hitung HPP standar dari harga bahan",
+      "Revisi BOM berversi bila formula berubah",
+    ],
+    outputs: "BOM menjadi dasar Perencanaan Produksi dan perhitungan HPP aktual di Finansial.",
+  },
+  {
+    pillar: "produksi",
+    name: "Inventory & Gudang",
+    description:
+      "Stok bahan baku, barang dalam proses, dan barang jadi: masuk, keluar, mutasi, dan opname dengan kartu stok.",
+    workflow: [
+      "Penerimaan barang dengan surat jalan / PO",
+      "Pengeluaran bahan berdasarkan Work Order",
+      "Mutasi antar gudang / lokasi",
+      "Stock opname berkala & penyesuaian selisih",
+    ],
+    outputs: "Setiap mutasi stok menjurnal otomatis di Finansial (persediaan) dan terlihat oleh Marketing untuk janji kirim.",
+  },
+  {
+    pillar: "produksi",
+    name: "Supplier & Purchasing",
+    description:
+      "Database supplier dan proses pembelian dari permintaan sampai barang diterima dan hutang tercatat.",
+    workflow: [
+      "Permintaan pembelian (PR) dari kebutuhan stok/produksi",
+      "Bandingkan penawaran supplier",
+      "Terbitkan Purchase Order (PO) dengan approval",
+      "Terima barang, cocokkan dengan PO",
+    ],
+    outputs: "Penerimaan barang menambah stok Gudang dan menimbulkan hutang (AP) di Finansial.",
+  },
+  {
+    pillar: "produksi",
+    name: "Perencanaan Produksi",
+    description:
+      "Menjadwalkan apa diproduksi, berapa, dan kapan — dari SO yang masuk dan stok yang tersedia, bukan dari tebakan.",
+    workflow: [
+      "Kumpulkan kebutuhan dari Sales Order & forecast",
+      "Cek stok bahan dari BOM vs gudang",
+      "Susun jadwal produksi per mesin / lini / tim",
+      "Terbitkan kebutuhan bahan ke Purchasing bila kurang",
+    ],
+    outputs: "Jadwal disetujui menjadi Work Order; kekurangan bahan menjadi PR ke Purchasing.",
+  },
+  {
+    pillar: "produksi",
+    name: "Work Order / SPK",
+    description:
+      "Surat perintah kerja produksi: produk, jumlah, bahan yang dipakai, tenaga, dan hasil aktualnya.",
+    workflow: [
+      "Terbitkan WO dari rencana produksi",
+      "Ambil bahan dari gudang sesuai BOM",
+      "Produksi & catat hasil jadi + sisa/afkir",
+      "Tutup WO: bandingkan aktual vs standar",
+    ],
+    outputs: "Pemakaian bahan & hasil produksi menjurnal HPP di Finansial; barang jadi masuk stok Gudang.",
+  },
+  {
+    pillar: "produksi",
+    name: "Quality Control",
+    description:
+      "Titik pemeriksaan mutu bahan masuk, proses, dan produk jadi — dengan status lolos, rework, atau reject yang tercatat.",
+    workflow: [
+      "QC bahan masuk dari supplier",
+      "QC dalam proses pada titik kritis",
+      "QC produk jadi sebelum masuk gudang / kirim",
+      "Catat reject & rework, analisis penyebab",
+    ],
+    outputs: "Produk lolos QC boleh dikirim Marketing; data reject menjadi evaluasi supplier & proses.",
+  },
+  {
+    pillar: "produksi",
+    name: "Pengiriman & Distribusi",
+    description:
+      "Delivery Order dan bukti kirim yang menutup lingkaran penjualan: barang keluar hanya atas SO yang sah.",
+    workflow: [
+      "Siapkan barang dari SO yang jatuh tempo",
+      "Terbitkan Delivery Order (surat jalan)",
+      "Kirim & minta bukti terima customer",
+      "Konfirmasi terkirim untuk penagihan",
+    ],
+    outputs: "Konfirmasi terkirim memicu faktur penjualan di Finansial dan menutup status SO di Marketing.",
+  },
+  {
+    pillar: "finansial",
+    name: "Chart of Accounts (COA)",
+    description:
+      "Struktur akun sesuai kaidah akuntansi: Aset (1xxxx), Kewajiban (2xxxx), Ekuitas (3xxxx), Pendapatan (4xxxx), HPP (5xxxx), Beban (6xxxx). Fondasi semua jurnal dan laporan.",
+    workflow: [
+      "Susun kelompok & kode akun per kaidah",
+      "Tetapkan akun kontrol: kas, bank, piutang, hutang, persediaan",
+      "Setiap modul lain memetakan transaksinya ke COA ini",
+      "Kunci perubahan COA dengan approval Finance",
+    ],
+    outputs: "COA dipakai Jurnal Umum, dan menjadi struktur baris Neraca & Laba Rugi.",
+  },
+  {
+    pillar: "finansial",
+    name: "Jurnal Umum & Double-Entry",
+    description:
+      "Setiap transaksi dicatat debit = kredit. Jurnal dari modul lain terbentuk otomatis; jurnal manual hanya untuk penyesuaian dengan jejak approval.",
+    workflow: [
+      "Transaksi operasional menjurnal otomatis dari modul sumber",
+      "Jurnal manual untuk penyesuaian / koreksi",
+      "Review & posting oleh Finance",
+      "Jurnal terkunci setelah periode ditutup",
+    ],
+    outputs: "Buku besar per akun; saldo akun menjadi bahan Laporan Keuangan.",
+  },
+  {
+    pillar: "finansial",
+    name: "Kas & Bank",
+    description:
+      "Arus kas masuk-keluar per rekening dengan rekonsiliasi bank, supaya saldo sistem selalu sama dengan saldo rekening koran.",
+    workflow: [
+      "Catat penerimaan & pengeluaran kas/bank",
+      "Kategorikan sesuai COA",
+      "Rekonsiliasi dengan mutasi rekening koran",
+      "Laporan posisi kas harian untuk owner",
+    ],
+    outputs: "Saldo kas & bank masuk Neraca dan Arus Kas; pembayaran menutup AR/AP.",
+  },
+  {
+    pillar: "finansial",
+    name: "Piutang Usaha (AR)",
+    description:
+      "Faktur penjualan dan umurnya (aging): siapa berhutang, berapa, dan sudah lewat berapa hari.",
+    workflow: [
+      "Faktur terbentuk dari pengiriman / SO selesai",
+      "Catat termin & tanggal jatuh tempo",
+      "Terima pembayaran penuh / sebagian",
+      "Pantau aging & tindak lanjuti yang menunggak",
+    ],
+    outputs: "Pembayaran masuk ke Kas & Bank; daftar tunggakan terbaca Marketing untuk ditagih ke customer.",
+  },
+  {
+    pillar: "finansial",
+    name: "Hutang Usaha (AP)",
+    description:
+      "Kewajiban ke supplier dari pembelian dan beban operasional, dijadwalkan pembayarannya agar arus kas tidak kaget.",
+    workflow: [
+      "Hutang tercatat dari penerimaan barang (PO)",
+      "Verifikasi faktur supplier (3-way match: PO, terima, faktur)",
+      "Jadwalkan pembayaran sesuai termin",
+      "Bayar & catat lunas",
+    ],
+    outputs: "Pembayaran keluar dari Kas & Bank; jadwal AP menjadi dasar proyeksi arus kas.",
+  },
+  {
+    pillar: "finansial",
+    name: "Budgeting & Kontrol Biaya",
+    description:
+      "Anggaran per departemen/periode dibandingkan dengan realisasi jurnal — selisihnya terlihat sebelum terlambat.",
+    workflow: [
+      "Susun budget per COA beban & per pilar",
+      "Realisasi terbaca otomatis dari jurnal",
+      "Pantau selisih (variance) bulanan",
+      "Review & revisi budget dengan approval Direktur",
+    ],
+    outputs: "Kontrol budget mengikat pengajuan biaya di semua pilar dan campaign di Marketing.",
+  },
+  {
+    pillar: "finansial",
+    name: "Aset Tetap & Penyusutan",
+    description:
+      "Daftar aset perusahaan, nilai perolehan, umur ekonomis, dan penyusutan berkala yang menjurnal otomatis.",
+    workflow: [
+      "Catat perolehan aset & kelompoknya",
+      "Tetapkan metode & umur penyusutan",
+      "Jurnal penyusutan otomatis tiap periode",
+      "Catat pelepasan / penjualan aset",
+    ],
+    outputs: "Nilai buku aset masuk Neraca; beban penyusutan masuk Laba Rugi.",
+  },
+  {
+    pillar: "finansial",
+    name: "Laporan Keuangan",
+    description:
+      "Laba Rugi, Neraca, dan Arus Kas yang tersusun dari jurnal yang sama — angka laporan selalu bisa ditelusur ke transaksinya.",
+    workflow: [
+      "Tutup periode: pastikan semua jurnal terposting",
+      "Susun Laba Rugi (pendapatan − HPP − beban)",
+      "Susun Neraca (aset = kewajiban + ekuitas)",
+      "Susun Arus Kas & sajikan ke Owner/Direktur",
+    ],
+    outputs: "Laporan resmi untuk owner, bank, dan pajak; menjadi bahan Dashboard utama.",
+  },
+  {
+    pillar: "hr",
+    name: "Data Karyawan & Struktur Organisasi",
+    description:
+      "Satu database SDM: biodata, jabatan, departemen, atasan, dan riwayat mutasi — terhubung ke struktur organisasi perusahaan.",
+    workflow: [
+      "Input data karyawan & dokumen pendukung",
+      "Tempatkan pada struktur organisasi & jabatan",
+      "Catat mutasi, promosi, dan perubahan status",
+      "Arsipkan data karyawan keluar dengan rapi",
+    ],
+    outputs: "Struktur organisasi menjadi dasar hak akses role di seluruh sistem dan dasar Payroll.",
+  },
+  {
+    pillar: "hr",
+    name: "Rekrutmen & Onboarding",
+    description:
+      "Dari kebutuhan SDM sampai karyawan baru siap kerja: lowongan, seleksi, offering, dan checklist onboarding.",
+    workflow: [
+      "Pengajuan kebutuhan dari manajer departemen",
+      "Publikasi lowongan & seleksi kandidat bertahap",
+      "Offering & penandatanganan kontrak / PKWT",
+      "Onboarding: akun, alat kerja, buddy, target probation",
+    ],
+    outputs: "Karyawan diterima masuk Data Karyawan; biaya rekrutmen tercatat di Finansial.",
+  },
+  {
+    pillar: "hr",
+    name: "Absensi, Shift & Cuti",
+    description:
+      "Kehadiran, jadwal shift, lembur, dan pengajuan cuti dengan approval berjenjang — dasar perhitungan gaji yang adil.",
+    workflow: [
+      "Tetapkan jadwal kerja & shift per tim",
+      "Rekam kehadiran harian",
+      "Pengajuan cuti / izin dengan approval atasan",
+      "Rekap kehadiran & lembur akhir periode",
+    ],
+    outputs: "Rekap absensi & lembur menjadi input langsung Payroll; ketidakhadiran terbaca manajer terkait.",
+  },
+  {
+    pillar: "hr",
+    name: "Payroll & Kompensasi",
+    description:
+      "Perhitungan gaji pokok, tunjangan, lembur, potongan, BPJS, dan PPh 21 — dihitung dari absensi, dibayar lewat Finansial.",
+    workflow: [
+      "Tarik rekap absensi & lembur periode berjalan",
+      "Hitung komponen gaji, BPJS, dan PPh 21",
+      "Review HRD, approval Direktur/Owner",
+      "Serahkan daftar bayar ke Finansial & terbitkan slip gaji",
+    ],
+    outputs: "Total payroll menjurnal sebagai beban gaji di Finansial dan dibayar melalui Kas & Bank.",
+  },
+  {
+    pillar: "hr",
+    name: "KPI & Penilaian Kinerja",
+    description:
+      "Indikator kinerja per jabatan yang terhubung ke data nyata pilar lain — target sales dari Marketing, output dari Produksi.",
+    workflow: [
+      "Tetapkan KPI per jabatan di awal periode",
+      "Data aktual terisi dari modul operasional",
+      "Penilaian & kalibrasi oleh atasan + HRD",
+      "Hasil menjadi dasar bonus, training, atau PIP",
+    ],
+    outputs: "Skor KPI memengaruhi variabel Payroll dan menjadi bahan keputusan promosi di Struktur Organisasi.",
+  },
+  {
+    pillar: "hr",
+    name: "Training & Pengembangan",
+    description:
+      "Peta kompetensi dan rencana pelatihan per karyawan, supaya pengembangan SDM terencana, bukan insidental.",
+    workflow: [
+      "Identifikasi gap kompetensi dari hasil KPI",
+      "Susun rencana & jadwal training",
+      "Eksekusi & catat kehadiran + biaya",
+      "Evaluasi dampak training ke kinerja",
+    ],
+    outputs: "Biaya training tercatat di Finansial; kompetensi baru memperbarui profil karyawan.",
+  },
+  {
+    pillar: "hr",
+    name: "Kontrak, SOP & Administrasi HR",
+    description:
+      "Pengelolaan masa kontrak, perpanjangan, surat peringatan, sampai offboarding — tidak ada kontrak kedaluwarsa yang terlewat.",
+    workflow: [
+      "Pantau masa berlaku kontrak & probation",
+      "Proses perpanjangan / pengangkatan tetap",
+      "Administrasi SP dan tindakan disiplin terdokumentasi",
+      "Offboarding: serah terima, akses dicabut, exit clearance",
+    ],
+    outputs: "Status kontrak memperbarui Data Karyawan; pencabutan akses menutup hak role karyawan keluar.",
+  },
+];
+
+export interface CatalogRole {
+  name: string;
+  description: string;
+}
+
+export const CATALOG_ROLES: CatalogRole[] = [
+  { name: "Owner", description: "Pemilik perusahaan. Melihat semua laporan & dashboard; menyetujui hal strategis." },
+  { name: "Direktur", description: "Menjalankan perusahaan lintas pilar; approval besar di semua departemen." },
+  { name: "Manajer", description: "Memimpin satu departemen/pilar; approval operasional timnya." },
+  { name: "Finance & Akuntansi", description: "Mengelola COA, jurnal, kas, AR/AP, dan laporan keuangan." },
+  { name: "HRD", description: "Mengelola data karyawan, rekrutmen, absensi, payroll, dan KPI." },
+  { name: "Marketing & Sales", description: "Mengelola leads, pipeline, quotation, SO, dan customer." },
+  { name: "Produksi & Gudang", description: "Mengelola BOM, stok, purchasing, work order, QC, dan pengiriman." },
+  { name: "Staff / Umum", description: "Akses terbatas: melihat data terkait tugasnya dan mengajukan (cuti, PR, dsb)." },
+];
+
+/** Hak akses default role × modul saat seed (least-privilege). */
+export function defaultLevel(roleName: string, pillar: PillarId, moduleName: string): Level {
+  const sensitive = ["Payroll & Kompensasi", "Data Karyawan & Struktur Organisasi"];
+  const financeCore = ["Chart of Accounts (COA)", "Jurnal Umum & Double-Entry", "Laporan Keuangan"];
+
+  switch (roleName) {
+    case "Owner":
+      return financeCore.includes(moduleName) || moduleName === "Payroll & Kompensasi" ? "approve" : "penuh";
+    case "Direktur":
+      if (moduleName === "Payroll & Kompensasi") return "approve";
+      if (moduleName === "Data Karyawan & Struktur Organisasi") return "lihat";
+      return "approve";
+    case "Manajer": {
+      if (sensitive.includes(moduleName)) return "none";
+      if (pillar === "finansial") return "lihat";
+      if (moduleName === "Target & Laporan Penjualan") return "lihat";
+      return "kelola";
+    }
+    case "Finance & Akuntansi":
+      if (pillar === "finansial") return "kelola";
+      if (moduleName === "Payroll & Kompensasi") return "approve";
+      if (moduleName === "Sales Order & Kontrak") return "lihat";
+      if (moduleName === "Supplier & Purchasing") return "lihat";
+      if (moduleName === "Pengiriman & Distribusi") return "lihat";
+      if (moduleName === "Data Karyawan & Struktur Organisasi") return "lihat";
+      return "none";
+    case "HRD":
+      if (pillar === "hr") return "kelola";
+      return "none";
+    case "Marketing & Sales":
+      if (pillar === "marketing") return "kelola";
+      if (moduleName === "Inventory & Gudang") return "lihat";
+      if (moduleName === "Pengiriman & Distribusi") return "lihat";
+      if (moduleName === "Piutang Usaha (AR)") return "lihat";
+      return "none";
+    case "Produksi & Gudang":
+      if (pillar === "produksi") return "kelola";
+      if (moduleName === "Sales Order & Kontrak") return "lihat";
+      if (moduleName === "Target & Laporan Penjualan") return "none";
+      return "none";
+    case "Staff / Umum":
+      if (moduleName === "Absensi, Shift & Cuti") return "kelola";
+      if (moduleName === "Leads & CRM") return "lihat";
+      if (moduleName === "Inventory & Gudang") return "lihat";
+      return "none";
+    default:
+      return "none";
+  }
+}
+
+/** Metadata tampilan 4 pilar. */
+export const PILLARS: { id: PillarId; no: string; name: string; short: string; tagline: string; question: string }[] = [
+  { id: "marketing", no: "01", name: "Marketing & Penjualan", short: "Marketing", tagline: "Mesin mendatangkan & menutup penjualan", question: "Dari mana customer datang, dan di tahap apa penjualan macet?" },
+  { id: "produksi", no: "02", name: "Produksi & Operasional", short: "Produksi", tagline: "Mesin memenuhi janji ke customer", question: "Apakah stok, bahan, dan kapasitas cukup untuk memenuhi order tepat waktu?" },
+  { id: "finansial", no: "03", name: "Finansial & Akuntansi", short: "Finansial", tagline: "Mesin mencatat & menjaga uang", question: "Apakah setiap rupiah tercatat debit = kredit dan bisa ditelusur ke transaksinya?" },
+  { id: "hr", no: "04", name: "HR & SDM", short: "HR", tagline: "Fondasi orang yang menjalankan semua pilar", question: "Apakah orang yang tepat ada di posisi yang tepat, dengan kinerja yang terukur?" },
+];
+
+export const LEVEL_META: { id: Level; label: string; hint: string }[] = [
+  { id: "none", label: "—", hint: "Tidak ada akses" },
+  { id: "lihat", label: "Lihat", hint: "Hanya membaca" },
+  { id: "kelola", label: "Kelola", hint: "Membuat & mengubah data" },
+  { id: "approve", label: "Approve", hint: "Kelola + menyetujui" },
+  { id: "penuh", label: "Penuh", hint: "Termasuk hapus & pengaturan" },
+];
+
+/** 4 alur integrasi inti antar-pilar (dari blueprint Bab 6). */
+export const INTEGRATION_FLOWS: { title: string; steps: string[] }[] = [
+  {
+    title: "Order-to-Cash — dari pesanan sampai uang masuk",
+    steps: ["Lead masuk (CRM)", "Quotation disetujui", "Sales Order terbit", "Work Order / ambil stok", "QC lolos & Delivery Order", "Faktur + Piutang (AR)", "Pembayaran masuk Kas & Bank", "Jurnal otomatis: Piutang → Kas, Pendapatan tercatat"],
+  },
+  {
+    title: "Procure-to-Pay — dari kebutuhan bahan sampai supplier dibayar",
+    steps: ["Stok menipis / kebutuhan WO", "Purchase Requisition", "PO ke supplier (approval)", "Barang diterima + QC masuk", "Hutang (AP) tercatat", "Pembayaran sesuai termin", "Jurnal otomatis: Persediaan → Hutang → Kas"],
+  },
+  {
+    title: "Production-to-Stock — dari bahan sampai produk jadi bernilai HPP",
+    steps: ["BOM / resep produk", "Work Order diterbitkan", "Bahan terpakai sesuai BOM", "QC produk jadi", "Stok barang jadi bertambah", "Jurnal otomatis: HPP tercatat di Finansial"],
+  },
+  {
+    title: "Hire-to-Pay — dari karyawan masuk sampai gaji terbayar",
+    steps: ["Rekrutmen & kontrak", "Absensi, shift, cuti berjalan", "Rekap kehadiran & lembur", "Hitung gaji, BPJS, PPh 21", "Approval Direktur / Owner", "Finansial membayar via Kas & Bank", "Jurnal otomatis: Beban Gaji → Kas"],
+  },
+];
+
+export const CLOSING_CHECKLIST: string[] = [
+  "Semua Delivery Order periode ini sudah terfaktur (tidak ada penjualan belum tercatat)",
+  "Semua penerimaan barang sudah dicocokkan dengan PO & faktur supplier (3-way match)",
+  "Rekonsiliasi bank selesai: saldo Kas & Bank = rekening koran",
+  "Jurnal penyusutan aset tetap sudah terposting",
+  "Payroll periode ini sudah dibayar dan terjurnal",
+  "Jurnal penyesuaian & koreksi sudah di-approve Finance",
+  "Laba Rugi, Neraca (balance: aset = kewajiban + ekuitas), dan Arus Kas ditinjau Owner/Direktur",
+  "Periode dikunci — jurnal periode tertutup tidak bisa diubah, hanya dikoreksi di periode berikut",
+];

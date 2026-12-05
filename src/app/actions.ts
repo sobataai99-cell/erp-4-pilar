@@ -1,0 +1,1003 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
+import { eq } from "drizzle-orm";
+import { db } from "@/db";
+import * as schema from "@/db/schema";
+import { postJournal, nextJournalId, nextDocId, adjustStock } from "@/lib/journal";
+import { ROLE_COOKIE } from "@/lib/rbac";
+import { COA_GROUPS } from "@/lib/coa";
+import { todayStr } from "@/lib/data";
+
+
+function num(v: FormDataEntryValue | null, fallback = 0): number {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function str(v: FormDataEntryValue | null): string {
+  return typeof v === "string" ? v.trim() : "";
+}
+
+async function logAudit(actor: string, action: string, note: string) {
+  if (!db) return;
+  try {
+    await db.insert(schema.auditLogs).values({ companyId: 1, actor, action, note });
+  } catch { /* audit tidak boleh menggagalkan aksi utama */ }
+}
+
+async function cashAccountId(name: string): Promise<number | null> {
+  if (!db) return null;
+  const rows = await db.select().from(schema.cashAccounts);
+  return rows.find((a) => a.name === name)?.id ?? null;
+}
+
+async function bumpCashBalance(accountId: number, delta: number) {
+  if (!db) return;
+  const rows = await db.select().from(schema.cashAccounts);
+  const acc = rows.find((a) => a.id === accountId);
+  if (acc) {
+    await db.update(schema.cashAccounts).set({ balance: acc.balance + delta }).where(eq(schema.cashAccounts.id, accountId));
+  }
+}
+
+// ── Role aktif ──────────────────────────────────────────────────────────
+
+export async function setActiveRole(roleName: string): Promise<void> {
+  const c = await cookies();
+  c.set(ROLE_COOKIE, roleName, { path: "/", maxAge: 60 * 60 * 24 * 365 });
+  revalidatePath("/", "layout");
+  return;
+}
+
+// ── Marketing ─────────────────────────────────────────────────────────
+
+export async function createLead(formData: FormData): Promise<void> {
+  if (!db) return;
+  const rows = await db.select({ id: schema.leads.id }).from(schema.leads);
+  const id = await nextDocId("LD", rows.map((r) => r.id));
+  await db.insert(schema.leads).values({
+    id,
+    companyId: 1,
+    name: str(formData.get("name")),
+    source: str(formData.get("source")),
+    phone: str(formData.get("phone")),
+    email: str(formData.get("email")),
+    notes: str(formData.get("notes")),
+    stage: "baru",
+    value: num(formData.get("value")),
+    campaignId: str(formData.get("campaignId")),
+  });
+  revalidatePath("/marketing/leads");
+  revalidatePath("/marketing/pipeline");
+  revalidatePath("/");
+  return;
+}
+
+export async function updateLeadStage(leadId: string, stage: string): Promise<void> {
+  if (!db) return;
+  await db
+    .update(schema.leads)
+    .set({ stage: stage as "baru" | "kualifikasi" | "penawaran" | "negosiasi" | "menang" | "kalah" })
+    .where(eq(schema.leads.id, leadId));
+  revalidatePath("/marketing/leads");
+  revalidatePath("/marketing/pipeline");
+  revalidatePath("/");
+  return;
+}
+
+export async function createCustomer(formData: FormData): Promise<void> {
+  if (!db) return;
+  const rows = await db.select({ id: schema.customers.id }).from(schema.customers);
+  const id = await nextDocId("CUST", rows.map((r) => r.id));
+  await db.insert(schema.customers).values({
+    id,
+    companyId: 1,
+    name: str(formData.get("name")),
+    contact: str(formData.get("contact")),
+    phone: str(formData.get("phone")),
+    email: str(formData.get("email")),
+    address: str(formData.get("address")),
+    source: str(formData.get("source")),
+    notes: str(formData.get("notes")),
+  });
+  revalidatePath("/marketing/customers");
+  return;
+}
+
+type ItemInput = { productId: string; qty: number; price: number };
+
+function readItems(formData: FormData): ItemInput[] {
+  const out: ItemInput[] = [];
+  for (let i = 0; i < 3; i++) {
+    const productId = str(formData.get(`item${i}_product`));
+    const qty = num(formData.get(`item${i}_qty`));
+    const price = num(formData.get(`item${i}_price`));
+    if (productId && qty > 0) out.push({ productId, qty, price });
+  }
+  return out;
+}
+
+export async function createQuotation(formData: FormData): Promise<void> {
+  if (!db) return;
+  const items = readItems(formData);
+  if (items.length === 0) return;
+  const products = await db.select().from(schema.products);
+  for (const it of items) {
+    if (it.price <= 0) it.price = products.find((pr) => pr.id === it.productId)?.salePrice ?? 0;
+  }
+  const rows = await db.select({ id: schema.quotations.id }).from(schema.quotations);
+  const id = await nextDocId("Q", rows.map((r) => r.id));
+  const total = items.reduce((s, i) => s + i.qty * i.price, 0);
+  await db.insert(schema.quotations).values({
+    id,
+    companyId: 1,
+    customerId: str(formData.get("customerId")),
+    leadId: str(formData.get("leadId")),
+    status: "draft",
+    validUntil: str(formData.get("validUntil")),
+    total,
+    notes: str(formData.get("notes")),
+  });
+  for (const it of items) {
+    await db.insert(schema.quotationItems).values({ quotationId: id, productId: it.productId, qty: it.qty, price: it.price, subtotal: it.qty * it.price });
+  }
+  revalidatePath("/marketing/quotations");
+  return;
+}
+
+export async function setQuotationStatus(quotationId: string, status: string): Promise<void> {
+  if (!db) return;
+  await db
+    .update(schema.quotations)
+    .set({ status: status as "draft" | "terkirim" | "disetujui" | "ditolak" })
+    .where(eq(schema.quotations.id, quotationId));
+  revalidatePath("/marketing/quotations");
+  return;
+}
+
+export async function createSalesOrder(quotationId: string): Promise<void> {
+  if (!db) return;
+  const qs = await db.select().from(schema.quotations).where(eq(schema.quotations.id, quotationId));
+  if (qs.length === 0) return;
+  const q = qs[0];
+  if (q.status !== "disetujui") return;
+  const rows = await db.select({ id: schema.salesOrders.id }).from(schema.salesOrders);
+  const id = await nextDocId("SO", rows.map((r) => r.id));
+  const items = await db.select().from(schema.quotationItems).where(eq(schema.quotationItems.quotationId, quotationId));
+  await db.insert(schema.salesOrders).values({
+    id,
+    companyId: 1,
+    customerId: q.customerId,
+    quotationId,
+    status: "baru",
+    total: q.total,
+    deliveryDate: "",
+  });
+  for (const it of items) {
+    await db.insert(schema.salesOrderItems).values({ salesOrderId: id, productId: it.productId, qty: it.qty, price: it.price, subtotal: it.subtotal });
+  }
+  await logAudit("Marketing & Sales", `Sales Order ${id} dibuat`, `Dari quotation ${quotationId} (${q.total.toLocaleString("id-ID")}).`);
+  revalidatePath("/marketing/sales-orders");
+  revalidatePath("/marketing/quotations");
+  revalidatePath("/");
+  return;
+}
+
+export async function setSalesOrderStatus(soId: string, status: string): Promise<void> {
+  if (!db) return;
+  await db
+    .update(schema.salesOrders)
+    .set({ status: status as "baru" | "diproses" | "dikirim" | "selesai" | "dibatalkan" })
+    .where(eq(schema.salesOrders.id, soId));
+  revalidatePath("/marketing/sales-orders");
+  revalidatePath("/");
+  return;
+}
+
+export async function createCampaign(formData: FormData): Promise<void> {
+  if (!db) return;
+  const rows = await db.select({ id: schema.campaigns.id }).from(schema.campaigns);
+  const id = await nextDocId("CMP", rows.map((r) => r.id));
+  await db.insert(schema.campaigns).values({
+    id,
+    companyId: 1,
+    name: str(formData.get("name")),
+    channel: str(formData.get("channel")),
+    budget: num(formData.get("budget")),
+    startDate: str(formData.get("startDate")),
+    endDate: str(formData.get("endDate")),
+    status: "Aktif",
+  });
+  revalidatePath("/marketing/campaigns");
+  return;
+}
+
+// ── Produksi: master ────────────────────────────────────────────────────
+
+export async function createProduct(formData: FormData): Promise<void> {
+  if (!db) return;
+  const id = str(formData.get("id")).toUpperCase();
+  if (!id) return;
+  await db.insert(schema.products).values({
+    id,
+    companyId: 1,
+    name: str(formData.get("name")),
+    type: (str(formData.get("type")) || "barang_jadi") as "barang_jadi" | "bahan" | "jasa",
+    unit: str(formData.get("unit")) || "pcs",
+    salePrice: num(formData.get("salePrice")),
+    costPrice: num(formData.get("costPrice")),
+    minStock: num(formData.get("minStock")),
+    notes: str(formData.get("notes")),
+  });
+  revalidatePath("/produksi/products");
+  return;
+}
+
+export async function createSupplier(formData: FormData): Promise<void> {
+  if (!db) return;
+  const rows = await db.select({ id: schema.suppliers.id }).from(schema.suppliers);
+  const id = await nextDocId("SUP", rows.map((r) => r.id));
+  await db.insert(schema.suppliers).values({
+    id,
+    companyId: 1,
+    name: str(formData.get("name")),
+    contact: str(formData.get("contact")),
+    phone: str(formData.get("phone")),
+    email: str(formData.get("email")),
+    address: str(formData.get("address")),
+    leadTimeDays: num(formData.get("leadTimeDays")),
+    notes: str(formData.get("notes")),
+  });
+  revalidatePath("/produksi/suppliers");
+  return;
+}
+
+export async function createPurchaseOrder(formData: FormData): Promise<void> {
+  if (!db) return;
+  const items = readItems(formData);
+  if (items.length === 0) return;
+  const products = await db.select().from(schema.products);
+  for (const it of items) {
+    if (it.price <= 0) it.price = products.find((pr) => pr.id === it.productId)?.costPrice ?? 0;
+  }
+  const rows = await db.select({ id: schema.purchaseOrders.id }).from(schema.purchaseOrders);
+  const id = await nextDocId("PO", rows.map((r) => r.id));
+  const total = items.reduce((s, i) => s + i.qty * i.price, 0);
+  await db.insert(schema.purchaseOrders).values({
+    id,
+    companyId: 1,
+    supplierId: str(formData.get("supplierId")),
+    status: "draft",
+    total,
+    dueDate: str(formData.get("dueDate")),
+  });
+  for (const it of items) {
+    await db.insert(schema.purchaseOrderItems).values({ purchaseOrderId: id, productId: it.productId, qty: it.qty, price: it.price, subtotal: it.qty * it.price });
+  }
+  revalidatePath("/produksi/purchase-orders");
+  return;
+}
+
+/** Terima barang PO: stok masuk + hutang (AP) + jurnal otomatis. */
+export async function receivePurchaseOrder(poId: string): Promise<void> {
+  if (!db) return;
+  const pos = await db.select().from(schema.purchaseOrders).where(eq(schema.purchaseOrders.id, poId));
+  if (pos.length === 0) return;
+  const po = pos[0];
+  if (po.status === "diterima") return;
+  const items = await db.select().from(schema.purchaseOrderItems).where(eq(schema.purchaseOrderItems.purchaseOrderId, poId));
+  for (const it of items) {
+    const r = await adjustStock(it.productId, it.qty, "PO", poId, `Penerimaan ${poId}`);
+    if (!r.ok) return;
+  }
+  const jeId = await nextJournalId();
+  const j = await postJournal({
+    id: jeId,
+    date: todayStr(),
+    sourceType: "PO",
+    sourceId: poId,
+    description: `Penerimaan bahan ${poId}`,
+    lines: [
+      { accountCode: "1301", debit: po.total },
+      { accountCode: "2101", kredit: po.total },
+    ],
+  });
+  if (!j.ok) return;
+  const apRows = await db.select({ id: schema.payables.id }).from(schema.payables);
+  const apId = await nextDocId("AP", apRows.map((r) => r.id));
+  await db.insert(schema.payables).values({
+    id: apId,
+    companyId: 1,
+    supplierId: po.supplierId,
+    purchaseOrderId: poId,
+    amount: po.total,
+    paid: 0,
+    dueDate: po.dueDate || todayStr(),
+    status: "belum_lunas",
+  });
+  await db.update(schema.purchaseOrders).set({ status: "diterima" }).where(eq(schema.purchaseOrders.id, poId));
+  await logAudit("Produksi & Gudang", `PO ${poId} diterima`, `Stok masuk + hutang ${apId} + jurnal ${jeId}.`);
+  revalidatePath("/produksi/purchase-orders");
+  revalidatePath("/produksi/stock");
+  revalidatePath("/finansial/payables");
+  revalidatePath("/finansial/journals");
+  revalidatePath("/");
+  return;
+}
+
+export async function createProductionPlan(formData: FormData): Promise<void> {
+  if (!db) return;
+  const rows = await db.select({ id: schema.productionPlans.id }).from(schema.productionPlans);
+  const id = await nextDocId("PP", rows.map((r) => r.id));
+  await db.insert(schema.productionPlans).values({
+    id,
+    companyId: 1,
+    productId: str(formData.get("productId")),
+    qty: num(formData.get("qty")),
+    week: str(formData.get("week")),
+    status: "rencana",
+  });
+  revalidatePath("/produksi/plans");
+  return;
+}
+
+// ── Produksi: work order, QC, delivery ─────────────────────────────────
+
+export async function createWorkOrder(formData: FormData): Promise<void> {
+  if (!db) return;
+  const rows = await db.select({ id: schema.workOrders.id }).from(schema.workOrders);
+  const id = await nextDocId("WO", rows.map((r) => r.id));
+  await db.insert(schema.workOrders).values({
+    id,
+    companyId: 1,
+    salesOrderId: str(formData.get("salesOrderId")),
+    productId: str(formData.get("productId")),
+    qtyTarget: num(formData.get("qtyTarget")),
+    qtyDone: 0,
+    status: "baru",
+    dueDate: str(formData.get("dueDate")),
+  });
+  const soId = str(formData.get("salesOrderId"));
+  if (soId) {
+    await db.update(schema.salesOrders).set({ status: "diproses" }).where(eq(schema.salesOrders.id, soId));
+  }
+  revalidatePath("/produksi/work-orders");
+  revalidatePath("/marketing/sales-orders");
+  revalidatePath("/");
+  return;
+}
+
+export async function setWorkOrderStatus(woId: string, status: string): Promise<void> {
+  if (!db) return;
+  await db
+    .update(schema.workOrders)
+    .set({ status: status as "baru" | "berjalan" | "selesai" | "dibatalkan" })
+    .where(eq(schema.workOrders.id, woId));
+  revalidatePath("/produksi/work-orders");
+  return;
+}
+
+/**
+ * Selesaikan Work Order: bahan keluar sesuai BOM × qty selesai,
+ * barang jadi masuk stok, dan jurnal otomatis
+ * (Dr Persediaan Barang Jadi / Cr Persediaan Bahan Baku).
+ */
+export async function finishWorkOrder(woId: string, qtyDone: number): Promise<void> {
+  if (!db) return;
+  const wos = await db.select().from(schema.workOrders).where(eq(schema.workOrders.id, woId));
+  if (wos.length === 0) return;
+  const wo = wos[0];
+  if (wo.status === "selesai") return;
+  if (qtyDone <= 0 || qtyDone > wo.qtyTarget) return;
+  const bom = await db.select().from(schema.billOfMaterials).where(eq(schema.billOfMaterials.productId, wo.productId));
+  const products = await db.select().from(schema.products);
+  const costOf = (pid: string) => products.find((p) => p.id === pid)?.costPrice ?? 0;
+  // Cek stok bahan dulu sebelum mengubah apa pun.
+  for (const b of bom) {
+    const stock = await db.select().from(schema.stockItems);
+    const item = stock.find((s) => s.productId === b.materialId);
+    if (!item || item.qty < b.qty * qtyDone) {
+      return;
+    }
+  }
+  let materialCost = 0;
+  for (const b of bom) {
+    const need = b.qty * qtyDone;
+    const r = await adjustStock(b.materialId, -need, "WO", woId, `Pemakaian ${woId} (${qtyDone} unit)`);
+    if (!r.ok) return;
+    materialCost += need * costOf(b.materialId);
+  }
+  const finishedValue = qtyDone * costOf(wo.productId);
+  const r = await adjustStock(wo.productId, qtyDone, "WO", woId, `Hasil produksi ${woId}`);
+  if (!r.ok) return;
+  const jeId = await nextJournalId();
+  const j = await postJournal({
+    id: jeId,
+    date: todayStr(),
+    sourceType: "WO",
+    sourceId: woId,
+    description: `Hasil produksi ${woId} (${qtyDone} unit)`,
+    lines: [
+      { accountCode: "1302", debit: finishedValue },
+      { accountCode: "1301", kredit: materialCost },
+    ],
+  });
+  if (!j.ok) return;
+  await db.update(schema.workOrders).set({ qtyDone, status: "selesai" }).where(eq(schema.workOrders.id, woId));
+  await logAudit("Produksi & Gudang", `WO ${woId} selesai`, `${qtyDone} unit jadi; jurnal ${jeId}.`);
+  revalidatePath("/produksi/work-orders");
+  revalidatePath("/produksi/stock");
+  revalidatePath("/finansial/journals");
+  revalidatePath("/");
+  return;
+}
+
+/** Catat QC: lolos tetap di stok jadi; rework pindah ke WIP; reject dibebankan. */
+export async function recordQc(formData: FormData): Promise<void> {
+  if (!db) return;
+  const woId = str(formData.get("workOrderId"));
+  const qtyPass = num(formData.get("qtyPass"));
+  const qtyRework = num(formData.get("qtyRework"));
+  const qtyReject = num(formData.get("qtyReject"));
+  const wos = await db.select().from(schema.workOrders).where(eq(schema.workOrders.id, woId));
+  if (wos.length === 0) return;
+  const wo = wos[0];
+  if (qtyPass + qtyRework + qtyReject > wo.qtyDone) {
+    return;
+  }
+  await db.insert(schema.qcChecks).values({
+    companyId: 1,
+    workOrderId: woId,
+    qtyPass,
+    qtyRework,
+    qtyReject,
+    notes: str(formData.get("notes")),
+  });
+  const unitCost = (await db.select().from(schema.products).where(eq(schema.products.id, wo.productId)))[0]?.costPrice ?? 0;
+  if (qtyRework > 0) {
+    const r = await adjustStock(wo.productId, -qtyRework, "QC", woId, `QC rework ${woId}`);
+    if (!r.ok) return;
+    const jeId = await nextJournalId();
+    const j = await postJournal({
+      id: jeId,
+      date: todayStr(),
+      sourceType: "QC",
+      sourceId: woId,
+      description: `QC ${woId}: ${qtyRework} unit rework`,
+      lines: [
+        { accountCode: "1303", debit: qtyRework * unitCost },
+        { accountCode: "1302", kredit: qtyRework * unitCost },
+      ],
+    });
+    if (!j.ok) return;
+  }
+  if (qtyReject > 0) {
+    const r = await adjustStock(wo.productId, -qtyReject, "QC", woId, `QC reject ${woId}`);
+    if (!r.ok) return;
+    const jeId = await nextJournalId();
+    const j = await postJournal({
+      id: jeId,
+      date: todayStr(),
+      sourceType: "QC",
+      sourceId: woId,
+      description: `QC ${woId}: ${qtyReject} unit reject`,
+      lines: [
+        { accountCode: "6701", debit: qtyReject * unitCost },
+        { accountCode: "1302", kredit: qtyReject * unitCost },
+      ],
+    });
+    if (!j.ok) return;
+  }
+  revalidatePath("/produksi/qc");
+  revalidatePath("/produksi/stock");
+  revalidatePath("/finansial/journals");
+  revalidatePath("/");
+  return;
+}
+
+export async function createDelivery(salesOrderId: string): Promise<void> {
+  if (!db) return;
+  const rows = await db.select({ id: schema.deliveries.id }).from(schema.deliveries);
+  const id = await nextDocId("DO", rows.map((r) => r.id));
+  await db.insert(schema.deliveries).values({
+    id,
+    companyId: 1,
+    salesOrderId,
+    status: "disiapkan",
+    deliveredAt: "",
+    notes: "",
+  });
+  revalidatePath("/produksi/deliveries");
+  return;
+}
+
+/**
+ * Konfirmasi kirim diterima: barang keluar stok, faktur + piutang terbentuk,
+ * jurnal otomatis (Dr Piutang / Cr Penjualan; Dr HPP / Cr Persediaan Jadi).
+ */
+export async function confirmDelivery(doId: string): Promise<void> {
+  if (!db) return;
+  const dos = await db.select().from(schema.deliveries).where(eq(schema.deliveries.id, doId));
+  if (dos.length === 0) return;
+  const d = dos[0];
+  if (d.status === "diterima") return;
+  const sos = await db.select().from(schema.salesOrders).where(eq(schema.salesOrders.id, d.salesOrderId));
+  if (sos.length === 0) return;
+  const so = sos[0];
+  const items = await db.select().from(schema.salesOrderItems).where(eq(schema.salesOrderItems.salesOrderId, so.id));
+  const products = await db.select().from(schema.products);
+  const costOf = (pid: string) => products.find((p) => p.id === pid)?.costPrice ?? 0;
+  let hpp = 0;
+  for (const it of items) {
+    const r = await adjustStock(it.productId, -it.qty, "DO", doId, `Pengiriman ${doId}`);
+    if (!r.ok) return;
+    hpp += it.qty * costOf(it.productId);
+  }
+  const jeId = await nextJournalId();
+  const j = await postJournal({
+    id: jeId,
+    date: todayStr(),
+    sourceType: "SO",
+    sourceId: so.id,
+    description: `Faktur penjualan ${so.id} (${so.customerId})`,
+    lines: [
+      { accountCode: "1201", debit: so.total },
+      { accountCode: "4101", kredit: so.total },
+      { accountCode: "5101", debit: hpp },
+      { accountCode: "1302", kredit: hpp },
+    ],
+  });
+  if (!j.ok) return;
+  const invRows = await db.select({ id: schema.receivables.id }).from(schema.receivables);
+  const invId = await nextDocId("INV", invRows.map((r) => r.id));
+  const due = new Date();
+  due.setDate(due.getDate() + 14);
+  await db.insert(schema.receivables).values({
+    id: invId,
+    companyId: 1,
+    customerId: so.customerId,
+    salesOrderId: so.id,
+    amount: so.total,
+    paid: 0,
+    dueDate: due.toISOString().slice(0, 10),
+    status: "belum_lunas",
+  });
+  await db.update(schema.deliveries).set({ status: "diterima", deliveredAt: todayStr() }).where(eq(schema.deliveries.id, doId));
+  await db.update(schema.salesOrders).set({ status: "selesai" }).where(eq(schema.salesOrders.id, so.id));
+  await logAudit("Produksi & Gudang", `DO ${doId} diterima`, `Faktur ${invId} + jurnal ${jeId}.`);
+  revalidatePath("/produksi/deliveries");
+  revalidatePath("/produksi/stock");
+  revalidatePath("/finansial/receivables");
+  revalidatePath("/finansial/journals");
+  revalidatePath("/marketing/sales-orders");
+  revalidatePath("/");
+  return;
+}
+
+// ── Finansial ───────────────────────────────────────────────────────────
+
+export async function createManualJournal(formData: FormData): Promise<void> {
+  if (!db) return;
+  const lines: { accountCode: string; debit: number; kredit: number }[] = [];
+  for (let i = 0; i < 4; i++) {
+    const accountCode = str(formData.get(`line${i}_account`));
+    const debit = num(formData.get(`line${i}_debit`));
+    const kredit = num(formData.get(`line${i}_kredit`));
+    if (accountCode && (debit > 0 || kredit > 0)) lines.push({ accountCode, debit, kredit });
+  }
+  if (lines.length < 2) return;
+  const jeId = await nextJournalId();
+  const j = await postJournal({
+    id: jeId,
+    date: str(formData.get("date")) || todayStr(),
+    sourceType: "manual",
+    sourceId: "",
+    description: str(formData.get("description")) || "Jurnal manual",
+    lines,
+  });
+  if (!j.ok) return;
+  revalidatePath("/finansial/journals");
+  revalidatePath("/finansial/reports");
+  return;
+}
+
+export async function recordReceivablePayment(formData: FormData): Promise<void> {
+  if (!db) return;
+  const invId = str(formData.get("invoiceId"));
+  const amount = num(formData.get("amount"));
+  if (amount <= 0) return;
+  const invs = await db.select().from(schema.receivables).where(eq(schema.receivables.id, invId));
+  if (invs.length === 0) return;
+  const inv = invs[0];
+  if (inv.paid + amount > inv.amount) return;
+  const kasId = await cashAccountId("Kas");
+  if (!kasId) return;
+  const jeId = await nextJournalId();
+  const j = await postJournal({
+    id: jeId,
+    date: todayStr(),
+    sourceType: "AR",
+    sourceId: invId,
+    description: `Pelunasan piutang ${invId}`,
+    lines: [
+      { accountCode: "1101", debit: amount },
+      { accountCode: "1201", kredit: amount },
+    ],
+  });
+  if (!j.ok) return;
+  const newPaid = inv.paid + amount;
+  await db
+    .update(schema.receivables)
+    .set({ paid: newPaid, status: newPaid >= inv.amount ? "lunas" : "belum_lunas" })
+    .where(eq(schema.receivables.id, invId));
+  await db.insert(schema.cashTransactions).values({ companyId: 1, accountId: kasId, type: "masuk", amount, description: `Pembayaran ${invId}`, refType: "INV", refId: invId });
+  await bumpCashBalance(kasId, amount);
+  await logAudit("Finance & Akuntansi", `Piutang ${invId} dibayar`, `${amount.toLocaleString("id-ID")} (jurnal ${jeId}).`);
+  revalidatePath("/finansial/receivables");
+  revalidatePath("/finansial/cash");
+  revalidatePath("/finansial/journals");
+  revalidatePath("/");
+  return;
+}
+
+export async function recordPayablePayment(formData: FormData): Promise<void> {
+  if (!db) return;
+  const apId = str(formData.get("payableId"));
+  const amount = num(formData.get("amount"));
+  if (amount <= 0) return;
+  const aps = await db.select().from(schema.payables).where(eq(schema.payables.id, apId));
+  if (aps.length === 0) return;
+  const ap = aps[0];
+  if (ap.paid + amount > ap.amount) return;
+  const kasId = await cashAccountId("Kas");
+  if (!kasId) return;
+  const jeId = await nextJournalId();
+  const j = await postJournal({
+    id: jeId,
+    date: todayStr(),
+    sourceType: "AP",
+    sourceId: apId,
+    description: `Pembayaran hutang ${apId}`,
+    lines: [
+      { accountCode: "2101", debit: amount },
+      { accountCode: "1101", kredit: amount },
+    ],
+  });
+  if (!j.ok) return;
+  const newPaid = ap.paid + amount;
+  await db
+    .update(schema.payables)
+    .set({ paid: newPaid, status: newPaid >= ap.amount ? "lunas" : "belum_lunas" })
+    .where(eq(schema.payables.id, apId));
+  await db.insert(schema.cashTransactions).values({ companyId: 1, accountId: kasId, type: "keluar", amount, description: `Pembayaran ${apId}`, refType: "AP", refId: apId });
+  await bumpCashBalance(kasId, -amount);
+  await logAudit("Finance & Akuntansi", `Hutang ${apId} dibayar`, `${amount.toLocaleString("id-ID")} (jurnal ${jeId}).`);
+  revalidatePath("/finansial/payables");
+  revalidatePath("/finansial/cash");
+  revalidatePath("/finansial/journals");
+  revalidatePath("/");
+  return;
+}
+
+export async function createBudget(formData: FormData): Promise<void> {
+  if (!db) return;
+  const accounts = await db.select().from(schema.chartOfAccounts);
+  const acc = accounts.find((a) => a.code === str(formData.get("accountCode")));
+  if (!acc) return;
+  await db.insert(schema.budgets).values({
+    companyId: 1,
+    period: str(formData.get("period")),
+    accountId: acc.id,
+    amount: num(formData.get("amount")),
+  });
+  revalidatePath("/finansial/budgets");
+  return;
+}
+
+// ── HR ──────────────────────────────────────────────────────────────────
+
+export async function createEmployee(formData: FormData): Promise<void> {
+  if (!db) return;
+  const rows = await db.select({ id: schema.employees.id }).from(schema.employees);
+  const id = await nextDocId("KRY", rows.map((r) => r.id));
+  await db.insert(schema.employees).values({
+    id,
+    companyId: 1,
+    name: str(formData.get("name")),
+    position: str(formData.get("position")),
+    department: str(formData.get("department")),
+    roleName: str(formData.get("roleName")) || "Staff / Umum",
+    joinDate: str(formData.get("joinDate")) || todayStr(),
+    status: "aktif",
+    phone: str(formData.get("phone")),
+    email: str(formData.get("email")),
+    salary: num(formData.get("salary")),
+    leaveBalance: 12,
+  });
+  revalidatePath("/hr/employees");
+  return;
+}
+
+export async function recordAttendance(formData: FormData): Promise<void> {
+  if (!db) return;
+  await db.insert(schema.attendance).values({
+    companyId: 1,
+    employeeId: str(formData.get("employeeId")),
+    date: str(formData.get("date")) || todayStr(),
+    status: (str(formData.get("status")) || "hadir") as "hadir" | "terlambat" | "izin" | "sakit" | "cuti",
+    note: str(formData.get("note")),
+  });
+  revalidatePath("/hr/attendance");
+  revalidatePath("/");
+  return;
+}
+
+export async function createLeaveRequest(formData: FormData): Promise<void> {
+  if (!db) return;
+  const start = str(formData.get("startDate"));
+  const end = str(formData.get("endDate"));
+  const days = Math.max(1, Math.round((new Date(end).getTime() - new Date(start).getTime()) / 86400000) + 1);
+  await db.insert(schema.leaveRequests).values({
+    companyId: 1,
+    employeeId: str(formData.get("employeeId")),
+    startDate: start,
+    endDate: end,
+    days,
+    reason: str(formData.get("reason")),
+    status: "menunggu",
+  });
+  revalidatePath("/hr/leave");
+  revalidatePath("/");
+  return;
+}
+
+export async function setLeaveStatus(leaveId: number, status: string): Promise<void> {
+  if (!db) return;
+  const rows = await db.select().from(schema.leaveRequests).where(eq(schema.leaveRequests.id, leaveId));
+  if (rows.length === 0) return;
+  const req = rows[0];
+  if (status === "disetujui" && req.status !== "disetujui") {
+    const emps = await db.select().from(schema.employees).where(eq(schema.employees.id, req.employeeId));
+    if (emps.length > 0) {
+      const emp = emps[0];
+      if (emp.leaveBalance < req.days) return;
+      await db.update(schema.employees).set({ leaveBalance: emp.leaveBalance - req.days }).where(eq(schema.employees.id, emp.id));
+    }
+  }
+  await db
+    .update(schema.leaveRequests)
+    .set({ status: status as "menunggu" | "disetujui" | "ditolak" })
+    .where(eq(schema.leaveRequests.id, leaveId));
+  revalidatePath("/hr/leave");
+  revalidatePath("/hr/employees");
+  revalidatePath("/");
+  return;
+}
+
+export async function createPayrollRun(formData: FormData): Promise<void> {
+  if (!db) return;
+  const period = str(formData.get("period"));
+  if (!/^\d{4}-\d{2}$/.test(period)) return;
+  const runId = `PY-${period}`;
+  const existing = await db.select().from(schema.payrollRuns).where(eq(schema.payrollRuns.id, runId));
+  if (existing.length > 0) return;
+  const emps = await db.select().from(schema.employees).where(eq(schema.employees.status, "aktif"));
+  let gross = 0;
+  let net = 0;
+  await db.insert(schema.payrollRuns).values({ id: runId, companyId: 1, period, status: "draft", totalGross: 0, totalNet: 0 });
+  for (const e of emps) {
+    const bpjs = Math.round(e.salary * 0.04);
+    const pph21 = Math.round(e.salary * 0.05);
+    const n = e.salary - bpjs - pph21;
+    gross += e.salary;
+    net += n;
+    await db.insert(schema.payrollLines).values({ runId, employeeId: e.id, gross: e.salary, bpjs, pph21, net: n });
+  }
+  await db.update(schema.payrollRuns).set({ totalGross: gross, totalNet: net }).where(eq(schema.payrollRuns.id, runId));
+  revalidatePath("/hr/payroll");
+  return;
+}
+
+export async function setPayrollStatus(runId: string, status: string): Promise<void> {
+  if (!db) return;
+  await db
+    .update(schema.payrollRuns)
+    .set({ status: status as "draft" | "disetujui" | "dibayar" })
+    .where(eq(schema.payrollRuns.id, runId));
+  revalidatePath("/hr/payroll");
+  return;
+}
+
+/** Bayar payroll: jurnal otomatis (Dr Beban Gaji / Cr Kas + Cr PPh 21 + Cr BPJS). */
+export async function payPayrollRun(runId: string): Promise<void> {
+  if (!db) return;
+  const runs = await db.select().from(schema.payrollRuns).where(eq(schema.payrollRuns.id, runId));
+  if (runs.length === 0) return;
+  const run = runs[0];
+  if (run.status === "dibayar") return;
+  const lines = await db.select().from(schema.payrollLines).where(eq(schema.payrollLines.runId, runId));
+  const totalBpjs = lines.reduce((s, l) => s + l.bpjs, 0);
+  const totalPph = lines.reduce((s, l) => s + l.pph21, 0);
+  const jeId = await nextJournalId();
+  const j = await postJournal({
+    id: jeId,
+    date: todayStr(),
+    sourceType: "payroll",
+    sourceId: runId,
+    description: `Gaji periode ${run.period}`,
+    lines: [
+      { accountCode: "6101", debit: run.totalGross },
+      { accountCode: "1101", kredit: run.totalNet },
+      { accountCode: "2202", kredit: totalPph },
+      { accountCode: "2203", kredit: totalBpjs },
+    ],
+  });
+  if (!j.ok) return;
+  const kasId = await cashAccountId("Kas");
+  if (kasId) {
+    await db.insert(schema.cashTransactions).values({ companyId: 1, accountId: kasId, type: "keluar", amount: run.totalNet, description: `Gaji periode ${run.period}`, refType: "payroll", refId: runId });
+    await bumpCashBalance(kasId, -run.totalNet);
+  }
+  await db.update(schema.payrollRuns).set({ status: "dibayar" }).where(eq(schema.payrollRuns.id, runId));
+  await logAudit("HRD", `Payroll ${runId} dibayar`, `Bruto ${run.totalGross.toLocaleString("id-ID")}; jurnal ${jeId}.`);
+  revalidatePath("/hr/payroll");
+  revalidatePath("/finansial/journals");
+  revalidatePath("/finansial/cash");
+  revalidatePath("/");
+  return;
+}
+
+export async function createJobOpening(formData: FormData): Promise<void> {
+  if (!db) return;
+  const rows = await db.select({ id: schema.jobOpenings.id }).from(schema.jobOpenings);
+  const id = await nextDocId("LOW", rows.map((r) => r.id));
+  await db.insert(schema.jobOpenings).values({
+    id,
+    companyId: 1,
+    title: str(formData.get("title")),
+    department: str(formData.get("department")),
+    status: "buka",
+    applicantsCount: 0,
+  });
+  revalidatePath("/hr/recruitment");
+  return;
+}
+
+export async function createTraining(formData: FormData): Promise<void> {
+  if (!db) return;
+  await db.insert(schema.trainings).values({
+    companyId: 1,
+    employeeId: str(formData.get("employeeId")),
+    title: str(formData.get("title")),
+    date: str(formData.get("date")),
+    cost: num(formData.get("cost")),
+    status: "rencana",
+  });
+  revalidatePath("/hr/training");
+  return;
+}
+
+// ── Pengaturan: hak akses & modul ───────────────────────────────────────
+
+export async function setPermission(roleName: string, moduleName: string, level: string): Promise<void> {
+  if (!db) return;
+  const roles = await db.select().from(schema.roles);
+  const modules = await db.select().from(schema.modules);
+  const role = roles.find((r) => r.name === roleName);
+  const mod = modules.find((m) => m.name === moduleName);
+  if (!role || !mod) return;
+  const existing = await db.select().from(schema.permissions);
+  const row = existing.find((p) => p.roleId === role.id && p.moduleId === mod.id);
+  if (row) {
+    await db
+      .update(schema.permissions)
+      .set({ level: level as "none" | "lihat" | "kelola" | "approve" | "penuh" })
+      .where(eq(schema.permissions.id, row.id));
+  } else {
+    await db.insert(schema.permissions).values({ companyId: 1, roleId: role.id, moduleId: mod.id, level: level as "none" | "lihat" | "kelola" | "approve" | "penuh" });
+  }
+  revalidatePath("/pengaturan/hak-akses");
+  revalidatePath("/", "layout");
+  return;
+}
+
+export async function toggleModule(moduleId: number, enabled: boolean): Promise<void> {
+  if (!db) return;
+  await db.update(schema.modules).set({ enabled }).where(eq(schema.modules.id, moduleId));
+  revalidatePath("/", "layout");
+  return;
+}
+
+export async function addModule(formData: FormData): Promise<void> {
+  if (!db) return;
+  const modules = await db.select().from(schema.modules);
+  await db.insert(schema.modules).values({
+    companyId: 1,
+    pillar: (str(formData.get("pillar")) || "marketing") as "marketing" | "produksi" | "finansial" | "hr",
+    name: str(formData.get("name")),
+    description: str(formData.get("description")),
+    workflow: [],
+    outputs: "",
+    isStandard: false,
+    enabled: true,
+    sortOrder: modules.length,
+  });
+  revalidatePath("/", "layout");
+  return;
+}
+
+// ── Finansial: akun COA baru & kas manual ─────────────────────────────────
+
+export async function createAccount(formData: FormData): Promise<void> {
+  if (!db) return;
+  const code = str(formData.get("code"));
+  if (!/^\d{4}$/.test(code)) return;
+  const existing = await db.select().from(schema.chartOfAccounts).where(eq(schema.chartOfAccounts.code, code));
+  if (existing.length > 0) return;
+  const groupCode = str(formData.get("groupId")) || `${code[0]}xxxx`;
+  const group = COA_GROUPS.find((g) => g.code === groupCode);
+  await db.insert(schema.chartOfAccounts).values({
+    companyId: 1,
+    code,
+    name: str(formData.get("name")),
+    groupCode,
+    groupName: group?.name ?? "Lainnya",
+    normal: (str(formData.get("normalBalance")) || "debit") as "debit" | "kredit",
+    isActive: true,
+  });
+  revalidatePath("/finansial/coa");
+  return;
+}
+
+/** Kas masuk/keluar manual: masuk → Dr Kas / Cr Pendapatan lain-lain; keluar → Dr Beban lain-lain / Cr Kas. */
+export async function createCashTransaction(formData: FormData): Promise<void> {
+  if (!db) return;
+  const amount = num(formData.get("amount"));
+  const type = str(formData.get("type")) as "masuk" | "keluar";
+  if (amount <= 0) return;
+  const kasId = await cashAccountId(str(formData.get("accountName")) || "Kas");
+  if (!kasId) return;
+  const jeId = await nextJournalId();
+  const j = await postJournal({
+    id: jeId,
+    date: todayStr(),
+    sourceType: "cash",
+    sourceId: "",
+    description: str(formData.get("description")) || `Kas ${type}`,
+    lines:
+      type === "masuk"
+        ? [
+            { accountCode: "1101", debit: amount },
+            { accountCode: "4301", kredit: amount },
+          ]
+        : [
+            { accountCode: "6701", debit: amount },
+            { accountCode: "1101", kredit: amount },
+          ],
+  });
+  if (!j.ok) return;
+  await db.insert(schema.cashTransactions).values({ companyId: 1, accountId: kasId, type, amount, description: str(formData.get("description")) || `Kas ${type}`, refType: "manual", refId: jeId });
+  await bumpCashBalance(kasId, type === "masuk" ? amount : -amount);
+  revalidatePath("/finansial/cash");
+  revalidatePath("/finansial/journals");
+  revalidatePath("/");
+  return;
+}
+
+// ── Produksi: penyesuaian stok manual (opname) ──────────────────────────
+
+export async function adjustStockAction(formData: FormData): Promise<void> {
+  if (!db) return;
+  const r = await adjustStock(
+    str(formData.get("productId")),
+    num(formData.get("qtyChange")),
+    "opname",
+    "",
+    str(formData.get("reason")),
+  );
+  if (!r.ok) return;
+  revalidatePath("/produksi/stock");
+  revalidatePath("/");
+}

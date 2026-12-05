@@ -1,0 +1,245 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import type { PillarId } from "@/lib/catalog";
+import { PILLAR_ROUTES } from "@/lib/menu";
+import { setActiveRole } from "@/app/actions";
+
+export type NavModule = { pillar: PillarId; name: string; href: string; level: string };
+export type NavPillar = { id: PillarId; name: string; short: string; dot: string };
+
+const PILLAR_ORDER: PillarId[] = ["marketing", "produksi", "finansial", "hr"];
+
+const PILLAR_ICONS: Record<PillarId, string> = {
+  marketing: "M",
+  produksi: "P",
+  finansial: "F",
+  hr: "H",
+};
+
+export default function Sidebar({
+  companyName,
+  roles,
+  activeRole,
+  pillars,
+  modules,
+  canManageAccess,
+}: {
+  companyName: string;
+  roles: string[];
+  activeRole: string;
+  pillars: NavPillar[];
+  modules: NavModule[];
+  canManageAccess: boolean;
+}) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [, startTransition] = useTransition();
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [openPillar, setOpenPillar] = useState<PillarId | null>(null);
+
+  const pillarOf = (href: string): PillarId | null => {
+    if (href.startsWith("/marketing")) return "marketing";
+    if (href.startsWith("/produksi")) return "produksi";
+    if (href.startsWith("/finansial")) return "finansial";
+    if (href.startsWith("/hr")) return "hr";
+    return null;
+  };
+  const activePillar = pillarOf(pathname) ?? openPillar;
+
+  const onRoleChange = (name: string) => {
+    startTransition(async () => {
+      await setActiveRole(name);
+      router.refresh();
+    });
+  };
+
+  const nav = (
+    <div className="flex h-full flex-col">
+      {/* Brand */}
+      <div className="flex items-center gap-3 px-4 pt-5 pb-4">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-lg font-black text-stone-900">E</div>
+        {!collapsed && (
+          <div className="min-w-0">
+            <p className="truncate text-base font-bold tracking-tight text-white">ERP 4 Pilar</p>
+            <p className="truncate text-xs text-stone-400">{companyName}</p>
+          </div>
+        )}
+      </div>
+
+      {/* Pemilih role */}
+      {!collapsed && (
+        <div className="px-4 pb-3">
+          <label className="mb-1 block text-[11px] font-semibold tracking-wider text-stone-400 uppercase">Masuk sebagai</label>
+          <select
+            value={activeRole}
+            onChange={(e) => onRoleChange(e.target.value)}
+            className="w-full rounded-xl border border-stone-700 bg-stone-800 px-3 py-2 text-sm font-semibold text-white outline-none focus:border-stone-500"
+            aria-label="Pilih role"
+          >
+            {roles.map((r) => (
+              <option key={r} value={r}>
+                {r}
+              </option>
+            ))}
+          </select>
+          <p className="mt-1.5 text-[11px] leading-snug text-stone-500">Menu & tombol menyesuaikan hak akses role ini.</p>
+        </div>
+      )}
+
+      {/* Navigasi */}
+      <nav className="flex-1 overflow-y-auto px-3 pb-4" aria-label="Menu utama">
+        <NavLink href="/" label="Dashboard" active={pathname === "/"} collapsed={collapsed} icon="▦" />
+        {PILLAR_ORDER.map((pid) => {
+          const pillar = pillars.find((p) => p.id === pid);
+          if (!pillar) return null;
+          const subs = modules.filter((m) => m.pillar === pid);
+          if (subs.length === 0) return null;
+          const isOpen = activePillar === pid;
+          return (
+            <div key={pid} className="mt-1">
+              <div className="flex items-center gap-1">
+                <Link
+                  href={PILLAR_ROUTES[pid]}
+                  onClick={() => setMobileOpen(false)}
+                  className={`flex flex-1 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
+                    pathname === PILLAR_ROUTES[pid] ? "bg-white text-stone-900" : "text-stone-300 hover:bg-stone-800 hover:text-white"
+                  }`}
+                >
+                  <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-white ${pillar.dot}`}>
+                    {PILLAR_ICONS[pid]}
+                  </span>
+                  {!collapsed && <span className="min-w-0 flex-1 truncate">{pillar.short}</span>}
+                </Link>
+                {!collapsed && (
+                  <button
+                    type="button"
+                    onClick={() => setOpenPillar(isOpen ? null : pid)}
+                    aria-label={isOpen ? "Tutup sub-menu" : "Buka sub-menu"}
+                    className="rounded-lg px-2 py-2 text-xs text-stone-400 hover:bg-stone-800 hover:text-white"
+                  >
+                    {isOpen ? "▾" : "▸"}
+                  </button>
+                )}
+              </div>
+              {!collapsed && isOpen && (
+                <div className="mt-0.5 ml-4 border-l border-stone-800 pl-3">
+                  {subs.map((m) => (
+                    <Link
+                      key={m.href}
+                      href={m.href}
+                      onClick={() => setMobileOpen(false)}
+                      className={`block rounded-lg px-3 py-2 text-[13px] leading-snug transition ${
+                        pathname === m.href ? "bg-stone-800 font-semibold text-white" : "text-stone-400 hover:bg-stone-800/60 hover:text-stone-200"
+                      }`}
+                    >
+                      {m.name}
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+        {canManageAccess && (
+          <div className="mt-4 border-t border-stone-800 pt-3">
+            <NavLink href="/pengaturan/hak-akses" label="Hak Akses" active={pathname === "/pengaturan/hak-akses"} collapsed={collapsed} icon="⚿" />
+          </div>
+        )}
+      </nav>
+
+      {/* Ciutkan (desktop) */}
+      <div className="hidden border-t border-stone-800 p-3 lg:block">
+        <button
+          type="button"
+          onClick={() => setCollapsed(!collapsed)}
+          className="w-full rounded-xl px-3 py-2 text-left text-xs font-semibold text-stone-400 hover:bg-stone-800 hover:text-white"
+        >
+          {collapsed ? "»" : "« Ciutkan menu"}
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      {/* Bar atas (HP) */}
+      <div className="sticky top-0 z-40 flex items-center gap-3 border-b border-stone-200 bg-white/95 px-4 py-3 backdrop-blur lg:hidden">
+        <button
+          type="button"
+          onClick={() => setMobileOpen(true)}
+          aria-label="Buka menu"
+          className="rounded-xl border border-stone-200 px-3 py-2 text-base font-bold text-stone-700"
+        >
+          ☰
+        </button>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-base font-bold tracking-tight text-stone-900">ERP 4 Pilar</p>
+          <p className="truncate text-xs text-stone-500">{companyName}</p>
+        </div>
+        <span className="shrink-0 rounded-full bg-stone-900 px-3 py-1 text-xs font-semibold text-white">{activeRole}</span>
+      </div>
+
+      {/* Sidebar desktop */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 hidden bg-stone-900 transition-all lg:block ${collapsed ? "w-20" : "w-64"}`}
+        aria-label="Sidebar"
+      >
+        {nav}
+      </aside>
+
+      {/* Drawer (HP) */}
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+          <button type="button" aria-label="Tutup menu" onClick={() => setMobileOpen(false)} className="absolute inset-0 bg-stone-900/50" />
+          <aside className="absolute inset-y-0 left-0 w-72 max-w-[85vw] bg-stone-900 shadow-2xl">
+            <div className="flex justify-end p-2">
+              <button type="button" onClick={() => setMobileOpen(false)} aria-label="Tutup" className="rounded-lg px-3 py-2 text-lg text-stone-400 hover:text-white">
+                ✕
+              </button>
+            </div>
+            <div className="h-[calc(100%-3rem)]">{nav}</div>
+          </aside>
+        </div>
+      )}
+
+      {/* Navigasi bawah (HP) */}
+      <nav className="fixed inset-x-0 bottom-0 z-40 flex border-t border-stone-200 bg-white/95 backdrop-blur lg:hidden" aria-label="Navigasi cepat">
+        {[
+          { href: "/", label: "Dashboard" },
+          { href: "/marketing", label: "Marketing" },
+          { href: "/produksi", label: "Produksi" },
+          { href: "/finansial", label: "Finansial" },
+          { href: "/hr", label: "HR" },
+        ].map((n) => (
+          <Link
+            key={n.href}
+            href={n.href}
+            className={`flex-1 px-1 py-2.5 text-center text-[11px] font-semibold ${
+              pathname === n.href || (n.href !== "/" && pathname.startsWith(n.href)) ? "text-stone-900" : "text-stone-400"
+            }`}
+          >
+            {n.label}
+          </Link>
+        ))}
+      </nav>
+    </>
+  );
+}
+
+function NavLink({ href, label, active, collapsed, icon }: { href: string; label: string; active: boolean; collapsed: boolean; icon: string }) {
+  return (
+    <Link
+      href={href}
+      className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
+        active ? "bg-white text-stone-900" : "text-stone-300 hover:bg-stone-800 hover:text-white"
+      }`}
+    >
+      <span className="flex h-6 w-6 shrink-0 items-center justify-center text-base">{icon}</span>
+      {!collapsed && <span className="min-w-0 flex-1 truncate">{label}</span>}
+    </Link>
+  );
+}

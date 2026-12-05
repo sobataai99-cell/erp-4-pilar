@@ -1,0 +1,60 @@
+import { connection } from "next/server";
+import { loadReceivables } from "@/lib/data";
+import { hasDb } from "@/db";
+import { canManage } from "@/lib/rbac";
+import { recordReceivablePayment } from "@/app/actions";
+import { Card, CardHeader, PageHeader, TableWrap, Th, Td, StatusBadge, Money, Empty, Field, inputCls, SubmitButton, NoDbNote } from "@/components/ui";
+
+export default async function ReceivablesPage() {
+  await connection();
+  const [invoices, canEdit] = await Promise.all([loadReceivables(), canManage("Piutang Usaha (AR)")]);
+  const open = invoices.filter((r) => r.status !== "lunas");
+  return (
+    <div>
+      <PageHeader title="Piutang Usaha (AR)" sub="Tagihan ke pelanggan yang belum dibayar. Faktur terbit otomatis saat pengiriman diterima pelanggan; pembayaran di sini membentuk jurnal Dr Kas / Cr Piutang." />
+      {!hasDb && <NoDbNote />}
+      <Card>
+        <CardHeader title="Semua faktur" sub={`${invoices.length} faktur — ${open.length} belum lunas.`} />
+        <TableWrap>
+          <table className="w-full min-w-[680px] border-collapse">
+            <thead>
+              <tr className="border-b border-stone-100 bg-stone-50/60">
+                <Th>ID</Th><Th>Pelanggan</Th><Th>Jatuh tempo</Th><Th>Jumlah</Th><Th>Sudah dibayar</Th><Th>Sisa</Th><Th>Status</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {invoices.map((r) => (
+                <tr key={r.id} className="border-b border-stone-100 last:border-0">
+                  <Td className="font-mono text-xs">{r.id}<br /><span className="text-stone-400">{r.salesOrderId}</span></Td>
+                  <Td className="font-semibold text-stone-900">{r.customerName}</Td>
+                  <Td className="text-xs">{r.dueDate}</Td>
+                  <Td><Money value={r.amount} /></Td>
+                  <Td><Money value={r.paid} /></Td>
+                  <Td><Money value={r.amount - r.paid} className={r.amount - r.paid > 0 ? "font-bold text-amber-700" : ""} /></Td>
+                  <Td><StatusBadge status={r.status} /></Td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {invoices.length === 0 && <Empty text="Belum ada faktur." />}
+        </TableWrap>
+      </Card>
+      {canEdit && open.length > 0 && (
+        <Card className="mt-4">
+          <CardHeader title="Catat pembayaran pelanggan" sub="Pembayaran masuk ke Kas dan mengurangi piutang." />
+          <form action={recordReceivablePayment} className="flex flex-wrap items-end gap-4 p-5">
+            <Field label="Faktur">
+              <select name="invoiceId" required className={inputCls}>
+                {open.map((r) => (
+                  <option key={r.id} value={r.id}>{r.id} — {r.customerId} — sisa Rp{(r.amount - r.paid).toLocaleString("id-ID")}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Jumlah dibayar (Rp)"><input name="amount" type="number" min="1" required className={inputCls} placeholder="0" /></Field>
+            <SubmitButton label="Simpan pembayaran" />
+          </form>
+        </Card>
+      )}
+    </div>
+  );
+}
