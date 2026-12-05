@@ -25,10 +25,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <footer className="mx-auto w-full max-w-6xl px-4 pb-8 text-xs leading-relaxed text-slate-400 sm:px-6">
             ERP 4 Pilar. Data contoh untuk demo; ganti dengan data perusahaan klien saat go-live.
             Setiap angka di dashboard dihitung dari data transaksi di database, bukan angka yang ditulis manual.
-            <span className="mt-2 flex items-center gap-1.5">
+            <span className="mt-2 flex items-center gap-2">
               <span>by</span>
-              <img src="/rancang-alur.png" alt="RancangAlur" className="h-4 w-auto" />
-              <span className="font-semibold text-slate-600">RancangAlur</span>
+              <span className="rounded-lg bg-white p-1.5 shadow-sm">
+                <img src="/rancang-alur.png" alt="RancangAlur" className="h-10 w-auto" />
+              </span>
             </span>
           </footer>
         </div>

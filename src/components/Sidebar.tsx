@@ -152,17 +152,14 @@ export default function Sidebar({
       </nav>
 
       {/* Brand RancangAlur */}
-      <div className="border-t border-white/15 px-4 pt-3 pb-1">
-        {!collapsed ? (
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] text-blue-300/70">by</span>
-            <img src="/rancang-alur.png" alt="RancangAlur" className="h-6 w-auto" />
-            <span className="text-xs font-bold tracking-tight text-white">RancangAlur</span>
+      {!collapsed && (
+        <div className="border-t border-white/15 px-4 pt-3 pb-1">
+          <p className="mb-1.5 text-[11px] text-blue-300/70">by</p>
+          <div className="rounded-2xl bg-white p-3">
+            <img src="/rancang-alur.png" alt="RancangAlur" className="h-auto w-full" />
           </div>
-        ) : (
-          <img src="/rancang-alur.png" alt="RancangAlur" className="mx-auto h-6 w-auto" />
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Ciutkan (desktop) */}
       <div className="hidden border-t border-white/15 p-3 lg:block">
