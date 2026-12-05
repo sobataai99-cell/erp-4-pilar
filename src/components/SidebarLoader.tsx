@@ -43,13 +43,13 @@ export default async function SidebarLoader() {
 export function SidebarSkeleton() {
   return (
     <>
-      <div className="sticky top-0 z-40 flex items-center gap-3 border-b border-stone-200 bg-white/95 px-4 py-3 lg:hidden">
-        <div className="h-9 w-10 animate-pulse rounded-xl bg-stone-200" />
-        <div className="h-5 w-32 animate-pulse rounded bg-stone-200" />
+      <div className="sticky top-0 z-40 flex items-center gap-3 border-b border-slate-200 bg-white/95 px-4 py-3 lg:hidden">
+        <div className="h-9 w-10 animate-pulse rounded-xl bg-slate-200" />
+        <div className="h-5 w-32 animate-pulse rounded bg-slate-200" />
       </div>
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 bg-stone-900 lg:block" aria-hidden="true">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 bg-gradient-to-b from-[#16215c] to-[#1e2f7a] lg:block" aria-hidden="true">
         <div className="px-4 pt-5 pb-4">
-          <div className="h-10 w-40 animate-pulse rounded-xl bg-stone-800" />
+          <div className="h-10 w-40 animate-pulse rounded-xl bg-white/10" />
         </div>
       </aside>
     </>

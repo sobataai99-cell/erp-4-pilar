@@ -13,7 +13,7 @@ export default async function ReportsPage() {
   const cashOut = cashTxs.filter((t) => t.type === "keluar").reduce((s, t) => s + t.amount, 0);
 
   const row = (label: string, value: number, bold = false) => (
-    <tr className={`border-b border-stone-100 last:border-0 ${bold ? "font-bold" : ""}`}>
+    <tr className={`border-b border-slate-100 last:border-0 ${bold ? "font-bold" : ""}`}>
       <Td>{label}</Td>
       <Td className="text-right"><Money value={value} /></Td>
     </tr>
@@ -36,7 +36,7 @@ export default async function ReportsPage() {
               </tbody>
             </table>
           </TableWrap>
-          <p className="border-t border-stone-100 px-5 py-3 text-xs leading-relaxed text-stone-500">
+          <p className="border-t border-slate-100 px-5 py-3 text-xs leading-relaxed text-slate-500">
             Rincian beban per akun ada di Neraca Saldo di bawah — kelompok 6xxxx (beban operasional)
             dan 7xxxx (beban lain). Pendapatan kelompok 4xxxx.
           </p>
@@ -53,12 +53,12 @@ export default async function ReportsPage() {
               </tbody>
             </table>
           </TableWrap>
-          <div className="border-t border-stone-100 px-5 py-4">
-            <p className="text-sm font-bold text-stone-900">Arus Kas</p>
+          <div className="border-t border-slate-100 px-5 py-4">
+            <p className="text-sm font-bold text-slate-900">Arus Kas</p>
             <ul className="mt-2 space-y-1 text-sm">
-              <li className="flex justify-between"><span className="text-stone-600">Kas masuk</span><span className="font-mono">{rp(cashIn)}</span></li>
-              <li className="flex justify-between"><span className="text-stone-600">Kas keluar</span><span className="font-mono">{rp(cashOut)}</span></li>
-              <li className="flex justify-between border-t border-stone-100 pt-1 font-bold"><span>Kas bersih</span><span className="font-mono">{rp(cashIn - cashOut)}</span></li>
+              <li className="flex justify-between"><span className="text-slate-600">Kas masuk</span><span className="font-mono">{rp(cashIn)}</span></li>
+              <li className="flex justify-between"><span className="text-slate-600">Kas keluar</span><span className="font-mono">{rp(cashOut)}</span></li>
+              <li className="flex justify-between border-t border-slate-100 pt-1 font-bold"><span>Kas bersih</span><span className="font-mono">{rp(cashIn - cashOut)}</span></li>
             </ul>
           </div>
         </Card>
@@ -68,16 +68,16 @@ export default async function ReportsPage() {
         <TableWrap>
           <table className="w-full min-w-[560px] border-collapse">
             <thead>
-              <tr className="border-b border-stone-100 bg-stone-50/60">
+              <tr className="border-b border-slate-100 bg-slate-50/60">
                 <Th>Kode</Th><Th>Nama akun</Th><Th>Kelompok</Th><Th>Debit</Th><Th>Kredit</Th>
               </tr>
             </thead>
             <tbody>
               {balances.filter((a) => a.balance !== 0).map((a) => (
-                <tr key={a.code} className="border-b border-stone-100 last:border-0">
+                <tr key={a.code} className="border-b border-slate-100 last:border-0">
                   <Td className="font-mono text-sm">{a.code}</Td>
-                  <Td className="font-semibold text-stone-900">{a.name}</Td>
-                  <Td className="text-xs text-stone-500">{a.groupName}</Td>
+                  <Td className="font-semibold text-slate-900">{a.name}</Td>
+                  <Td className="text-xs text-slate-500">{a.groupName}</Td>
                   <Td className="font-mono">{a.normal === "debit" ? rp(Math.abs(a.balance)) : "—"}</Td>
                   <Td className="font-mono">{a.normal === "kredit" ? rp(Math.abs(a.balance)) : "—"}</Td>
                 </tr>

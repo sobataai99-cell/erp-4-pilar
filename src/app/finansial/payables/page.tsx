@@ -22,15 +22,15 @@ export default async function PayablesPage() {
         <TableWrap>
           <table className="w-full min-w-[680px] border-collapse">
             <thead>
-              <tr className="border-b border-stone-100 bg-stone-50/60">
+              <tr className="border-b border-slate-100 bg-slate-50/60">
                 <Th>ID</Th><Th>Supplier</Th><Th>Jatuh tempo</Th><Th>Jumlah</Th><Th>Sudah dibayar</Th><Th>Sisa</Th><Th>Status</Th>
               </tr>
             </thead>
             <tbody>
               {aps.map((p) => (
-                <tr key={p.id} className="border-b border-stone-100 last:border-0">
-                  <Td className="font-mono text-xs">{p.id}<br /><span className="text-stone-400">{p.purchaseOrderId}</span></Td>
-                  <Td className="font-semibold text-stone-900">{suppliers.find((s) => s.id === p.supplierId)?.name ?? p.supplierId}</Td>
+                <tr key={p.id} className="border-b border-slate-100 last:border-0">
+                  <Td className="font-mono text-xs">{p.id}<br /><span className="text-slate-400">{p.purchaseOrderId}</span></Td>
+                  <Td className="font-semibold text-slate-900">{suppliers.find((s) => s.id === p.supplierId)?.name ?? p.supplierId}</Td>
                   <Td className="text-xs">{p.dueDate}</Td>
                   <Td><Money value={p.amount} /></Td>
                   <Td><Money value={p.paid} /></Td>

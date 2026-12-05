@@ -20,8 +20,8 @@ export default async function CashPage() {
       <div className="grid gap-3 sm:grid-cols-2">
         {accounts.map((a) => (
           <Card key={a.id} className="p-5">
-            <p className="text-xs font-semibold tracking-wide text-stone-500 uppercase">{a.type === "kas" ? "Kas tunai" : "Bank"}</p>
-            <p className="mt-1 text-lg font-bold tracking-tight text-stone-900">{a.name}</p>
+            <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{a.type === "kas" ? "Kas tunai" : "Bank"}</p>
+            <p className="mt-1 text-lg font-bold tracking-tight text-slate-900">{a.name}</p>
             <p className="mt-1 font-mono text-xl font-bold text-emerald-700">{a.balance.toLocaleString("id-ID")}</p>
           </Card>
         ))}
@@ -31,13 +31,13 @@ export default async function CashPage() {
         <TableWrap>
           <table className="w-full min-w-[640px] border-collapse">
             <thead>
-              <tr className="border-b border-stone-100 bg-stone-50/60">
+              <tr className="border-b border-slate-100 bg-slate-50/60">
                 <Th>Referensi</Th><Th>Jenis</Th><Th>Jumlah</Th><Th>Keterangan</Th><Th>Rekening</Th>
               </tr>
             </thead>
             <tbody>
               {sorted.slice(0, 30).map((t, i) => (
-                <tr key={`${t.refType}-${t.refId}-${i}`} className="border-b border-stone-100 last:border-0">
+                <tr key={`${t.refType}-${t.refId}-${i}`} className="border-b border-slate-100 last:border-0">
                   <Td className="font-mono text-xs">{t.refType} {t.refId}</Td>
                   <Td>{t.type === "masuk" ? <span className="font-semibold text-emerald-700">Masuk</span> : <span className="font-semibold text-rose-700">Keluar</span>}</Td>
                   <Td><Money value={t.amount} /></Td>

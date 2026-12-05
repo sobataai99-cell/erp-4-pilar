@@ -27,16 +27,16 @@ export default async function QuotationsPage() {
         <TableWrap>
           <table className="w-full min-w-[720px] border-collapse">
             <thead>
-              <tr className="border-b border-stone-100 bg-stone-50/60">
+              <tr className="border-b border-slate-100 bg-slate-50/60">
                 <Th>ID</Th><Th>Pelanggan</Th><Th>Isi</Th><Th>Total</Th><Th>Status</Th>
                 {canEdit && <Th>Aksi</Th>}
               </tr>
             </thead>
             <tbody>
               {quotes.map((q) => (
-                <tr key={q.id} className="border-b border-stone-100 last:border-0">
-                  <Td className="font-mono text-xs">{q.id}<br /><span className="text-stone-400">berlaku s/d {q.validUntil}</span></Td>
-                  <Td className="font-semibold text-stone-900">{q.customerName}</Td>
+                <tr key={q.id} className="border-b border-slate-100 last:border-0">
+                  <Td className="font-mono text-xs">{q.id}<br /><span className="text-slate-400">berlaku s/d {q.validUntil}</span></Td>
+                  <Td className="font-semibold text-slate-900">{q.customerName}</Td>
                   <Td className="text-xs">{q.items.map((i) => `${i.qty}× ${i.productId}`).join(", ")}</Td>
                   <Td><Money value={q.total} /></Td>
                   <Td><StatusBadge status={q.status} /></Td>
@@ -49,7 +49,7 @@ export default async function QuotationsPage() {
                           <RowButton label="Setujui" tone="primary" />
                         </form>
                       )}
-                      {q.status === "disetujui" && <span className="text-xs text-stone-400">Siap jadi SO →</span>}
+                      {q.status === "disetujui" && <span className="text-xs text-slate-400">Siap jadi SO →</span>}
                     </Td>
                   )}
                 </tr>

@@ -32,16 +32,16 @@ export default async function SalesOrdersPage() {
         <TableWrap>
           <table className="w-full min-w-[720px] border-collapse">
             <thead>
-              <tr className="border-b border-stone-100 bg-stone-50/60">
+              <tr className="border-b border-slate-100 bg-slate-50/60">
                 <Th>ID</Th><Th>Pelanggan</Th><Th>Tanggal</Th><Th>Total</Th><Th>Status</Th>
                 {canEdit && <Th>Aksi</Th>}
               </tr>
             </thead>
             <tbody>
               {sos.map((so) => (
-                <tr key={so.id} className="border-b border-stone-100 last:border-0">
+                <tr key={so.id} className="border-b border-slate-100 last:border-0">
                   <Td className="font-mono text-xs">{so.id}</Td>
-                  <Td className="font-semibold text-stone-900">{so.customerName}</Td>
+                  <Td className="font-semibold text-slate-900">{so.customerName}</Td>
                   <Td>{so.deliveryDate || "—"}</Td>
                   <Td><Money value={so.total} /></Td>
                   <Td><StatusBadge status={so.status} /></Td>

@@ -27,15 +27,15 @@ export default async function CoaPage() {
             <TableWrap>
               <table className="w-full min-w-[560px] border-collapse">
                 <thead>
-                  <tr className="border-b border-stone-100 bg-stone-50/60">
+                  <tr className="border-b border-slate-100 bg-slate-50/60">
                     <Th>Kode</Th><Th>Nama akun</Th><Th>Saldo normal</Th><Th>Saldo saat ini</Th>
                   </tr>
                 </thead>
                 <tbody>
                   {accounts.map((a) => (
-                    <tr key={a.id} className="border-b border-stone-100 last:border-0">
+                    <tr key={a.id} className="border-b border-slate-100 last:border-0">
                       <Td className="font-mono text-sm font-semibold">{a.code}</Td>
-                      <Td className="font-semibold text-stone-900">{a.name}</Td>
+                      <Td className="font-semibold text-slate-900">{a.name}</Td>
                       <Td className="capitalize">{a.normal}</Td>
                       <Td><Money value={balances.get(a.code) ?? 0} /></Td>
                     </tr>

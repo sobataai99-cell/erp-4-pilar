@@ -39,7 +39,7 @@ export default async function HakAksesPage() {
       />
       {!hasDb && <NoDbNote />}
       {!canManage && (
-        <div className="mb-5 rounded-2xl border border-stone-200 bg-stone-50 px-4 py-3 text-sm text-stone-600">
+        <div className="mb-5 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
           Anda masuk sebagai <strong>{activeRole}</strong> — halaman ini hanya bisa dibaca. Ubah role ke Owner atau Direktur di sidebar untuk mengedit hak akses.
         </div>
       )}
@@ -48,7 +48,7 @@ export default async function HakAksesPage() {
         <TableWrap>
           <table className="w-full min-w-[860px] border-collapse">
             <thead>
-              <tr className="border-b border-stone-100 bg-stone-50/60">
+              <tr className="border-b border-slate-100 bg-slate-50/60">
                 <Th>Modul</Th>
                 {roles.map((r) => (
                   <Th key={r.id}>{r.name}</Th>
@@ -57,11 +57,11 @@ export default async function HakAksesPage() {
             </thead>
             <tbody>
               {modules.map((m) => (
-                <tr key={m.id} className="border-b border-stone-100 last:border-0">
-                  <Td className="font-semibold text-stone-900">
+                <tr key={m.id} className="border-b border-slate-100 last:border-0">
+                  <Td className="font-semibold text-slate-900">
                     {m.name}
                     <br />
-                    <span className="font-normal text-xs text-stone-500">
+                    <span className="font-normal text-xs text-slate-500">
                       {m.pillar === "marketing" ? "Marketing" : m.pillar === "produksi" ? "Produksi" : m.pillar === "finansial" ? "Finansial" : "HR"}
                       {m.enabled ? "" : " — nonaktif"}
                     </span>
@@ -77,7 +77,7 @@ export default async function HakAksesPage() {
                             <select
                               name="level"
                               defaultValue={level}
-                              className="rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-xs font-semibold"
+                              className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold"
                               aria-label={`Hak akses ${r.name} untuk ${m.name}`}
                             >
                               {LEVEL_ORDER.map((lv) => (
@@ -89,7 +89,7 @@ export default async function HakAksesPage() {
                             <RowButton label="✓" />
                           </form>
                         ) : (
-                          <span className="text-xs font-semibold text-stone-700">{levelLabel(level)}</span>
+                          <span className="text-xs font-semibold text-slate-700">{levelLabel(level)}</span>
                         )}
                       </Td>
                     );
@@ -113,7 +113,7 @@ export default async function HakAksesPage() {
                   <button
                     type="submit"
                     className={`rounded-full px-3 py-1.5 text-xs font-semibold ring-1 ring-inset ${
-                      m.enabled ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "bg-stone-100 text-stone-500 ring-stone-200"
+                      m.enabled ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "bg-slate-100 text-slate-500 ring-slate-200"
                     }`}
                   >
                     {m.enabled ? "✓ " : "✕ "}{m.name}

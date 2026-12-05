@@ -33,16 +33,16 @@ export default async function WorkOrdersPage() {
         <TableWrap>
           <table className="w-full min-w-[720px] border-collapse">
             <thead>
-              <tr className="border-b border-stone-100 bg-stone-50/60">
+              <tr className="border-b border-slate-100 bg-slate-50/60">
                 <Th>ID</Th><Th>Produk</Th><Th>Target</Th><Th>Selesai</Th><Th>Status</Th>
                 {canEdit && <Th>Aksi</Th>}
               </tr>
             </thead>
             <tbody>
               {wos.map((w) => (
-                <tr key={w.id} className="border-b border-stone-100 last:border-0">
-                  <Td className="font-mono text-xs">{w.id}<br /><span className="text-stone-400">SO {w.salesOrderId || "—"}</span></Td>
-                  <Td className="font-semibold text-stone-900">{w.productName}</Td>
+                <tr key={w.id} className="border-b border-slate-100 last:border-0">
+                  <Td className="font-mono text-xs">{w.id}<br /><span className="text-slate-400">SO {w.salesOrderId || "—"}</span></Td>
+                  <Td className="font-semibold text-slate-900">{w.productName}</Td>
                   <Td className="font-mono">{w.qtyTarget}</Td>
                   <Td className="font-mono">{w.qtyDone}</Td>
                   <Td><StatusBadge status={w.status} /></Td>
@@ -59,7 +59,7 @@ export default async function WorkOrdersPage() {
                         {w.status === "berjalan" && (
                           <form action={finish} className="flex items-center gap-2">
                             <input type="hidden" name="woId" value={w.id} />
-                            <input name="qtyDone" type="number" min="1" max={w.qtyTarget} defaultValue={w.qtyTarget} className="w-20 rounded-lg border border-stone-200 px-2 py-1.5 text-xs" aria-label="Jumlah selesai" />
+                            <input name="qtyDone" type="number" min="1" max={w.qtyTarget} defaultValue={w.qtyTarget} className="w-20 rounded-lg border border-slate-200 px-2 py-1.5 text-xs" aria-label="Jumlah selesai" />
                             <RowButton label="Selesaikan" tone="primary" />
                           </form>
                         )}

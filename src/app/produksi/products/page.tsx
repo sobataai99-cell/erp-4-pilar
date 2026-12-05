@@ -24,15 +24,15 @@ export default async function ProductsPage() {
         <TableWrap>
           <table className="w-full min-w-[640px] border-collapse">
             <thead>
-              <tr className="border-b border-stone-100 bg-stone-50/60">
+              <tr className="border-b border-slate-100 bg-slate-50/60">
                 <Th>Kode</Th><Th>Nama</Th><Th>Jenis</Th><Th>Harga jual</Th><Th>HPP</Th><Th>Resep (BOM)</Th>
               </tr>
             </thead>
             <tbody>
               {products.map((p) => (
-                <tr key={p.id} className="border-b border-stone-100 last:border-0">
+                <tr key={p.id} className="border-b border-slate-100 last:border-0">
                   <Td className="font-mono text-xs">{p.id}</Td>
-                  <Td className="font-semibold text-stone-900">{p.name}<br /><span className="font-normal text-xs text-stone-500">{p.unit}</span></Td>
+                  <Td className="font-semibold text-slate-900">{p.name}<br /><span className="font-normal text-xs text-slate-500">{p.unit}</span></Td>
                   <Td>{p.type === "barang_jadi" ? "Barang jadi" : p.type === "bahan" ? "Bahan baku" : "Jasa"}</Td>
                   <Td><Money value={p.salePrice} /></Td>
                   <Td><Money value={p.costPrice} /></Td>
@@ -41,7 +41,7 @@ export default async function ProductsPage() {
                       const mat = materials.find((m) => m.id === b.materialId);
                       return <div key={`${b.productId}-${b.materialId}`}>{b.qty} {mat?.unit ?? ""} {mat?.name ?? b.materialId}</div>;
                     })}
-                    {(bomByProduct.get(p.id) ?? []).length === 0 && <span className="text-stone-400">—</span>}
+                    {(bomByProduct.get(p.id) ?? []).length === 0 && <span className="text-slate-400">—</span>}
                   </Td>
                 </tr>
               ))}

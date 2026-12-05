@@ -20,15 +20,15 @@ export default async function EmployeesPage() {
         <TableWrap>
           <table className="w-full min-w-[760px] border-collapse">
             <thead>
-              <tr className="border-b border-stone-100 bg-stone-50/60">
+              <tr className="border-b border-slate-100 bg-slate-50/60">
                 <Th>ID</Th><Th>Nama</Th><Th>Jabatan</Th><Th>Departemen</Th><Th>Role sistem</Th><Th>Gaji pokok</Th><Th>Sisa cuti</Th><Th>Status</Th>
               </tr>
             </thead>
             <tbody>
               {employees.map((e) => (
-                <tr key={e.id} className="border-b border-stone-100 last:border-0">
-                  <Td className="font-mono text-xs">{e.id}<br /><span className="text-stone-400">masuk {e.joinDate}</span></Td>
-                  <Td className="font-semibold text-stone-900">{e.name}<br /><span className="font-normal text-xs text-stone-500">{e.phone}</span></Td>
+                <tr key={e.id} className="border-b border-slate-100 last:border-0">
+                  <Td className="font-mono text-xs">{e.id}<br /><span className="text-slate-400">masuk {e.joinDate}</span></Td>
+                  <Td className="font-semibold text-slate-900">{e.name}<br /><span className="font-normal text-xs text-slate-500">{e.phone}</span></Td>
                   <Td>{e.position}</Td>
                   <Td>{e.department}</Td>
                   <Td className="text-xs">{e.roleName}</Td>

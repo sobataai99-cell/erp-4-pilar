@@ -22,17 +22,17 @@ export default async function StockPage() {
         <TableWrap>
           <table className="w-full min-w-[640px] border-collapse">
             <thead>
-              <tr className="border-b border-stone-100 bg-stone-50/60">
+              <tr className="border-b border-slate-100 bg-slate-50/60">
                 <Th>Produk</Th><Th>Gudang</Th><Th>Stok</Th><Th>Minimum</Th><Th>Status</Th>
               </tr>
             </thead>
             <tbody>
               {stock.map((s) => (
-                <tr key={`${s.productId}-${s.warehouse}`} className="border-b border-stone-100 last:border-0">
-                  <Td className="font-semibold text-stone-900">{s.productName}<br /><span className="font-normal text-xs text-stone-500">{s.unit}</span></Td>
+                <tr key={`${s.productId}-${s.warehouse}`} className="border-b border-slate-100 last:border-0">
+                  <Td className="font-semibold text-slate-900">{s.productName}<br /><span className="font-normal text-xs text-slate-500">{s.unit}</span></Td>
                   <Td>{s.warehouse}</Td>
                   <Td className="font-mono font-semibold">{s.qty}</Td>
-                  <Td className="font-mono text-stone-500">{s.minStock}</Td>
+                  <Td className="font-mono text-slate-500">{s.minStock}</Td>
                   <Td>{s.qty <= s.minStock ? <Badge tone="amber">Stok kritis — pesan lagi</Badge> : <Badge tone="emerald">Aman</Badge>}</Td>
                 </tr>
               ))}
@@ -48,13 +48,13 @@ export default async function StockPage() {
           <ul className="space-y-2 px-5 py-4 text-sm">
             {moves.slice(-8).reverse().map((m, i) => (
               <li key={`${m.productId}-${m.refType}-${m.refId}-${i}`} className="flex items-center justify-between gap-2">
-                <span className="text-stone-700">{products.find((p) => p.id === m.productId)?.name ?? m.productId} — {m.note} ({m.refType} {m.refId})</span>
+                <span className="text-slate-700">{products.find((p) => p.id === m.productId)?.name ?? m.productId} — {m.note} ({m.refType} {m.refId})</span>
                 <span className={`font-mono text-xs font-semibold ${m.type === "masuk" ? "text-emerald-700" : "text-rose-700"}`}>
                   {m.type === "masuk" ? "+" : "-"}{m.qty}
                 </span>
               </li>
             ))}
-            {moves.length === 0 && <li className="py-3 text-center text-xs text-stone-400">Belum ada mutasi.</li>}
+            {moves.length === 0 && <li className="py-3 text-center text-xs text-slate-400">Belum ada mutasi.</li>}
           </ul>
         </Card>
         {canEdit && (

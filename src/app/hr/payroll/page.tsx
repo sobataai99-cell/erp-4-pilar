@@ -32,14 +32,14 @@ export default async function PayrollPage() {
         <TableWrap>
           <table className="w-full min-w-[640px] border-collapse">
             <thead>
-              <tr className="border-b border-stone-100 bg-stone-50/60">
+              <tr className="border-b border-slate-100 bg-slate-50/60">
                 <Th>ID</Th><Th>Periode</Th><Th>Bruto</Th><Th>Netto dibayar</Th><Th>Status</Th>
                 {canEdit && <Th>Aksi</Th>}
               </tr>
             </thead>
             <tbody>
               {runs.map((r) => (
-                <tr key={r.id} className="border-b border-stone-100 last:border-0">
+                <tr key={r.id} className="border-b border-slate-100 last:border-0">
                   <Td className="font-mono text-xs">{r.id}</Td>
                   <Td className="font-mono text-sm">{r.period}</Td>
                   <Td><Money value={r.totalGross} /></Td>
@@ -78,14 +78,14 @@ export default async function PayrollPage() {
           <TableWrap>
             <table className="w-full min-w-[560px] border-collapse">
               <thead>
-                <tr className="border-b border-stone-100 bg-stone-50/60">
+                <tr className="border-b border-slate-100 bg-slate-50/60">
                   <Th>Karyawan</Th><Th>Bruto</Th><Th>BPJS (4%)</Th><Th>PPh 21 (5%)</Th><Th>Netto</Th>
                 </tr>
               </thead>
               <tbody>
                 {lines.filter((l) => l.runId === runs[0].id).map((l) => (
-                  <tr key={`${l.runId}-${l.employeeId}`} className="border-b border-stone-100 last:border-0">
-                    <Td className="font-semibold text-stone-900">{employees.find((e) => e.id === l.employeeId)?.name ?? l.employeeId}</Td>
+                  <tr key={`${l.runId}-${l.employeeId}`} className="border-b border-slate-100 last:border-0">
+                    <Td className="font-semibold text-slate-900">{employees.find((e) => e.id === l.employeeId)?.name ?? l.employeeId}</Td>
                     <Td><Money value={l.gross} /></Td>
                     <Td><Money value={l.bpjs} /></Td>
                     <Td><Money value={l.pph21} /></Td>

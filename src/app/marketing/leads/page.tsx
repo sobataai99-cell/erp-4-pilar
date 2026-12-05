@@ -23,16 +23,16 @@ export default async function LeadsPage() {
         <TableWrap>
           <table className="w-full min-w-[720px] border-collapse">
             <thead>
-              <tr className="border-b border-stone-100 bg-stone-50/60">
+              <tr className="border-b border-slate-100 bg-slate-50/60">
                 <Th>ID</Th><Th>Nama</Th><Th>Sumber</Th><Th>Tahap</Th><Th>Nilai</Th><Th>Catatan</Th>
                 {canEdit && <Th>Aksi</Th>}
               </tr>
             </thead>
             <tbody>
               {leads.map((l) => (
-                <tr key={l.id} className="border-b border-stone-100 last:border-0">
+                <tr key={l.id} className="border-b border-slate-100 last:border-0">
                   <Td className="font-mono text-xs">{l.id}</Td>
-                  <Td className="font-semibold text-stone-900">{l.name}<br /><span className="font-normal text-xs text-stone-500">{l.phone} {l.email ? `· ${l.email}` : ""}</span></Td>
+                  <Td className="font-semibold text-slate-900">{l.name}<br /><span className="font-normal text-xs text-slate-500">{l.phone} {l.email ? `· ${l.email}` : ""}</span></Td>
                   <Td>{l.source}</Td>
                   <Td><StatusBadge status={l.stage} /></Td>
                   <Td><Money value={l.value} /></Td>
@@ -41,7 +41,7 @@ export default async function LeadsPage() {
                     <Td>
                       <form action={changeStage} className="flex gap-2">
                         <input type="hidden" name="leadId" value={l.id} />
-                        <select name="stage" defaultValue={l.stage} className="rounded-lg border border-stone-200 px-2 py-1.5 text-xs" aria-label="Ubah tahap">
+                        <select name="stage" defaultValue={l.stage} className="rounded-lg border border-slate-200 px-2 py-1.5 text-xs" aria-label="Ubah tahap">
                           {LEAD_STAGES.map((s) => (
                             <option key={s} value={s}>{s}</option>
                           ))}

@@ -17,15 +17,15 @@ export default async function CampaignsPage() {
         <TableWrap>
           <table className="w-full min-w-[640px] border-collapse">
             <thead>
-              <tr className="border-b border-stone-100 bg-stone-50/60">
+              <tr className="border-b border-slate-100 bg-slate-50/60">
                 <Th>ID</Th><Th>Nama</Th><Th>Periode</Th><Th>Anggaran</Th>
               </tr>
             </thead>
             <tbody>
               {campaigns.map((c) => (
-                <tr key={c.id} className="border-b border-stone-100 last:border-0">
+                <tr key={c.id} className="border-b border-slate-100 last:border-0">
                   <Td className="font-mono text-xs">{c.id}</Td>
-                  <Td className="font-semibold text-stone-900">{c.name}<br /><span className="font-normal text-xs text-stone-500">{c.channel}</span></Td>
+                  <Td className="font-semibold text-slate-900">{c.name}<br /><span className="font-normal text-xs text-slate-500">{c.channel}</span></Td>
                   <Td className="text-xs">{c.startDate} s/d {c.endDate}</Td>
                   <Td><Money value={c.budget} /></Td>
                 </tr>

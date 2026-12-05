@@ -21,15 +21,15 @@ export default async function PlansPage() {
         <TableWrap>
           <table className="w-full min-w-[640px] border-collapse">
             <thead>
-              <tr className="border-b border-stone-100 bg-stone-50/60">
+              <tr className="border-b border-slate-100 bg-slate-50/60">
                 <Th>ID</Th><Th>Produk</Th><Th>Jumlah</Th><Th>Minggu</Th><Th>Status</Th>
               </tr>
             </thead>
             <tbody>
               {plans.map((p) => (
-                <tr key={p.id} className="border-b border-stone-100 last:border-0">
+                <tr key={p.id} className="border-b border-slate-100 last:border-0">
                   <Td className="font-mono text-xs">{p.id}</Td>
-                  <Td className="font-semibold text-stone-900">{p.productName}</Td>
+                  <Td className="font-semibold text-slate-900">{p.productName}</Td>
                   <Td className="font-mono">{p.qty} pcs</Td>
                   <Td className="text-xs">{p.week}</Td>
                   <Td><StatusBadge status={p.status} /></Td>

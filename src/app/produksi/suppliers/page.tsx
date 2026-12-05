@@ -30,14 +30,14 @@ export default async function SuppliersPage() {
           <ul className="space-y-2 px-5 py-4 text-sm">
             {suppliers.map((s) => (
               <li key={s.id} className="flex items-center justify-between gap-2">
-                <span className="font-semibold text-stone-900">{s.name}</span>
-                <span className="text-xs text-stone-500">{s.contact} · {s.phone}</span>
+                <span className="font-semibold text-slate-900">{s.name}</span>
+                <span className="text-xs text-slate-500">{s.contact} · {s.phone}</span>
               </li>
             ))}
-            {suppliers.length === 0 && <li className="py-3 text-center text-xs text-stone-400">Belum ada supplier.</li>}
+            {suppliers.length === 0 && <li className="py-3 text-center text-xs text-slate-400">Belum ada supplier.</li>}
           </ul>
           {canEdit && (
-            <form action={createSupplier} className="grid gap-3 border-t border-stone-100 p-5 sm:grid-cols-2">
+            <form action={createSupplier} className="grid gap-3 border-t border-slate-100 p-5 sm:grid-cols-2">
               <Field label="Nama supplier"><input name="name" required className={inputCls} placeholder="Nama toko / perusahaan" /></Field>
               <Field label="Kontak"><input name="contact" className={inputCls} placeholder="Nama orang" /></Field>
               <Field label="Telepon"><input name="phone" className={inputCls} placeholder="08xxxxxxxxxx" /></Field>
@@ -71,7 +71,7 @@ export default async function SuppliersPage() {
               <div className="sm:col-span-2"><SubmitButton label="Buat PO" /></div>
             </form>
           ) : (
-            <p className="p-5 text-sm text-stone-500">Role Anda hanya bisa melihat. Minta role dengan hak Kelola untuk membuat PO.</p>
+            <p className="p-5 text-sm text-slate-500">Role Anda hanya bisa melihat. Minta role dengan hak Kelola untuk membuat PO.</p>
           )}
         </Card>
       </div>
@@ -81,16 +81,16 @@ export default async function SuppliersPage() {
         <TableWrap>
           <table className="w-full min-w-[680px] border-collapse">
             <thead>
-              <tr className="border-b border-stone-100 bg-stone-50/60">
+              <tr className="border-b border-slate-100 bg-slate-50/60">
                 <Th>ID</Th><Th>Supplier</Th><Th>Barang</Th><Th>Total</Th><Th>Status</Th>
                 {canEdit && <Th>Aksi</Th>}
               </tr>
             </thead>
             <tbody>
               {pos.map((po) => (
-                <tr key={po.id} className="border-b border-stone-100 last:border-0">
-                  <Td className="font-mono text-xs">{po.id}<br /><span className="text-stone-400">jatuh tempo {po.dueDate || "—"}</span></Td>
-                  <Td className="font-semibold text-stone-900">{po.supplierName}</Td>
+                <tr key={po.id} className="border-b border-slate-100 last:border-0">
+                  <Td className="font-mono text-xs">{po.id}<br /><span className="text-slate-400">jatuh tempo {po.dueDate || "—"}</span></Td>
+                  <Td className="font-semibold text-slate-900">{po.supplierName}</Td>
                   <Td className="text-xs">{po.items.map((i) => `${i.qty}× ${nameOf(i.productId)}`).join(", ")}</Td>
                   <Td><Money value={po.total} /></Td>
                   <Td><StatusBadge status={po.status} /></Td>

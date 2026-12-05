@@ -31,7 +31,7 @@ export default async function BudgetsPage() {
         <TableWrap>
           <table className="w-full min-w-[640px] border-collapse">
             <thead>
-              <tr className="border-b border-stone-100 bg-stone-50/60">
+              <tr className="border-b border-slate-100 bg-slate-50/60">
                 <Th>Periode</Th><Th>Akun</Th><Th>Anggaran</Th><Th>Realisasi</Th><Th>Sisa / Lebih</Th>
               </tr>
             </thead>
@@ -40,9 +40,9 @@ export default async function BudgetsPage() {
                 const act = actual(b.accountCode, b.period);
                 const diff = b.amount - act;
                 return (
-                  <tr key={`${b.period}-${b.accountCode}`} className="border-b border-stone-100 last:border-0">
+                  <tr key={`${b.period}-${b.accountCode}`} className="border-b border-slate-100 last:border-0">
                     <Td className="font-mono text-sm">{b.period}</Td>
-                    <Td className="font-semibold text-stone-900">{b.accountCode} — {b.accountName}</Td>
+                    <Td className="font-semibold text-slate-900">{b.accountCode} — {b.accountName}</Td>
                     <Td><Money value={b.amount} /></Td>
                     <Td><Money value={act} /></Td>
                     <Td><Money value={diff} className={diff < 0 ? "font-bold text-rose-700" : "text-emerald-700"} /></Td>

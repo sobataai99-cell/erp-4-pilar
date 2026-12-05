@@ -23,14 +23,14 @@ export default async function JournalsPage() {
         <TableWrap>
           <table className="w-full min-w-[720px] border-collapse">
             <thead>
-              <tr className="border-b border-stone-100 bg-stone-50/60">
+              <tr className="border-b border-slate-100 bg-slate-50/60">
                 <Th>ID</Th><Th>Tanggal</Th><Th>Keterangan</Th><Th>Akun — Debit</Th><Th>Akun — Kredit</Th><Th>Total</Th>
               </tr>
             </thead>
             <tbody>
               {sorted.map((j) => (
-                <tr key={j.id} className="border-b border-stone-100 last:border-0">
-                  <Td className="font-mono text-xs">{j.id}<br /><span className="text-stone-400">{j.sourceType}</span></Td>
+                <tr key={j.id} className="border-b border-slate-100 last:border-0">
+                  <Td className="font-mono text-xs">{j.id}<br /><span className="text-slate-400">{j.sourceType}</span></Td>
                   <Td className="text-xs whitespace-nowrap">{j.date}</Td>
                   <Td className="max-w-[220px] text-xs leading-relaxed">{j.description}</Td>
                   <Td className="text-xs leading-relaxed">
@@ -61,7 +61,7 @@ export default async function JournalsPage() {
               <Field label="Keterangan"><input name="description" required className={inputCls} placeholder="Mis. Koreksi pencatatan" /></Field>
             </div>
             {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="grid gap-3 rounded-xl bg-stone-50 p-3 sm:grid-cols-3">
+              <div key={i} className="grid gap-3 rounded-xl bg-slate-50 p-3 sm:grid-cols-3">
                 <Field label={`Baris ${i + 1} — Akun`}>
                   <select name={`line${i}_account`} className={inputCls}>
                     <option value="">— pilih akun —</option>

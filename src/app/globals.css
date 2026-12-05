@@ -1,20 +1,21 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ivory: #faf7f2;
-  --color-cream: #f3ede3;
-  --color-charcoal: #1c1a17;
-  --color-muted: #6b655c;
-  --color-line: #e5ded2;
+  /* Tema "ERP Blue" — lebih berwarna, agak digelapkan dari contoh. */
+  --color-ivory: #e8edf5;
+  --color-cream: #dfe6f2;
+  --color-charcoal: #16213a;
+  --color-muted: #64748b;
+  --color-line: #d3dcee;
 }
 
 body {
-  background: #faf7f2;
-  color: #1c1a17;
+  background: #e8edf5;
+  color: #16213a;
   font-family: var(--font-geist-sans, system-ui, -apple-system, "Segoe UI", sans-serif);
 }
 
 ::selection {
-  background: #1c1a17;
-  color: #faf7f2;
+  background: #1d4ed8;
+  color: #ffffff;
 }

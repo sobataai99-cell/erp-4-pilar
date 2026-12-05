@@ -23,15 +23,15 @@ export default async function CustomersPage() {
         <TableWrap>
           <table className="w-full min-w-[640px] border-collapse">
             <thead>
-              <tr className="border-b border-stone-100 bg-stone-50/60">
+              <tr className="border-b border-slate-100 bg-slate-50/60">
                 <Th>ID</Th><Th>Nama</Th><Th>Sumber</Th><Th>Kontak</Th><Th>Total pembelian</Th>
               </tr>
             </thead>
             <tbody>
               {customers.map((c) => (
-                <tr key={c.id} className="border-b border-stone-100 last:border-0">
+                <tr key={c.id} className="border-b border-slate-100 last:border-0">
                   <Td className="font-mono text-xs">{c.id}</Td>
-                  <Td className="font-semibold text-stone-900">{c.name}<br /><span className="font-normal text-xs text-stone-500">{c.address}</span></Td>
+                  <Td className="font-semibold text-slate-900">{c.name}<br /><span className="font-normal text-xs text-slate-500">{c.address}</span></Td>
                   <Td>{c.source || "—"}</Td>
                   <Td className="text-xs">{c.phone}<br />{c.email}</Td>
                   <Td><Money value={totalByCustomer.get(c.id) ?? 0} /></Td>

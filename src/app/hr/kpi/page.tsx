@@ -13,17 +13,17 @@ export default async function KpiPage() {
         <TableWrap>
           <table className="w-full min-w-[560px] border-collapse">
             <thead>
-              <tr className="border-b border-stone-100 bg-stone-50/60">
+              <tr className="border-b border-slate-100 bg-slate-50/60">
                 <Th>Karyawan</Th><Th>Periode</Th><Th>Skor</Th><Th>Predikat</Th>
               </tr>
             </thead>
             <tbody>
               {scores.map((k) => {
                 const predikat = k.score >= 85 ? "Sangat Baik" : k.score >= 70 ? "Baik" : k.score >= 50 ? "Cukup" : "Perlu Pembinaan";
-                const tone = k.score >= 85 ? "text-emerald-700" : k.score >= 70 ? "text-stone-900" : k.score >= 50 ? "text-amber-700" : "text-rose-700";
+                const tone = k.score >= 85 ? "text-emerald-700" : k.score >= 70 ? "text-slate-900" : k.score >= 50 ? "text-amber-700" : "text-rose-700";
                 return (
-                  <tr key={`${k.employeeId}-${k.period}-${k.indicator}`} className="border-b border-stone-100 last:border-0">
-                    <Td className="font-semibold text-stone-900">{employees.find((e) => e.id === k.employeeId)?.name ?? k.employeeId}</Td>
+                  <tr key={`${k.employeeId}-${k.period}-${k.indicator}`} className="border-b border-slate-100 last:border-0">
+                    <Td className="font-semibold text-slate-900">{employees.find((e) => e.id === k.employeeId)?.name ?? k.employeeId}</Td>
                     <Td className="font-mono text-sm">{k.period}</Td>
                     <Td className={`font-mono text-base font-bold ${tone}`}>{k.score}</Td>
                     <Td className={tone}>{predikat}</Td>

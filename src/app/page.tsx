@@ -73,10 +73,10 @@ export default async function DashboardPage() {
       {!hasDb && <NoDbNote />}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Total penjualan (SO)" value={rp(omzet)} sub={`${sos.length} sales order`} />
-        <Stat label="Kas & bank" value={rp(kas)} sub={`${cash.length} rekening`} />
-        <Stat label="Laba bersih" value={rp(pl.labaBersih)} sub={`Pendapatan ${rp(pl.pendapatan)} − HPP & beban`} tone={pl.labaBersih >= 0 ? "text-emerald-700" : "text-rose-700"} />
-        <Stat label="Piutang belum lunas" value={rp(piutang)} sub={`Hutang ke supplier ${rp(hutang)}`} tone={piutang > 0 ? "text-amber-700" : "text-stone-900"} />
+        <Stat label="Total penjualan (SO)" value={rp(omzet)} sub={`${sos.length} sales order`} variant="blue" />
+        <Stat label="Kas & bank" value={rp(kas)} sub={`${cash.length} rekening`} variant="green" />
+        <Stat label="Laba bersih" value={rp(pl.labaBersih)} sub={`Pendapatan ${rp(pl.pendapatan)} − HPP & beban`} variant="purple" />
+        <Stat label="Piutang belum lunas" value={rp(piutang)} sub={`Hutang ke supplier ${rp(hutang)}`} variant="orange" />
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
@@ -86,14 +86,14 @@ export default async function DashboardPage() {
           <ol className="space-y-3 px-5 py-4">
             {alurSari.map((s, i) => (
               <li key={s.label} className="flex items-start gap-3">
-                <span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${s.done ? "bg-emerald-500 text-white" : "bg-stone-200 text-stone-500"}`}>
+                <span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${s.done ? "bg-emerald-500 text-white" : "bg-slate-200 text-slate-500"}`}>
                   {s.done ? "✓" : i + 1}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <Link href={s.href} className="text-sm font-semibold text-stone-900 hover:underline">
+                  <Link href={s.href} className="text-sm font-semibold text-slate-900 hover:underline">
                     {s.label}
                   </Link>
-                  <p className="text-xs text-stone-500">{s.note}</p>
+                  <p className="text-xs text-slate-500">{s.note}</p>
                 </div>
                 {s.done ? <StatusBadge status="selesai" /> : <StatusBadge status="baru" />}
               </li>
@@ -106,38 +106,38 @@ export default async function DashboardPage() {
           <CardHeader title="Perlu perhatian" sub="Yang menunggu keputusan hari ini." />
           <ul className="space-y-3 px-5 py-4 text-sm">
             <li className="flex items-center justify-between gap-2">
-              <span className="text-stone-600">Pesanan belum selesai</span>
-              <Link href="/marketing/sales-orders" className="font-bold text-stone-900 hover:underline">
+              <span className="text-slate-600">Pesanan belum selesai</span>
+              <Link href="/marketing/sales-orders" className="font-bold text-blue-700 hover:underline">
                 {soBelum.length} SO
               </Link>
             </li>
             <li className="flex items-center justify-between gap-2">
-              <span className="text-stone-600">Stok di bawah minimum</span>
+              <span className="text-slate-600">Stok di bawah minimum</span>
               <Link href="/produksi/stock" className="font-bold text-amber-700 hover:underline">
                 {stokKritis.length} item
               </Link>
             </li>
             <li className="flex items-center justify-between gap-2">
-              <span className="text-stone-600">Work order berjalan</span>
-              <Link href="/produksi/work-orders" className="font-bold text-stone-900 hover:underline">
+              <span className="text-slate-600">Work order berjalan</span>
+              <Link href="/produksi/work-orders" className="font-bold text-blue-700 hover:underline">
                 {woBerjalan.length} WO
               </Link>
             </li>
             <li className="flex items-center justify-between gap-2">
-              <span className="text-stone-600">Cuti menunggu approval</span>
-              <Link href="/hr/attendance" className="font-bold text-stone-900 hover:underline">
+              <span className="text-slate-600">Cuti menunggu approval</span>
+              <Link href="/hr/attendance" className="font-bold text-blue-700 hover:underline">
                 {cutiMenunggu.length} pengajuan
               </Link>
             </li>
             <li className="flex items-center justify-between gap-2">
-              <span className="text-stone-600">Kehadiran {latestDate || "hari ini"}</span>
-              <Link href="/hr/attendance" className="font-bold text-stone-900 hover:underline">
+              <span className="text-slate-600">Kehadiran {latestDate || "hari ini"}</span>
+              <Link href="/hr/attendance" className="font-bold text-blue-700 hover:underline">
                 {hadirHariIni.filter((a) => a.status === "hadir" || a.status === "terlambat").length}/{hadirHariIni.length} hadir
               </Link>
             </li>
             <li className="flex items-center justify-between gap-2">
-              <span className="text-stone-600">Leads baru menunggu</span>
-              <Link href="/marketing/leads" className="font-bold text-stone-900 hover:underline">
+              <span className="text-slate-600">Leads baru menunggu</span>
+              <Link href="/marketing/leads" className="font-bold text-blue-700 hover:underline">
                 {leads.filter((l) => l.stage === "baru").length} lead
               </Link>
             </li>
@@ -148,13 +148,13 @@ export default async function DashboardPage() {
       {/* 4 pilar */}
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {PILLARS.map((p) => (
-          <Link key={p.id} href={PILLAR_ROUTES[p.id]} className="group rounded-2xl border border-stone-200 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:border-stone-300">
+          <Link key={p.id} href={PILLAR_ROUTES[p.id]} className="group rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.08)] transition hover:border-blue-400">
             <div className={`h-1.5 w-10 rounded-full ${PILLAR_STYLE[p.id].bar}`} />
-            <p className="mt-3 text-xs font-semibold tracking-wide text-stone-500 uppercase">
+            <p className="mt-3 text-xs font-semibold tracking-wide text-slate-500 uppercase">
               Pilar {p.no}
             </p>
-            <p className="mt-0.5 text-base font-bold tracking-tight text-stone-900 group-hover:underline">{p.name}</p>
-            <p className="mt-1 text-xs leading-relaxed text-stone-500">{p.tagline}</p>
+            <p className="mt-0.5 text-base font-bold tracking-tight text-slate-900 group-hover:underline">{p.name}</p>
+            <p className="mt-1 text-xs leading-relaxed text-slate-500">{p.tagline}</p>
           </Link>
         ))}
       </div>
@@ -164,12 +164,12 @@ export default async function DashboardPage() {
         <CardHeader title="4 alur integrasi antar-pilar" sub="Satu transaksi dicatat satu kali di sumbernya, lalu mengalir otomatis ke pilar lain." />
         <div className="grid gap-4 px-5 py-4 md:grid-cols-2">
           {INTEGRATION_FLOWS.map((f) => (
-            <div key={f.title} className="rounded-xl bg-stone-50 p-4">
-              <p className="text-sm font-bold text-stone-900">{f.title}</p>
+            <div key={f.title} className="rounded-xl bg-blue-50/70 p-4">
+              <p className="text-sm font-bold text-slate-900">{f.title}</p>
               <ol className="mt-2 space-y-1">
                 {f.steps.map((s, i) => (
-                  <li key={s} className="flex gap-2 text-[13px] text-stone-600">
-                    <span className="font-mono text-xs text-stone-400">{String(i + 1).padStart(2, "0")}</span>
+                  <li key={s} className="flex gap-2 text-[13px] text-slate-600">
+                    <span className="font-mono text-xs text-slate-400">{String(i + 1).padStart(2, "0")}</span>
                     <span>{s}</span>
                   </li>
                 ))}

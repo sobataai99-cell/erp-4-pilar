@@ -23,19 +23,19 @@ export default async function ProduksiPage() {
     <div>
       <PageHeader title="Produksi" sub="Dari rencana sampai barang jadi dan terkirim: produk & resep (BOM), stok, supplier, work order, QC, dan pengiriman." />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Work order aktif" value={String(activeWo.length)} sub={`${wos.length} total WO`} />
-        <Stat label="Stok di bawah minimum" value={String(lowStock.length)} sub={`${stock.length} item stok`} tone={lowStock.length > 0 ? "text-amber-700" : "text-stone-900"} />
-        <Stat label="Pengiriman menunggu" value={String(pendingDo.length)} sub={`${deliveries.length} total pengiriman`} />
-        <Stat label="Supplier aktif" value={String(suppliers.length)} sub="Mitra bahan baku" />
+        <Stat label="Work order aktif" value={String(activeWo.length)} sub={`${wos.length} total WO`} variant="blue" />
+        <Stat label="Stok di bawah minimum" value={String(lowStock.length)} sub={`${stock.length} item stok`} variant="orange" />
+        <Stat label="Pengiriman menunggu" value={String(pendingDo.length)} sub={`${deliveries.length} total pengiriman`} variant="cyan" />
+        <Stat label="Supplier aktif" value={String(suppliers.length)} sub="Mitra bahan baku" variant="green" />
       </div>
       <Card className="mt-4">
         <CardHeader title="Modul Produksi" sub="Klik modul untuk membuka halaman kerjanya." />
         <div className="grid gap-3 p-5 sm:grid-cols-2">
           {modules.map((m) => (
-            <Link key={m.id} href={MODULE_ROUTES[m.name] ?? "/produksi"} className="rounded-xl border border-stone-200 p-4 transition hover:border-stone-400">
-              <p className="text-sm font-bold text-stone-900">{m.name}</p>
-              <p className="mt-1 text-xs leading-relaxed text-stone-500">{m.description}</p>
-              <p className="mt-2 text-xs font-semibold text-stone-700">Buka modul →</p>
+            <Link key={m.id} href={MODULE_ROUTES[m.name] ?? "/produksi"} className="rounded-xl border border-slate-200 p-4 transition hover:border-blue-400 hover:shadow-[0_2px_10px_rgba(29,78,216,0.12)]">
+              <p className="text-sm font-bold text-slate-900">{m.name}</p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-500">{m.description}</p>
+              <p className="mt-2 text-xs font-semibold text-blue-700">Buka modul →</p>
             </Link>
           ))}
         </div>
@@ -45,11 +45,11 @@ export default async function ProduksiPage() {
         <ul className="space-y-2 px-5 py-4 text-sm">
           {qc.slice(-5).reverse().map((q, i) => (
             <li key={`${q.workOrderId}-${i}`} className="flex items-center justify-between gap-2">
-              <span className="text-stone-700">{q.workOrderId} — {q.notes || "Pemeriksaan QC"}</span>
-              <span className="font-mono text-xs text-stone-500">Lolos {q.qtyPass} · Rework {q.qtyRework} · Reject {q.qtyReject}</span>
+              <span className="text-slate-700">{q.workOrderId} — {q.notes || "Pemeriksaan QC"}</span>
+              <span className="font-mono text-xs text-slate-500">Lolos {q.qtyPass} · Rework {q.qtyRework} · Reject {q.qtyReject}</span>
             </li>
           ))}
-          {qc.length === 0 && <li className="py-3 text-center text-xs text-stone-400">Belum ada pemeriksaan QC.</li>}
+          {qc.length === 0 && <li className="py-3 text-center text-xs text-slate-400">Belum ada pemeriksaan QC.</li>}
         </ul>
       </Card>
     </div>

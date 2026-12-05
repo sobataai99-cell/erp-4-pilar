@@ -32,17 +32,17 @@ export default async function DeliveriesPage() {
         <TableWrap>
           <table className="w-full min-w-[680px] border-collapse">
             <thead>
-              <tr className="border-b border-stone-100 bg-stone-50/60">
+              <tr className="border-b border-slate-100 bg-slate-50/60">
                 <Th>ID</Th><Th>Sales Order</Th><Th>Pelanggan</Th><Th>Diterima</Th><Th>Status</Th><Th>Catatan</Th>
                 {canEdit && <Th>Aksi</Th>}
               </tr>
             </thead>
             <tbody>
               {deliveries.map((d) => (
-                <tr key={d.id} className="border-b border-stone-100 last:border-0">
+                <tr key={d.id} className="border-b border-slate-100 last:border-0">
                   <Td className="font-mono text-xs">{d.id}</Td>
                   <Td className="font-mono text-xs">{d.salesOrderId}</Td>
-                  <Td className="font-semibold text-stone-900">{d.customerName}</Td>
+                  <Td className="font-semibold text-slate-900">{d.customerName}</Td>
                   <Td className="text-xs">{d.deliveredAt || "—"}</Td>
                   <Td><StatusBadge status={d.status} /></Td>
                   <Td className="max-w-[220px] text-xs leading-relaxed">{d.notes}</Td>

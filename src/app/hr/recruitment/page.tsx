@@ -17,15 +17,15 @@ export default async function RecruitmentPage() {
         <TableWrap>
           <table className="w-full min-w-[560px] border-collapse">
             <thead>
-              <tr className="border-b border-stone-100 bg-stone-50/60">
+              <tr className="border-b border-slate-100 bg-slate-50/60">
                 <Th>ID</Th><Th>Posisi</Th><Th>Departemen</Th><Th>Pelamar</Th><Th>Status</Th>
               </tr>
             </thead>
             <tbody>
               {jobs.map((j) => (
-                <tr key={j.id} className="border-b border-stone-100 last:border-0">
+                <tr key={j.id} className="border-b border-slate-100 last:border-0">
                   <Td className="font-mono text-xs">{j.id}</Td>
-                  <Td className="font-semibold text-stone-900">{j.title}</Td>
+                  <Td className="font-semibold text-slate-900">{j.title}</Td>
                   <Td>{j.department}</Td>
                   <Td className="font-mono">{j.applicantsCount}</Td>
                   <Td><StatusBadge status={j.status} /></Td>
@@ -46,7 +46,7 @@ export default async function RecruitmentPage() {
           </form>
         </Card>
       )}
-      <p className="mt-4 text-xs leading-relaxed text-stone-500">
+      <p className="mt-4 text-xs leading-relaxed text-slate-500">
         Untuk proses screening pelamar yang lengkap (form lamaran, tes WA, wawancara), gunakan web app khusus SuperTim — modul ini mencatat lowongannya saja.
       </p>
     </div>

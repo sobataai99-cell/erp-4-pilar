@@ -30,15 +30,15 @@ export default async function AttendancePage() {
           <TableWrap>
             <table className="w-full min-w-[420px] border-collapse">
               <thead>
-                <tr className="border-b border-stone-100 bg-stone-50/60">
+                <tr className="border-b border-slate-100 bg-slate-50/60">
                   <Th>Tanggal</Th><Th>Karyawan</Th><Th>Status</Th>
                 </tr>
               </thead>
               <tbody>
                 {sorted.slice(0, 12).map((a) => (
-                  <tr key={a.id} className="border-b border-stone-100 last:border-0">
+                  <tr key={a.id} className="border-b border-slate-100 last:border-0">
                     <Td className="font-mono text-xs">{a.date}</Td>
-                    <Td className="font-semibold text-stone-900">{employees.find((e) => e.id === a.employeeId)?.name ?? a.employeeId}</Td>
+                    <Td className="font-semibold text-slate-900">{employees.find((e) => e.id === a.employeeId)?.name ?? a.employeeId}</Td>
                     <Td><StatusBadge status={a.status} /></Td>
                   </tr>
                 ))}
@@ -78,10 +78,10 @@ export default async function AttendancePage() {
             <CardHeader title="Pengajuan cuti" sub={`${pending.length} menunggu persetujuan.`} />
             <ul className="space-y-3 px-5 py-4 text-sm">
               {leave.map((l) => (
-                <li key={l.id} className="flex items-start justify-between gap-3 rounded-xl border border-stone-100 p-3">
+                <li key={l.id} className="flex items-start justify-between gap-3 rounded-xl border border-slate-100 p-3">
                   <div>
-                    <p className="font-semibold text-stone-900">{employees.find((e) => e.id === l.employeeId)?.name ?? l.employeeId}</p>
-                    <p className="text-xs text-stone-500">{l.startDate} s/d {l.endDate} · {l.days} hari · {l.reason}</p>
+                    <p className="font-semibold text-slate-900">{employees.find((e) => e.id === l.employeeId)?.name ?? l.employeeId}</p>
+                    <p className="text-xs text-slate-500">{l.startDate} s/d {l.endDate} · {l.days} hari · {l.reason}</p>
                     <p className="mt-1"><StatusBadge status={l.status} /></p>
                   </div>
                   {canEdit && l.status === "menunggu" && (
@@ -100,10 +100,10 @@ export default async function AttendancePage() {
                   )}
                 </li>
               ))}
-              {leave.length === 0 && <li className="py-3 text-center text-xs text-stone-400">Belum ada pengajuan cuti.</li>}
+              {leave.length === 0 && <li className="py-3 text-center text-xs text-slate-400">Belum ada pengajuan cuti.</li>}
             </ul>
             {canEdit && (
-              <form action={createLeaveRequest} className="grid gap-3 border-t border-stone-100 p-5 sm:grid-cols-2">
+              <form action={createLeaveRequest} className="grid gap-3 border-t border-slate-100 p-5 sm:grid-cols-2">
                 <Field label="Karyawan">
                   <select name="employeeId" required className={inputCls}>
                     {employees.map((e) => (

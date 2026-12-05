@@ -13,7 +13,7 @@ export default async function ContractsPage() {
         <TableWrap>
           <table className="w-full min-w-[640px] border-collapse">
             <thead>
-              <tr className="border-b border-stone-100 bg-stone-50/60">
+              <tr className="border-b border-slate-100 bg-slate-50/60">
                 <Th>Karyawan</Th><Th>Jabatan</Th><Th>Tanggal masuk</Th><Th>Status</Th><Th>Sisa cuti</Th><Th>Cuti menunggu</Th>
               </tr>
             </thead>
@@ -21,8 +21,8 @@ export default async function ContractsPage() {
               {employees.map((e) => {
                 const pending = leave.filter((l) => l.employeeId === e.id && l.status === "menunggu").length;
                 return (
-                  <tr key={e.id} className="border-b border-stone-100 last:border-0">
-                    <Td className="font-semibold text-stone-900">{e.name}<br /><span className="font-normal text-xs text-stone-500">{e.id}</span></Td>
+                  <tr key={e.id} className="border-b border-slate-100 last:border-0">
+                    <Td className="font-semibold text-slate-900">{e.name}<br /><span className="font-normal text-xs text-slate-500">{e.id}</span></Td>
                     <Td>{e.position}</Td>
                     <Td className="text-xs">{e.joinDate}</Td>
                     <Td className="capitalize">{e.status}</Td>
@@ -38,7 +38,7 @@ export default async function ContractsPage() {
       </Card>
       <Card className="mt-4">
         <CardHeader title="SOP yang berlaku" sub="Dokumen prosedur perusahaan disimpan sebagai data master." />
-        <ul className="space-y-2 px-5 py-4 text-sm text-stone-700">
+        <ul className="space-y-2 px-5 py-4 text-sm text-slate-700">
           <li>• SOP Produksi — alur Work Order, QC, dan pengiriman (lihat modul Produksi).</li>
           <li>• SOP Keuangan — semua transaksi lewat jurnal double-entry, tutup buku tiap akhir bulan.</li>
           <li>• SOP HR — cuti 12 hari/tahun, gaji dibayar tiap akhir bulan, penilaian KPI tiap kuartal.</li>

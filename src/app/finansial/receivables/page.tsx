@@ -18,15 +18,15 @@ export default async function ReceivablesPage() {
         <TableWrap>
           <table className="w-full min-w-[680px] border-collapse">
             <thead>
-              <tr className="border-b border-stone-100 bg-stone-50/60">
+              <tr className="border-b border-slate-100 bg-slate-50/60">
                 <Th>ID</Th><Th>Pelanggan</Th><Th>Jatuh tempo</Th><Th>Jumlah</Th><Th>Sudah dibayar</Th><Th>Sisa</Th><Th>Status</Th>
               </tr>
             </thead>
             <tbody>
               {invoices.map((r) => (
-                <tr key={r.id} className="border-b border-stone-100 last:border-0">
-                  <Td className="font-mono text-xs">{r.id}<br /><span className="text-stone-400">{r.salesOrderId}</span></Td>
-                  <Td className="font-semibold text-stone-900">{r.customerName}</Td>
+                <tr key={r.id} className="border-b border-slate-100 last:border-0">
+                  <Td className="font-mono text-xs">{r.id}<br /><span className="text-slate-400">{r.salesOrderId}</span></Td>
+                  <Td className="font-semibold text-slate-900">{r.customerName}</Td>
                   <Td className="text-xs">{r.dueDate}</Td>
                   <Td><Money value={r.amount} /></Td>
                   <Td><Money value={r.paid} /></Td>

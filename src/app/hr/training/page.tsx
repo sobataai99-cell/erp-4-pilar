@@ -21,14 +21,14 @@ export default async function TrainingPage() {
         <TableWrap>
           <table className="w-full min-w-[600px] border-collapse">
             <thead>
-              <tr className="border-b border-stone-100 bg-stone-50/60">
+              <tr className="border-b border-slate-100 bg-slate-50/60">
                 <Th>Karyawan</Th><Th>Pelatihan</Th><Th>Tanggal</Th><Th>Biaya</Th><Th>Status</Th>
               </tr>
             </thead>
             <tbody>
               {trainings.map((t) => (
-                <tr key={`${t.employeeId}-${t.title}-${t.date}`} className="border-b border-stone-100 last:border-0">
-                  <Td className="font-semibold text-stone-900">{employees.find((e) => e.id === t.employeeId)?.name ?? t.employeeId}</Td>
+                <tr key={`${t.employeeId}-${t.title}-${t.date}`} className="border-b border-slate-100 last:border-0">
+                  <Td className="font-semibold text-slate-900">{employees.find((e) => e.id === t.employeeId)?.name ?? t.employeeId}</Td>
                   <Td>{t.title}</Td>
                   <Td className="text-xs">{t.date}</Td>
                   <Td><Money value={t.cost} /></Td>

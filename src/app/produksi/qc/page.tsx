@@ -17,13 +17,13 @@ export default async function QcPage() {
         <TableWrap>
           <table className="w-full min-w-[680px] border-collapse">
             <thead>
-              <tr className="border-b border-stone-100 bg-stone-50/60">
+              <tr className="border-b border-slate-100 bg-slate-50/60">
                 <Th>Work Order</Th><Th>Lolos</Th><Th>Rework</Th><Th>Reject</Th><Th>Catatan</Th>
               </tr>
             </thead>
             <tbody>
               {qc.map((q, i) => (
-                <tr key={`${q.workOrderId}-${i}`} className="border-b border-stone-100 last:border-0">
+                <tr key={`${q.workOrderId}-${i}`} className="border-b border-slate-100 last:border-0">
                   <Td className="font-mono text-xs">{q.workOrderId}</Td>
                   <Td className="font-mono font-semibold text-emerald-700">{q.qtyPass}</Td>
                   <Td className="font-mono font-semibold text-amber-700">{q.qtyRework}</Td>

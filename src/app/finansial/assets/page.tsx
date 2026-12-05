@@ -13,7 +13,7 @@ export default async function AssetsPage() {
         <TableWrap>
           <table className="w-full min-w-[680px] border-collapse">
             <thead>
-              <tr className="border-b border-stone-100 bg-stone-50/60">
+              <tr className="border-b border-slate-100 bg-slate-50/60">
                 <Th>ID</Th><Th>Nama aset</Th><Th>Tanggal beli</Th><Th>Harga beli</Th><Th>Umur (bulan)</Th><Th>Penyusutan / bulan</Th><Th>Nilai buku</Th>
               </tr>
             </thead>
@@ -21,9 +21,9 @@ export default async function AssetsPage() {
               {assets.map((a) => {
                 const depPerMonth = a.usefulLifeMonths > 0 ? Math.round(a.cost / a.usefulLifeMonths) : 0;
                 return (
-                  <tr key={a.name} className="border-b border-stone-100 last:border-0">
+                  <tr key={a.name} className="border-b border-slate-100 last:border-0">
                     <Td className="font-mono text-xs">{a.name}</Td>
-                    <Td className="font-semibold text-stone-900">{a.name}</Td>
+                    <Td className="font-semibold text-slate-900">{a.name}</Td>
                     <Td className="text-xs">{a.purchaseDate}</Td>
                     <Td><Money value={a.cost} /></Td>
                     <Td className="font-mono">{a.usefulLifeMonths}</Td>
@@ -37,7 +37,7 @@ export default async function AssetsPage() {
           {assets.length === 0 && <Empty text="Belum ada aset tetap." />}
         </TableWrap>
       </Card>
-      <p className="mt-4 text-xs leading-relaxed text-stone-500">
+      <p className="mt-4 text-xs leading-relaxed text-slate-500">
         Penyusutan dihitung garis lurus: harga beli ÷ umur pakai. Nilai buku = harga beli − penyusutan yang sudah berjalan.
         Jurnal penyusutan bulanan dicatat di modul Jurnal (Dr Beban penyusutan / Cr Akumulasi penyusutan).
       </p>
