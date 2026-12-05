@@ -61,7 +61,7 @@ export default function Sidebar({
     <div className="flex h-full flex-col">
       {/* Brand */}
       <div className="flex items-center gap-3 px-4 pt-5 pb-4">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-lg font-black text-stone-900">E</div>
+        <img src="/logo.png" alt="Logo ERP 4 Pilar" className="h-10 w-10 shrink-0 rounded-xl bg-white object-cover" />
         {!collapsed && (
           <div className="min-w-0">
             <p className="truncate text-base font-bold tracking-tight text-white">ERP 4 Pilar</p>
@@ -176,6 +176,7 @@ export default function Sidebar({
         >
           ☰
         </button>
+        <img src="/logo.png" alt="Logo ERP 4 Pilar" className="h-9 w-9 shrink-0 rounded-lg bg-white object-cover" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-base font-bold tracking-tight text-stone-900">ERP 4 Pilar</p>
           <p className="truncate text-xs text-stone-500">{companyName}</p>
