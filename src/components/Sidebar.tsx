@@ -155,7 +155,7 @@ export default function Sidebar({
       {!collapsed && (
         <div className="border-t border-white/15 px-4 pt-3 pb-1">
           <p className="mb-1.5 text-[11px] text-blue-300/70">by</p>
-          <div className="rounded-2xl bg-white p-3">
+          <div className="mx-auto w-44 rounded-2xl bg-white p-2.5">
             <img src="/rancang-alur.png" alt="RancangAlur" className="h-auto w-full" />
           </div>
         </div>
