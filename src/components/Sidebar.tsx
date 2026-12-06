@@ -151,16 +151,6 @@ export default function Sidebar({
         )}
       </nav>
 
-      {/* Brand RancangAlur */}
-      {!collapsed && (
-        <div className="border-t border-white/15 px-4 pt-3 pb-1">
-          <p className="mb-1.5 text-[11px] text-blue-300/70">by</p>
-          <div className="mx-auto w-[117px] rounded-2xl bg-white p-2.5">
-            <img src="/rancang-alur.png" alt="RancangAlur" className="h-auto w-full" />
-          </div>
-        </div>
-      )}
-
       {/* Ciutkan (desktop) */}
       <div className="hidden border-t border-white/15 p-3 lg:block">
         <button
@@ -171,6 +161,17 @@ export default function Sidebar({
           {collapsed ? "»" : "« Ciutkan menu"}
         </button>
       </div>
+
+      {/* Brand RancangAlur — paling bawah */}
+      {!collapsed && (
+        <div className="border-t border-white/15 px-4 pt-2 pb-4 text-center">
+          <p className="text-[11px] leading-tight text-blue-300/70">by</p>
+          <div className="mx-auto mt-1 w-[140px] rounded-xl bg-white p-1.5">
+            <img src="/rancang-alur.png" alt="RancangAlur" className="h-auto w-full" />
+          </div>
+          <p className="mt-1.5 text-[11px] font-medium leading-tight text-blue-200">Rancang Sistem Sesuai Alurmu</p>
+        </div>
+      )}
     </div>
   );
 
