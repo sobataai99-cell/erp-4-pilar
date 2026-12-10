@@ -23,7 +23,6 @@ export default async function SidebarLoader() {
     canManageAccess(),
     pendingCountFor(user.role),
   ]);
-
   const pillars = PILLARS.map((p) => ({ id: p.id, name: p.name, short: p.short, dot: PILLAR_STYLE[p.id].dot }));
   const modules = visible.map((m) => ({
     pillar: m.pillar,
@@ -39,6 +38,7 @@ export default async function SidebarLoader() {
       pillars={pillars}
       modules={modules}
       canManageAccess={manageAccess}
+      canManageUsers={user.role === "Owner" || user.role === "HRD"}
       pendingApprovals={pending}
     />
   );

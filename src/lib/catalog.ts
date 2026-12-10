@@ -480,6 +480,10 @@ export const CATALOG_ROLES: CatalogRole[] = [
 
 /** Hak akses default role × modul saat seed (least-privilege). */
 export function defaultLevel(roleName: string, pillar: PillarId, moduleName: string): Level {
+  // Modul Pengguna (menu Pengaturan): hanya Owner (penuh) & HRD (kelola).
+  if (moduleName === "Pengguna") {
+    return roleName === "Owner" ? "penuh" : roleName === "HRD" ? "kelola" : "none";
+  }
   const sensitive = ["Payroll & Kompensasi", "Data Karyawan & Struktur Organisasi"];
   const financeCore = ["Chart of Accounts (COA)", "Jurnal Umum & Double-Entry", "Laporan Keuangan"];
 

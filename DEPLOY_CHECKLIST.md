@@ -165,3 +165,31 @@ Pagar yang dipasang: unique constraint migrasi 0002 (COA, stok, batch) +
 **Jangan jalankan `src/db/seed.ts` ulang tanpa memeriksa dulu** — tabel
 riwayat (stock_moves, journal_lines, dsb.) masih bisa ganda bila seed
 dijalankan dua kali.
+
+## Manajemen Pengguna (2026-12-10)
+
+- Route `/pengaturan/pengguna` ("Pengguna" di bawah menu PENGATURAN,
+  hanya tampil untuk Owner dan HRD). Halaman: daftar pengguna, buat
+  pengguna baru (nama, username unik, role, kata sandi min 8 karakter),
+  ubah (nama, role, aktif/nonaktif), reset kata sandi pengguna lain.
+  Pengguna baru mulai dengan 2FA mati.
+- Aturan akses (ditegakkan di server `src/lib/users.ts`, bukan hanya di UI):
+  Owner melihat semua & boleh apa pun (dropdown 8 role termasuk Owner);
+  HRD boleh buka halaman tapi akun Owner TIDAK MUNCUL dan aksi apa pun
+  yang menyasar akun Owner DITOLAK server; role lain ditolak membuka halaman.
+  Pengaman: tidak boleh nonaktifkan akun sendiri, tidak boleh ubah role
+  sendiri, tidak boleh nonaktifkan/ubah role Owner aktif terakhir.
+  Semua aksi tercatat di audit log.
+- Modul "Pengguna" ditambahkan ke matriks hak akses (pillar HR):
+  Owner=penuh, HRD=kelola, lainnya=none. Seed:
+  `npx tsx --env-file=.env.local scripts/seed-pengguna.ts` (idempotent).
+- Perbaikan data ikut seed ini: role pengguna contoh dinormalisasi ke nama
+  katalog (dewi Finance→"Finance & Akuntansi", agus Marketing→"Marketing &
+  Sales", joko Produksi→"Produksi & Gudang") — sebelumnya RBAC tidak
+  mengenali nama pendek itu sehingga ketiga akun itu tidak mendapat hak
+  akses modul apa pun. Kata sandi TIDAK diubah.
+- Uji: `npx tsx --env-file=.env.local scripts/test-pengguna.ts` — **34/34
+  lolos** (termasuk login HTTP end-to-end dengan akun baru, halaman
+  sebagai HRD tanpa Owner, dan 3 permintaan palsu HRD ke akun Owner
+  yang ditolak server). Pengguna uji dihapus sesudahnya; catatan audit
+  tetap tersimpan.

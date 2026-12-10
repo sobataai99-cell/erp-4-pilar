@@ -26,6 +26,7 @@ export default function Sidebar({
   pillars,
   modules,
   canManageAccess,
+  canManageUsers,
   pendingApprovals,
 }: {
   companyName: string;
@@ -33,6 +34,7 @@ export default function Sidebar({
   pillars: NavPillar[];
   modules: NavModule[];
   canManageAccess: boolean;
+  canManageUsers: boolean;
   pendingApprovals: number;
 }) {
   const pathname = usePathname();
@@ -161,6 +163,9 @@ export default function Sidebar({
             )}
           </Link>
           <NavLink href="/pengaturan/audit-log" label="Audit Log" active={pathname === "/pengaturan/audit-log"} collapsed={collapsed} icon="≣" />
+          {canManageUsers && (
+            <NavLink href="/pengaturan/pengguna" label="Pengguna" active={pathname === "/pengaturan/pengguna"} collapsed={collapsed} icon="👤" />
+          )}
         </div>
         {canManageAccess && (
           <div className="mt-4 border-t border-white/15 pt-3">
