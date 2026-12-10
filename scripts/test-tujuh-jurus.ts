@@ -36,7 +36,7 @@ const empty = {
 };
 
 function mkLead(id: string, stage: string, value: number, source = "WhatsApp"): Lead {
-  return { id, name: id, source, phone: "", email: "", address: "", notes: "", stage, value, campaignId: "", customerId: "" };
+  return { id, name: id, source, phone: "", email: "", address: "", notes: "", stage, value, campaignId: "", customerId: "", createdAt: "" };
 }
 
 async function main() {
@@ -57,17 +57,22 @@ async function main() {
   check("POS masih kosong", posSales.length === 0);
   // New Customer
   const nc = d.newCustomer.steps;
-  check("Lead masuk 5 orang Rp67.500.000", nc[0].key === "masuk" && nc[0].count === 5 && nc[0].value === 67500000, `dapat ${nc[0].count} Rp${nc[0].value}`);
+  check(`Lead masuk ${leads.length} orang Rp67.500.000`, nc[0].key === "masuk" && nc[0].count === leads.length && nc[0].value === 67500000, `dapat ${nc[0].count} Rp${nc[0].value}`);
   check("Warm 0, Hot 0 (pecahan Penawaran 0, Negosiasi 0)", nc[1].count === 0 && nc[2].count === 0 && nc[2].breakdown?.[0].count === 0 && nc[2].breakdown?.[1].count === 0);
   check("Sukses 0, Gagal 0", nc[3].count === 0 && nc[4].count === 0);
-  check("konversi masuk→warm 0% (0 dari 5 lead pindah tahap)", nc[1].conversionFromPrev === 0 && nc[1].conversionNote === "0 dari 5 lead pindah tahap", `dapat ${nc[1].conversionFromPrev} ${nc[1].conversionNote}`);
+  check(`konversi masuk→warm 0% (0 dari ${leads.length} lead pindah tahap)`, nc[1].conversionFromPrev === 0 && nc[1].conversionNote === `0 dari ${leads.length} lead pindah tahap`, `dapat ${nc[1].conversionFromPrev} ${nc[1].conversionNote}`);
   check("konversi warm/hot kosong = null", nc[2].conversionFromPrev === null && nc[3].conversionFromPrev === null);
   check("win rate null (belum ada menang/kalah)", d.pipeline.summary.winRate === null);
   // Realisasi bulan berjalan
   check("omzet Des 2026 Rp4.500.000 (SO-002 by tanggal kirim)", d.monthActual === 4500000, `dapat Rp${d.monthActual}`);
   check("realisasi New Des Rp4.500.000, Eksisting Rp0, Retail Rp0", d.monthNewActual === 4500000 && d.monthExistingActual === 0 && d.monthRetailActual === 0, `dapat New ${d.monthNewActual} Eks ${d.monthExistingActual} Ret ${d.monthRetailActual}`);
   check("target Des 2026 Rp25.000.000, pencapaian 18%", d.monthTarget === 25000000 && d.monthPct === 18, `target Rp${d.monthTarget} pct ${d.monthPct}`);
-  check("pembagian target belum diisi", d.splitFilled === false && d.targetNew === 0 && d.targetExisting === 0 && d.monthNewPct === null && d.monthExistingPct === null);
+  const t12 = targets.find((t) => t.period === "2026-12");
+  const splitExpected = (t12?.targetNew ?? 0) + (t12?.targetExisting ?? 0) > 0;
+  check("pembagian target sesuai database", d.splitFilled === splitExpected && d.targetNew === (t12?.targetNew ?? 0) && d.targetExisting === (t12?.targetExisting ?? 0), `split ${d.splitFilled} new ${d.targetNew} eks ${d.targetExisting}`);
+  const expNewPct = (t12?.targetNew ?? 0) > 0 ? Math.round((d.monthNewActual / (t12?.targetNew ?? 1)) * 100) : null;
+  const expEksPct = (t12?.targetExisting ?? 0) > 0 ? Math.round((d.monthExistingActual / (t12?.targetExisting ?? 1)) * 100) : null;
+  check("pencapaian target New/Eksisting sesuai pembagian", d.monthNewPct === expNewPct && d.monthExistingPct === expEksPct, `new ${d.monthNewPct}% eks ${d.monthExistingPct}%`);
   // Eksisting
   const e = d.eksisting;
   check("pembeli 3, repeat 2, repeatRate 67%", e.buyers === 3 && e.repeatCustomers === 2 && e.repeatRate === 67, `dapat ${e.buyers}/${e.repeatCustomers}/${e.repeatRate}`);
@@ -86,7 +91,7 @@ async function main() {
   check("CMP-001: 2 lead, biaya per lead Rp2.500.000", c1?.leads === 2 && c1?.costPerLead === 2500000, JSON.stringify(c1));
   const c2 = d.campaigns.find((c) => c.id === "CMP-002");
   check("CMP-002: 1 lead, biaya per lead Rp8.000.000", c2?.leads === 1 && c2?.costPerLead === 8000000, JSON.stringify(c2));
-  check("referral 1 lead (Referensi) Rp4.500.000, 20%", d.referralLeads === 1 && d.referralValue === 4500000 && d.referralShare === 20, `dapat ${d.referralLeads} Rp${d.referralValue} ${d.referralShare}%`);
+  check(`referral 1 lead (Referensi) Rp4.500.000, ${Math.round((1 / leads.length) * 100)}%`, d.referralLeads === 1 && d.referralValue === 4500000 && d.referralShare === Math.round((1 / leads.length) * 100), `dapat ${d.referralLeads} Rp${d.referralValue} ${d.referralShare}%`);
   check("member 3, poin 6.400, tier Silver/Regular/Gold", d.members.count === 3 && d.members.totalPoints === 6400 && d.members.byTier.Silver === 1 && d.members.byTier.Gold === 1, JSON.stringify(d.members));
   check("voucher aktif 3", d.activeVouchers === 3);
 

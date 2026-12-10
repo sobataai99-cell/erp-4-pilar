@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { loadLeads, loadQuotations, loadSalesOrders } from "@/lib/data";
+import { loadLeads, loadQuotations, loadSalesOrders, dateInJakarta, fmtDate, type LeadSortKey, type SortDir } from "@/lib/data";
 import { hasDb } from "@/db";
 import { canManage } from "@/lib/rbac";
 import { LEAD_STAGES, LEAD_SOURCES } from "@/lib/catalog";
@@ -9,7 +9,7 @@ import { createLead, updateLeadStage, convertLeadToCustomer } from "@/app/action
 import PipelineView from "./PipelineView";
 import { Card, CardHeader, PageHeader, TableWrap, Th, Td, StatusBadge, Money, Empty, Field, inputCls, SubmitButton, NoDbNote, RowButton } from "@/components/ui";
 
-type SearchParams = { q?: string; sumber?: string; tahap?: string; page?: string; perPage?: string; pesan?: string; detail?: string; view?: string };
+type SearchParams = { q?: string; sumber?: string; tahap?: string; page?: string; perPage?: string; pesan?: string; detail?: string; view?: string; sort?: string; dir?: string };
 
 async function changeStage(formData: FormData) {
   "use server";
@@ -25,11 +25,15 @@ async function convertLead(formData: FormData) {
   const tahap = String(formData.get("tahap") ?? "semua");
   const page = String(formData.get("page") ?? "1");
   const perPage = String(formData.get("perPage") ?? "50");
+  const sort = String(formData.get("sort") ?? "tanggal");
+  const dir = String(formData.get("dir") ?? "desc");
   if (q) params.set("q", q);
   if (sumber !== "semua") params.set("sumber", sumber);
   if (tahap !== "semua") params.set("tahap", tahap);
   if (page !== "1") params.set("page", page);
   if (perPage !== "50") params.set("perPage", perPage);
+  if (sort !== "tanggal") params.set("sort", sort);
+  if (dir !== "desc") params.set("dir", dir);
   params.set("pesan", r.ok ? "ok" : "gagal");
   params.set("detail", r.message);
   redirect(`/marketing/leads?${params.toString()}`);
@@ -48,12 +52,35 @@ function pageList(current: number, total: number): (number | "…")[] {
   return out;
 }
 
+/** Judul kolom yang bisa di-sort: panah bawah (↓) = A–Z, panah atas (↑) = Z–A. Kolom lain menampilkan ↕ redup. */
+function SortTh({ label, k, sort, dir, href }: { label: string; k: LeadSortKey; sort: LeadSortKey; dir: SortDir; href: string }) {
+  const active = sort === k;
+  return (
+    <Th>
+      <Link href={href} title={`Urutkan berdasarkan ${label}`} className={active ? "font-bold text-slate-700" : "hover:text-slate-700"}>
+        {label}{" "}
+        <span aria-hidden="true" className={active ? "text-blue-800" : "text-slate-300"}>
+          {active ? (dir === "asc" ? "↓" : "↑") : "↕"}
+        </span>
+      </Link>
+    </Th>
+  );
+}
+
 export default async function LeadsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   await connection();
   const params = await searchParams;
   // Dua tampilan atas data yang sama: Daftar (default) dan Pipeline.
   const view = params.view === "pipeline" ? "pipeline" : "daftar";
-  const [allLeads, canEdit] = await Promise.all([loadLeads(), canManage("Lead & Pipeline")]);
+  // Sortir: panah bawah = A–Z (naik), panah atas = Z–A (turun).
+  // Default: tanggal terbaru dulu. Sortir di server (ORDER BY di loadLeads).
+  const SORT_KEYS: LeadSortKey[] = ["id", "nama", "sumber", "tahap", "nilai", "tanggal"];
+  const sort: LeadSortKey = SORT_KEYS.includes(params.sort as LeadSortKey) ? (params.sort as LeadSortKey) : "tanggal";
+  const dir: SortDir = params.dir === "asc" ? "asc" : "desc";
+  const [allLeads, canEdit] = await Promise.all([
+    loadLeads(view === "daftar" ? { sort, dir } : undefined),
+    canManage("Lead & Pipeline"),
+  ]);
   // Data tambahan hanya dibutuhkan tampilan Pipeline.
   const [quotations, salesOrders] = view === "pipeline"
     ? await Promise.all([loadQuotations(), loadSalesOrders()])
@@ -63,8 +90,10 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const q = (params.q ?? "").trim();
   const sumber = params.sumber && params.sumber !== "semua" ? params.sumber : "semua";
   const tahap = params.tahap && params.tahap !== "semua" ? params.tahap : "semua";
-  const perPageRaw = Number(params.perPage ?? 50);
-  const perPage = [25, 50, 100].includes(perPageRaw) ? perPageRaw : 50;
+  const perPageParam = params.perPage ?? "50";
+  const perPageNum = Number(perPageParam);
+  const perPage: number | "all" =
+    perPageParam === "all" ? "all" : [25, 50, 100, 500, 1000].includes(perPageNum) ? perPageNum : 50;
   const filtered = allLeads.filter((l) => {
     if (q) {
       const hay = `${l.name} ${l.phone} ${l.email ?? ""} ${l.address ?? ""}`.toLowerCase();
@@ -75,22 +104,36 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
     return true;
   });
 
-  // ── Pagination ────────────────────────────────────────────────────────
-  const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
+  // ── Pagination (tetap 50/halaman default; "Semua data" tampilkan semua tanpa pagination) ──
+  const totalPages = perPage === "all" ? 1 : Math.max(1, Math.ceil(filtered.length / perPage));
   const pageRaw = Number(params.page ?? 1);
-  const page = Number.isFinite(pageRaw) ? Math.min(Math.max(1, pageRaw), totalPages) : 1;
-  const shown = filtered.slice((page - 1) * perPage, page * perPage);
-  const from = filtered.length === 0 ? 0 : (page - 1) * perPage + 1;
-  const to = Math.min(page * perPage, filtered.length);
+  const page = perPage === "all" ? 1 : Number.isFinite(pageRaw) ? Math.min(Math.max(1, pageRaw), totalPages) : 1;
+  const shown = perPage === "all" ? filtered : filtered.slice((page - 1) * perPage, page * perPage);
+  const from = filtered.length === 0 ? 0 : perPage === "all" ? 1 : (page - 1) * perPage + 1;
+  const to = perPage === "all" ? filtered.length : Math.min(page * perPage, filtered.length);
   const href = (p: number) => {
     const qs = new URLSearchParams();
     if (q) qs.set("q", q);
     if (sumber !== "semua") qs.set("sumber", sumber);
     if (tahap !== "semua") qs.set("tahap", tahap);
     if (perPage !== 50) qs.set("perPage", String(perPage));
+    if (sort !== "tanggal") qs.set("sort", sort);
+    if (dir !== "desc") qs.set("dir", dir);
     if (p !== 1) qs.set("page", String(p));
     const s = qs.toString();
     return s ? `/marketing/leads?${s}` : "/marketing/leads";
+  };
+
+  /** Tautan judul kolom: klik = urutkan kolom itu (klik pertama A–Z, klik lagi Z–A). Pindah halaman di-reset. */
+  const sortHref = (key: LeadSortKey) => {
+    const qs = new URLSearchParams();
+    if (q) qs.set("q", q);
+    if (sumber !== "semua") qs.set("sumber", sumber);
+    if (tahap !== "semua") qs.set("tahap", tahap);
+    if (perPage !== 50) qs.set("perPage", String(perPage));
+    qs.set("sort", key);
+    qs.set("dir", sort === key && dir === "asc" ? "desc" : "asc");
+    return `/marketing/leads?${qs.toString()}`;
   };
 
   return (
@@ -180,18 +223,29 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
               <option value="25">25 data</option>
               <option value="50">50 data</option>
               <option value="100">100 data</option>
+              <option value="500">500 data</option>
+              <option value="1000">1000 data</option>
+              <option value="all">Semua data</option>
             </select>
           </Field>
+          <input type="hidden" name="sort" value={sort} />
+          <input type="hidden" name="dir" value={dir} />
           <div className="flex gap-2">
             <SubmitButton label="Filter" />
             <a href="/marketing/leads" className="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-50">Reset</a>
           </div>
         </form>
         <TableWrap>
-          <table className="w-full min-w-[720px] border-collapse">
+          <table className="w-full min-w-[860px] border-collapse">
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50/60">
-                <Th>ID</Th><Th>Nama</Th><Th>Sumber</Th><Th>Tahap</Th><Th>Nilai</Th><Th>Catatan</Th>
+                <SortTh label="ID" k="id" sort={sort} dir={dir} href={sortHref("id")} />
+                <SortTh label="Nama" k="nama" sort={sort} dir={dir} href={sortHref("nama")} />
+                <SortTh label="Tanggal" k="tanggal" sort={sort} dir={dir} href={sortHref("tanggal")} />
+                <SortTh label="Sumber" k="sumber" sort={sort} dir={dir} href={sortHref("sumber")} />
+                <SortTh label="Tahap" k="tahap" sort={sort} dir={dir} href={sortHref("tahap")} />
+                <SortTh label="Nilai" k="nilai" sort={sort} dir={dir} href={sortHref("nilai")} />
+                <Th>Catatan</Th>
                 {canEdit && <Th>Aksi</Th>}
               </tr>
             </thead>
@@ -205,6 +259,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                     {l.address ? <><br /><span className="font-normal text-xs text-slate-500">{l.address}</span></> : null}
                     {l.customerId ? <><br /><span className="mt-1 inline-block rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">Customer {l.customerId}</span></> : null}
                   </Td>
+                  <Td className="whitespace-nowrap">{l.createdAt ? fmtDate(dateInJakarta(l.createdAt)) : "—"}</Td>
                   <Td>{l.source}</Td>
                   <Td><StatusBadge status={l.stage} /></Td>
                   <Td><Money value={l.value} /></Td>
@@ -229,6 +284,8 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                             <input type="hidden" name="tahap" value={tahap} />
                             <input type="hidden" name="page" value={String(page)} />
                             <input type="hidden" name="perPage" value={String(perPage)} />
+                            <input type="hidden" name="sort" value={sort} />
+                            <input type="hidden" name="dir" value={dir} />
                             <RowButton label="Jadikan Customer" tone="primary" />
                           </form>
                         )}
@@ -243,7 +300,8 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
         </TableWrap>
         {filtered.length > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-4">
-            <span className="text-xs text-slate-500">Menampilkan {from}–{to} dari {filtered.length} lead · {perPage} per halaman</span>
+            <span className="text-xs text-slate-500">Menampilkan {from}–{to} dari {filtered.length} lead · {perPage === "all" ? "Semua data" : `${perPage} per halaman`}</span>
+            {perPage !== "all" && (
             <div className="flex items-center gap-1.5">
               <a href={href(page - 1)} aria-disabled={page <= 1} className={`rounded-lg px-3 py-1.5 text-xs font-semibold ring-1 ring-inset ring-slate-200 ${page <= 1 ? "pointer-events-none text-slate-300" : "bg-white text-slate-700 hover:bg-slate-50"}`}>Sebelumnya</a>
               {pageList(page, totalPages).map((p, i) =>
@@ -255,6 +313,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
               )}
               <a href={href(page + 1)} aria-disabled={page >= totalPages} className={`rounded-lg px-3 py-1.5 text-xs font-semibold ring-1 ring-inset ring-slate-200 ${page >= totalPages ? "pointer-events-none text-slate-300" : "bg-white text-slate-700 hover:bg-slate-50"}`}>Berikutnya</a>
             </div>
+            )}
           </div>
         )}
       </Card>

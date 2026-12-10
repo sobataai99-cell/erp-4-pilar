@@ -32,6 +32,12 @@ async function get(path: string, cookie: string): Promise<string> {
   return await res.text();
 }
 
+/** ID lead dalam urutan baris tabel (sel ID memakai font-mono). */
+function idsInTable(html: string): string[] {
+  const clean = html.replace(/<!-- -->/g, "");
+  return [...clean.matchAll(/font-mono text-xs">([A-Za-z0-9-]+)</g)].map((m) => m[1]);
+}
+
 async function main() {
   if (!db) throw new Error("DATABASE_URL belum diisi di .env.local");
 
@@ -48,6 +54,9 @@ async function main() {
   const cookie = `erp-session=${token}`;
 
   // ── 26 lead uji ─────────────────────────────────────────────────────
+  const baseRows = await db.select().from(schema.leads);
+  const base = baseRows.length; // jumlah contoh dibaca dari database, jangan hardcode
+  const total = base + 26;
   const sources = ["WhatsApp", "Instagram", "Referral", "Pameran", "Walk-in", "TikTok"];
   const stages = ["baru", "kualifikasi", "penawaran", "negosiasi", "menang", "kalah"] as const;
   const testIds: string[] = [];
@@ -108,22 +117,25 @@ async function main() {
     // ── 4) Pagination ─────────────────────────────────────────────────
     console.log("4) Pagination");
     const p1 = (await get("/marketing/leads?perPage=25", cookie)).replace(/<!-- -->/g, "");
-    check("halaman 1: Menampilkan 1–25 dari 31 lead", p1.includes("Menampilkan 1–25 dari 31 lead"));
+    check(`halaman 1: Menampilkan 1–25 dari ${total} lead`, p1.includes(`Menampilkan 1–25 dari ${total} lead`));
     check("halaman 1 ada tautan ke halaman 2", p1.includes("page=2"));
     const p2 = (await get("/marketing/leads?perPage=25&page=2", cookie)).replace(/<!-- -->/g, "");
-    check("halaman 2: Menampilkan 26–31 dari 31 lead", p2.includes("Menampilkan 26–31 dari 31 lead"));
-    check("halaman 2 tidak menampilkan Ibu Sari (halaman 1)", !p2.includes("Ibu Sari"));
+    check(`halaman 2: Menampilkan 26–${total} dari ${total} lead`, p2.includes(`Menampilkan 26–${total} dari ${total} lead`));
+    const p1Ids = idsInTable(p1);
+    const p2Ids = idsInTable(p2);
+    check("halaman 2 tidak mengulang lead halaman 1", p1Ids.length > 0 && p1Ids.every((id) => !p2Ids.includes(id)));
+    check("halaman 2 menampilkan Ibu Sari (lead lama, urutan tanggal terbaru)", p2.includes("Ibu Sari"));
     const p100 = (await get("/marketing/leads?perPage=100", cookie)).replace(/<!-- -->/g, "");
-    check("perPage=100: Menampilkan 1–31 dari 31 lead", p100.includes("Menampilkan 1–31 dari 31 lead"));
+    check(`perPage=100: Menampilkan 1–${total} dari ${total} lead`, p100.includes(`Menampilkan 1–${total} dari ${total} lead`));
     const pDefault = (await get("/marketing/leads", cookie)).replace(/<!-- -->/g, "");
-    check("default 50: Menampilkan 1–31 dari 31 lead", pDefault.includes("Menampilkan 1–31 dari 31 lead"));
+    check(`default 50: Menampilkan 1–${total} dari ${total} lead`, pDefault.includes(`Menampilkan 1–${total} dari ${total} lead`));
   } finally {
     // ── Cleanup ───────────────────────────────────────────────────────
     console.log("Cleanup: hapus 26 lead uji + sesi uji");
     for (const id of testIds) await db.delete(schema.leads).where(eq(schema.leads.id, id));
     await db.delete(schema.sessions).where(eq(schema.sessions.id, token));
     const sisa = await db.select().from(schema.leads);
-    check("5 lead contoh tersisa", sisa.length === 5, `dapat ${sisa.length}`);
+    check(`${base} lead contoh tersisa`, sisa.length === base, `dapat ${sisa.length}`);
   }
 
   console.log(`\nHasil: ${passed} lolos, ${failed} gagal.`);

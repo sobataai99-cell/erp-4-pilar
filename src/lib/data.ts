@@ -1,4 +1,5 @@
 import seed from "@/db/seed.json";
+import { asc, desc } from "drizzle-orm";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { CATALOG_MODULES, CATALOG_ROLES, defaultLevel, type Level, type PillarId } from "./catalog";
@@ -31,6 +32,13 @@ export function todayStr(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+/** Tanggal (YYYY-MM-DD) dari timestamp, dalam zona Asia/Jakarta. */
+export function dateInJakarta(d: Date | string): string {
+  const dt = d instanceof Date ? d : new Date(d);
+  if (Number.isNaN(dt.getTime())) return "";
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" }).format(dt);
+}
+
 // ── Tipe tampilan (sama untuk mode database dan mode seed) ─────────────
 
 export type Company = { id: number; name: string; industry: string; stage: string; notes: string };
@@ -44,7 +52,11 @@ export type BomRow = { productId: string; materialId: string; qty: number };
 export type StockRow = { productId: string; productName: string; type: string; unit: string; qty: number; minStock: number; costPrice: number; warehouse: string };
 export type StockMove = { productId: string; type: "masuk" | "keluar"; qty: number; refType: string; refId: string; note: string };
 export type Employee = { id: string; name: string; position: string; department: string; roleName: string; joinDate: string; status: string; phone: string; email: string; salary: number; leaveBalance: number };
-export type Lead = { id: string; name: string; source: string; phone: string; email: string; address: string; notes: string; stage: string; value: number; campaignId: string; customerId: string };
+export type Lead = { id: string; name: string; source: string; phone: string; email: string; address: string; notes: string; stage: string; value: number; campaignId: string; customerId: string; createdAt: string };
+
+/** Kunci sortir daftar lead. "tanggal" = createdAt (tanggal lead dibuat). */
+export type LeadSortKey = "id" | "nama" | "sumber" | "tahap" | "nilai" | "tanggal";
+export type SortDir = "asc" | "desc";
 export type Campaign = { id: string; name: string; channel: string; budget: number; startDate: string; endDate: string; status: string };
 export type SalesTarget = { id: number; period: string; ownerName: string; target: number; targetNew: number; targetExisting: number };
 export type DocItem = { productId: string; productName: string; qty: number; price: number; subtotal: number };
@@ -249,14 +261,71 @@ export async function loadEmployees(): Promise<Employee[]> {
   return S.employees as Employee[];
 }
 
-export async function loadLeads(): Promise<Lead[]> {
+const LEAD_SORT_COLUMNS = {
+  id: schema.leads.id,
+  nama: schema.leads.name,
+  sumber: schema.leads.source,
+  tahap: schema.leads.stage,
+  nilai: schema.leads.value,
+  tanggal: schema.leads.createdAt,
+} as const;
+
+function toLeadRow(row: typeof schema.leads.$inferSelect): Lead {
+  return {
+    id: row.id,
+    name: row.name,
+    source: row.source,
+    phone: row.phone,
+    email: row.email,
+    address: row.address,
+    notes: row.notes,
+    stage: row.stage,
+    value: row.value,
+    campaignId: row.campaignId,
+    customerId: row.customerId,
+    createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : String(row.createdAt ?? ""),
+  };
+}
+
+/** Urutkan lead di memori dengan aturan yang sama seperti ORDER BY di database (dipakai mode seed). */
+function sortLeads(leads: Lead[], sort: LeadSortKey, dir: SortDir): Lead[] {
+  const m = dir === "asc" ? 1 : -1;
+  const str = (a: string, b: string) => a.localeCompare(b, "id");
+  return [...leads].sort((a, b) => {
+    let c = 0;
+    if (sort === "nilai") c = a.value - b.value;
+    else if (sort === "tanggal") c = str(a.createdAt, b.createdAt);
+    else if (sort === "nama") c = str(a.name, b.name);
+    else if (sort === "sumber") c = str(a.source, b.source);
+    else if (sort === "tahap") c = str(a.stage, b.stage);
+    else c = str(a.id, b.id);
+    return c * m || str(a.id, b.id);
+  });
+}
+
+/**
+ * Muat lead dengan sortir DI SERVER (ORDER BY di query) — bukan hanya
+ * baris yang tampil di halaman. Default: tanggal terbaru dulu
+ * (createdAt menurun). Kunci kedua id supaya urutan stabil bila nilainya sama.
+ */
+export async function loadLeads(opts?: { sort?: LeadSortKey; dir?: SortDir }): Promise<Lead[]> {
+  const sort = opts?.sort ?? "tanggal";
+  const dir = opts?.dir ?? "desc";
   if (db) {
     try {
-      const rows = await db.select().from(schema.leads);
-      if (rows.length > 0) return rows as Lead[];
+      const col = LEAD_SORT_COLUMNS[sort];
+      const rows = await db
+        .select()
+        .from(schema.leads)
+        .orderBy(dir === "asc" ? asc(col) : desc(col), asc(schema.leads.id));
+      if (rows.length > 0) return rows.map(toLeadRow);
     } catch { /* seed */ }
   }
-  return S.leads as Lead[];
+  const seed = (S.leads as (Omit<Lead, "createdAt"> & { createdAt?: string })[]).map((l) => ({
+    ...l,
+    createdAt: l.createdAt ?? "",
+  }));
+  return sortLeads(seed, sort, dir);
 }
 
 export async function loadCampaigns(): Promise<Campaign[]> {

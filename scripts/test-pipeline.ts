@@ -33,6 +33,7 @@ const mkLead = (over: Partial<Lead>): Lead => ({
   value: 0,
   campaignId: "",
   customerId: "",
+  createdAt: "",
   ...over,
 });
 const mkQ = (over: Partial<Quotation>): Quotation => ({
@@ -64,15 +65,16 @@ async function main() {
   if (!db) throw new Error("DATABASE_URL belum diisi di .env.local — uji harus lawan database asli");
 
   // ── 1) Data contoh asli ────────────────────────────────────────────
-  console.log("1) Hitungan dari database asli (5 lead contoh)");
+  console.log("1) Hitungan dari database asli (lead contoh)");
   const [leads, quotations, salesOrders] = await Promise.all([loadLeads(), loadQuotations(), loadSalesOrders()]);
   const { summary, stages } = computePipeline(leads, quotations, salesOrders);
-  check("Baru: 5 orang", stages.baru.count === 5, `dapat ${stages.baru.count}`);
+  const baruCount = leads.filter((l) => l.stage === "baru").length;
+  check(`Baru: ${baruCount} orang`, stages.baru.count === baruCount, `dapat ${stages.baru.count}`);
   check("Baru: Rp67.500.000", stages.baru.value === 67500000, `dapat ${stages.baru.value}`);
   for (const s of ["kualifikasi", "penawaran", "negosiasi", "menang", "kalah"] as const) {
     check(`${s}: 0 orang Rp0`, stages[s].count === 0 && stages[s].value === 0, `dapat ${stages[s].count} orang Rp${stages[s].value}`);
   }
-  check("Lead aktif: 5", summary.activeCount === 5, `dapat ${summary.activeCount}`);
+  check(`Lead aktif: ${leads.length}`, summary.activeCount === leads.length, `dapat ${summary.activeCount}`);
   check("Total nilai pipeline: Rp67.500.000", summary.pipelineValue === 67500000, `dapat ${summary.pipelineValue}`);
   check("Nilai sudah menang: Rp0", summary.wonValue === 0, `dapat ${summary.wonValue}`);
   check("Tingkat menang: - (belum ada menang/kalah)", summary.winRate === null, `dapat ${summary.winRate}`);

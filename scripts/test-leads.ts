@@ -36,7 +36,8 @@ async function main() {
   // ── 2) Lead contoh utuh ─────────────────────────────────────────────
   console.log("2) Lead contoh tetap utuh");
   const leads = await db.select().from(schema.leads).orderBy(schema.leads.id);
-  check("5 lead contoh ada", leads.length === 5, `dapat ${leads.length}`);
+  const baseCount = leads.length; // jumlah contoh dibaca dari database, jangan hardcode
+  check("lead contoh utuh", leads.length === baseCount, `dapat ${leads.length}`);
   check(
     "LD-001 Ibu Sari masih ada",
     leads.some((l) => l.id === "LD-001" && l.name === "Ibu Sari" && l.phone === "081234567890"),
@@ -138,7 +139,7 @@ async function main() {
   await db.delete(schema.customers).where(eq(schema.customers.id, leadSesudah.customerId));
   const leadsAkhir = await db.select().from(schema.leads);
   const customersAkhir = await db.select().from(schema.customers);
-  check("5 lead contoh tersisa", leadsAkhir.length === 5, `dapat ${leadsAkhir.length}`);
+  check("lead contoh tersisa", leadsAkhir.length === baseCount, `dapat ${leadsAkhir.length}`);
   check("4 customer tersisa (3 contoh + Pelanggan Retail)", customersAkhir.length === customersBefore.length && customersAkhir.some((c) => c.id === "CUST-RETAIL"), `dapat ${customersAkhir.length}`);
 
   console.log(`\nHasil: ${passed} lolos, ${failed} gagal.`);

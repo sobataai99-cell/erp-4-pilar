@@ -57,6 +57,9 @@ async function main() {
     expiresAt: new Date(Date.now() + 60 * 60 * 1000),
   });
   const cookie = `erp-session=${token}`;
+  const baseLeads = await db.select().from(schema.leads);
+  const baseCount = baseLeads.length; // jumlah contoh dibaca dari database, jangan hardcode
+  const baruCount = baseLeads.filter((l) => l.stage === "baru").length;
 
   try {
     // ── 1) Tampilan Daftar (default) tidak berubah ───────────────────
@@ -67,13 +70,13 @@ async function main() {
     check("form Tambah lead baru di atas", daftar.indexOf("Tambah lead baru") > -1 && daftar.indexOf("Tambah lead baru") < daftar.indexOf("Daftar lead"));
     check("field Sumber wajib", daftar.includes("Sumber *") && daftar.includes("Pilih sumber"));
     check("filter + pagination ada", daftar.includes('name="q"') && daftar.includes("Sebelumnya") && daftar.includes("Berikutnya"));
-    check("5 lead contoh tampil", daftar.includes("Ibu Sari") && daftar.includes("Dedi Kurniawan"));
+    check("lead contoh tampil", daftar.includes("Ibu Sari") && daftar.includes("Dedi Kurniawan"));
 
     // ── 2) Tampilan Pipeline ──────────────────────────────────────────
     console.log("2) Tampilan Pipeline");
     const pipe = (await get("/marketing/leads?view=pipeline", cookie)).replace(/<!-- -->/g, "");
     check("ringkasan Lead aktif tampil", pipe.includes("Lead aktif"));
-    check("kartu Baru 5 orang", pipe.includes("5 orang"));
+    check(`kartu Baru ${baruCount} orang`, pipe.includes(`${baruCount} orang`));
     check("total nilai Rp67.500.000", pipe.includes("67.500.000"));
     check("kartu tahap lain 0 orang", pipe.includes("0 orang"));
     check("tingkat menang - (belum ada menang/kalah)", pipe.includes("Tingkat menang"));
@@ -106,11 +109,11 @@ async function main() {
     // ── 6) Daftar: Lihat dari pipeline mendarat terfilter ────────────
     console.log("6) Lihat → Daftar terfilter");
     const lihat = (await get("/marketing/leads?view=daftar&tahap=baru", cookie)).replace(/<!-- -->/g, "");
-    check("daftar terfilter tahap baru menampilkan 5 lead", lihat.includes("Ibu Sari") && lihat.includes("Menampilkan 1–5 dari 5 lead"));
+    check(`daftar terfilter tahap baru menampilkan ${baruCount} lead`, lihat.includes("Ibu Sari") && lihat.includes(`Menampilkan 1–${baruCount} dari ${baruCount} lead`));
   } finally {
     await db.delete(schema.sessions).where(eq(schema.sessions.id, token));
     const sisa = await db.select().from(schema.leads);
-    check("5 lead contoh utuh", sisa.length === 5, `dapat ${sisa.length}`);
+    check("lead contoh utuh", sisa.length === baseCount, `dapat ${sisa.length}`);
   }
 
   console.log(`\nHasil: ${passed} lolos, ${failed} gagal.`);
