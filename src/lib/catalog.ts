@@ -11,7 +11,7 @@ export type Level = "none" | "lihat" | "kelola" | "approve" | "penuh";
 export const LEAD_STAGES = ["baru", "kualifikasi", "penawaran", "negosiasi", "menang", "kalah"] as const;
 
 /** Sumber lead (dipakai di form tambah lead). */
-export const LEAD_SOURCES = ["WhatsApp", "Instagram", "TikTok", "Referral", "Walk-in", "Marketplace", "Pameran", "Lainnya"];
+export const LEAD_SOURCES = ["WhatsApp", "Instagram", "Facebook", "TikTok", "Referral", "Walk-in", "Marketplace", "Pameran", "Lainnya"];
 
 export interface CatalogModule {
   pillar: PillarId;

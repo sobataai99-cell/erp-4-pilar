@@ -26,6 +26,7 @@ const mkLead = (over: Partial<Lead>): Lead => ({
   name: "Uji",
   source: "WhatsApp",
   phone: "081200000001",
+  contactHandle: "",
   email: "",
   address: "",
   notes: "",

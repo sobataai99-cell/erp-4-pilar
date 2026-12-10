@@ -36,7 +36,7 @@ const empty = {
 };
 
 function mkLead(id: string, stage: string, value: number, source = "WhatsApp"): Lead {
-  return { id, name: id, source, phone: "", email: "", address: "", notes: "", stage, value, campaignId: "", customerId: "", createdAt: "" };
+  return { id, name: id, source, phone: "", contactHandle: "", email: "", address: "", notes: "", stage, value, campaignId: "", customerId: "", createdAt: "" };
 }
 
 async function main() {

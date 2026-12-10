@@ -221,6 +221,8 @@ export const leads = pgTable("leads", {
   name: text("name").notNull(),
   source: text("source").notNull().default(""),
   phone: text("phone").notNull().default(""),
+  /** Nama akun / username di channel asal (IG/FB/TikTok/marketplace) — jalur kontak bila tidak ada nomor WA. */
+  contactHandle: text("contact_handle").notNull().default(""),
   email: text("email").notNull().default(""),
   address: text("address").notNull().default(""),
   notes: text("notes").notNull().default(""),

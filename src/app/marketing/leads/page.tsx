@@ -5,7 +5,8 @@ import { loadLeads, loadQuotations, loadSalesOrders, dateInJakarta, fmtDate, typ
 import { hasDb } from "@/db";
 import { canManage } from "@/lib/rbac";
 import { LEAD_STAGES, LEAD_SOURCES } from "@/lib/catalog";
-import { createLead, updateLeadStage, convertLeadToCustomer } from "@/app/actions";
+import { createLead, updateLeadStage, convertLeadToCustomer, updateLeadContact } from "@/app/actions";
+import { contactButtons } from "@/lib/kontak";
 import PipelineView from "./PipelineView";
 import { Card, CardHeader, PageHeader, TableWrap, Th, Td, StatusBadge, Money, Empty, Field, inputCls, SubmitButton, NoDbNote, RowButton } from "@/components/ui";
 
@@ -96,7 +97,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
     perPageParam === "all" ? "all" : [25, 50, 100, 500, 1000].includes(perPageNum) ? perPageNum : 50;
   const filtered = allLeads.filter((l) => {
     if (q) {
-      const hay = `${l.name} ${l.phone} ${l.email ?? ""} ${l.address ?? ""}`.toLowerCase();
+      const hay = `${l.name} ${l.phone} ${l.contactHandle} ${l.email ?? ""} ${l.address ?? ""}`.toLowerCase();
       if (!hay.includes(q.toLowerCase())) return false;
     }
     if (sumber !== "semua" && l.source !== sumber) return false;
@@ -175,10 +176,11 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
         <>
       {canEdit && (
         <Card className="mb-4">
-          <CardHeader title="Tambah lead baru" sub="Nama, No. WA / Telepon, dan Sumber wajib — sisanya boleh kosong. Lead baru masuk ke tahap “baru” dan muncul di Pipeline." />
+          <CardHeader title="Tambah lead baru" sub="Nama dan Sumber wajib; minimal satu jalur kontak — nomor WA atau nama akun/username. Lead baru masuk ke tahap “baru” dan muncul di Pipeline." />
           <form action={createLead} className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
             <Field label="Nama *"><input name="name" required className={inputCls} placeholder="Nama calon pelanggan" /></Field>
-            <Field label="No. WA / Telepon *"><input name="phone" required className={inputCls} placeholder="08xxxxxxxxxx" /></Field>
+            <Field label="No. WA / Telepon"><input name="phone" className={inputCls} placeholder="08xxxxxxxxxx" /></Field>
+            <Field label="Nama akun / username" hint="Wajib bila tidak ada nomor WA — isi sesuai sumber: username IG/FB/TikTok, atau nama akun marketplace."><input name="contactHandle" className={inputCls} placeholder="Mis. @toko.kita atau nama akun Shopee" /></Field>
             <Field label="Email"><input name="email" type="email" className={inputCls} placeholder="email@contoh.id" /></Field>
             <Field label="Alamat"><input name="address" className={inputCls} placeholder="Jl. Contoh No. 1, Kota" /></Field>
             <Field label="Sumber *">
@@ -200,7 +202,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
         <CardHeader title="Daftar lead" sub={`${filtered.length} lead cocok${allLeads.length !== filtered.length ? ` dari ${allLeads.length} lead tercatat` : " tercatat"} — menampilkan ${from}–${to}.`} />
         <form method="get" className="flex flex-wrap items-end gap-3 border-b border-slate-100 px-5 py-4">
           <Field label="Cari">
-            <input name="q" defaultValue={q} className={inputCls} placeholder="Nama / telepon / email / alamat" />
+            <input name="q" defaultValue={q} className={inputCls} placeholder="Nama / telepon / username / email / alamat" />
           </Field>
           <Field label="Sumber">
             <select name="sumber" defaultValue={sumber} className={inputCls}>
@@ -236,7 +238,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
           </div>
         </form>
         <TableWrap>
-          <table className="w-full min-w-[860px] border-collapse">
+          <table className="w-full min-w-[1020px] border-collapse">
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50/60">
                 <SortTh label="ID" k="id" sort={sort} dir={dir} href={sortHref("id")} />
@@ -246,6 +248,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                 <SortTh label="Tahap" k="tahap" sort={sort} dir={dir} href={sortHref("tahap")} />
                 <SortTh label="Nilai" k="nilai" sort={sort} dir={dir} href={sortHref("nilai")} />
                 <Th>Catatan</Th>
+                <Th>Kontak</Th>
                 {canEdit && <Th>Aksi</Th>}
               </tr>
             </thead>
@@ -264,6 +267,22 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                   <Td><StatusBadge status={l.stage} /></Td>
                   <Td><Money value={l.value} /></Td>
                   <Td className="max-w-[220px] text-xs leading-relaxed">{l.notes}</Td>
+                  <Td>
+                    <div className="flex flex-wrap gap-1.5">
+                      {contactButtons(l).map((b) =>
+                        b.href ? (
+                          <a key={b.key} href={b.href} target="_blank" rel="noopener noreferrer" title={`${b.label}: ${b.text}`} className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap text-emerald-700 ring-1 ring-inset ring-emerald-200 hover:bg-emerald-100">
+                            {b.label}
+                          </a>
+                        ) : (
+                          <span key={b.key} title={b.text} className="rounded-full bg-slate-50 px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap text-slate-600 ring-1 ring-inset ring-slate-200">
+                            {b.label}: {b.text}
+                          </span>
+                        ),
+                      )}
+                      {contactButtons(l).length === 0 && <span className="text-xs text-slate-400">—</span>}
+                    </div>
+                  </Td>
                   {canEdit && (
                     <Td>
                       <div className="flex flex-col items-start gap-2">
@@ -276,6 +295,23 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                           </select>
                           <RowButton label="Simpan" />
                         </form>
+                        <details className="w-full min-w-[190px] rounded-lg border border-slate-200 px-2 py-1.5">
+                          <summary className="cursor-pointer text-xs font-semibold text-blue-800">Lengkapi kontak</summary>
+                          <form action={updateLeadContact} className="mt-2 flex flex-col gap-1.5">
+                            <input type="hidden" name="leadId" value={l.id} />
+                            <input type="hidden" name="returnTo" value={href(page)} />
+                            <label className="text-[11px] font-semibold text-slate-500">
+                              No. WA / Telepon
+                              <input name="phone" defaultValue={l.phone} className="mt-0.5 w-full rounded-lg border border-slate-200 px-2 py-1.5 text-xs font-normal" placeholder="08xxxxxxxxxx" />
+                            </label>
+                            <label className="text-[11px] font-semibold text-slate-500">
+                              Nama akun / username
+                              <input name="contactHandle" defaultValue={l.contactHandle} className="mt-0.5 w-full rounded-lg border border-slate-200 px-2 py-1.5 text-xs font-normal" placeholder="username / nama akun" />
+                            </label>
+                            <p className="text-[11px] leading-snug text-slate-400">Minimal satu terisi — tidak boleh dikosongkan semua.</p>
+                            <div><RowButton label="Simpan kontak" /></div>
+                          </form>
+                        </details>
                         {l.stage === "menang" && !l.customerId && (
                           <form action={convertLead}>
                             <input type="hidden" name="leadId" value={l.id} />

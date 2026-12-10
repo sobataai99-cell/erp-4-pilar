@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -10,7 +11,7 @@ import { ROLE_COOKIE } from "@/lib/rbac";
 import { currentActor } from "@/lib/auth";
 import { getSetting, isPkp } from "@/lib/settings";
 import { getPrice, findMemberByCustomer, redeemPoints } from "@/lib/pricing";
-import { convertLeadToCustomer as convertLeadToCustomerLib } from "@/lib/leads";
+import { convertLeadToCustomer as convertLeadToCustomerLib, updateLeadContact as updateLeadContactLib } from "@/lib/leads";
 import { calcPpn, issueTaxInvoice } from "@/lib/tax";
 import { requestApproval, hasApproved } from "@/lib/approvals";
 import { COA_GROUPS } from "@/lib/coa";
@@ -64,8 +65,12 @@ export async function createLead(formData: FormData): Promise<void> {
   if (!db) return;
   const name = str(formData.get("name"));
   const phone = str(formData.get("phone"));
+  const contactHandle = str(formData.get("contactHandle")).replace(/^@+/, "").trim();
   const source = str(formData.get("source"));
-  if (!name || !phone || !source || !LEAD_SOURCES.includes(source)) return; // Nama + No. WA/Telepon + Sumber wajib
+  if (!name || !source || !LEAD_SOURCES.includes(source)) return; // Nama + Sumber wajib
+  // Aturan kontak (2026-12-11): nomor WA TIDAK wajib — yang wajib minimal
+  // SATU jalur kontak: nomor WA/telepon ATAU nama akun/username.
+  if (!phone && !contactHandle) return;
   const rows = await db.select({ id: schema.leads.id }).from(schema.leads);
   const id = await nextDocId("LD", rows.map((r) => r.id));
   await db.insert(schema.leads).values({
@@ -74,6 +79,7 @@ export async function createLead(formData: FormData): Promise<void> {
     name,
     source,
     phone,
+    contactHandle,
     email: str(formData.get("email")),
     address: str(formData.get("address")),
     notes: str(formData.get("notes")),
@@ -81,11 +87,38 @@ export async function createLead(formData: FormData): Promise<void> {
     value: num(formData.get("value")),
     campaignId: str(formData.get("campaignId")),
   });
-  await logAudit(await currentActor(), `Lead ${id} dibuat`, `${name} — ${source}.`);
+  await logAudit(await currentActor(), `Lead ${id} dibuat`, `${name} — ${source} (${phone || contactHandle}).`);
   revalidatePath("/marketing/leads");
   revalidatePath("/marketing/pipeline");
+  revalidatePath("/marketing/omnichat");
   revalidatePath("/");
   return;
+}
+
+/**
+ * Lengkapi / ubah kontak lead yang sudah ada (logika + validasi di
+ * src/lib/leads.ts). Form menyertakan `returnTo` (halaman asal, mis.
+ * daftar lead dengan filter atau panel OmniChat) supaya kembali ke
+ * tempat yang sama dengan pesan berhasil/gagal.
+ */
+export async function updateLeadContact(formData: FormData): Promise<void> {
+  if (!db) return;
+  const r = await updateLeadContactLib(
+    str(formData.get("leadId")),
+    await currentActor(),
+    str(formData.get("phone")),
+    str(formData.get("contactHandle")),
+  );
+  revalidatePath("/marketing/leads");
+  revalidatePath("/marketing/omnichat");
+  revalidatePath("/marketing/pipeline");
+  const rawReturn = str(formData.get("returnTo")) || "/marketing/leads";
+  const safeReturn = rawReturn.startsWith("/") ? rawReturn : "/marketing/leads";
+  const [path, query] = safeReturn.split("?");
+  const params = new URLSearchParams(query ?? "");
+  params.set("pesan", r.ok ? "ok" : "gagal");
+  params.set("detail", r.message);
+  redirect(`${path}?${params.toString()}`);
 }
 
 /**

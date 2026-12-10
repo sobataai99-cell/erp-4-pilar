@@ -4,6 +4,7 @@ import type { PillarId } from "./catalog";
 export const MODULE_ROUTES: Record<string, string> = {
   "Lead & Pipeline": "/marketing/leads",
   "Distribusi Target Omzet": "/marketing/tujuh-jurus",
+  "OmniChat": "/marketing/omnichat",
   "Pipeline Penjualan": "/marketing/pipeline",
   "Quotation & Penawaran": "/marketing/quotations",
   "Sales Order & Kontrak": "/marketing/sales-orders",

@@ -52,7 +52,7 @@ export type BomRow = { productId: string; materialId: string; qty: number };
 export type StockRow = { productId: string; productName: string; type: string; unit: string; qty: number; minStock: number; costPrice: number; warehouse: string };
 export type StockMove = { productId: string; type: "masuk" | "keluar"; qty: number; refType: string; refId: string; note: string };
 export type Employee = { id: string; name: string; position: string; department: string; roleName: string; joinDate: string; status: string; phone: string; email: string; salary: number; leaveBalance: number };
-export type Lead = { id: string; name: string; source: string; phone: string; email: string; address: string; notes: string; stage: string; value: number; campaignId: string; customerId: string; createdAt: string };
+export type Lead = { id: string; name: string; source: string; phone: string; contactHandle: string; email: string; address: string; notes: string; stage: string; value: number; campaignId: string; customerId: string; createdAt: string };
 
 /** Kunci sortir daftar lead. "tanggal" = createdAt (tanggal lead dibuat). */
 export type LeadSortKey = "id" | "nama" | "sumber" | "tahap" | "nilai" | "tanggal";
@@ -276,6 +276,7 @@ function toLeadRow(row: typeof schema.leads.$inferSelect): Lead {
     name: row.name,
     source: row.source,
     phone: row.phone,
+    contactHandle: row.contactHandle ?? "",
     email: row.email,
     address: row.address,
     notes: row.notes,
@@ -321,8 +322,9 @@ export async function loadLeads(opts?: { sort?: LeadSortKey; dir?: SortDir }): P
       if (rows.length > 0) return rows.map(toLeadRow);
     } catch { /* seed */ }
   }
-  const seed = (S.leads as (Omit<Lead, "createdAt"> & { createdAt?: string })[]).map((l) => ({
+  const seed = (S.leads as (Omit<Lead, "createdAt" | "contactHandle"> & { createdAt?: string; contactHandle?: string })[]).map((l) => ({
     ...l,
+    contactHandle: l.contactHandle ?? "",
     createdAt: l.createdAt ?? "",
   }));
   return sortLeads(seed, sort, dir);

@@ -49,6 +49,7 @@ export async function convertLeadToCustomer(
     return { ok: true, message: `Nomor telepon sudah terdaftar atas nama ${dup.name} — lead ditautkan ke customer ${dup.id}, tidak dibuat ganda.` };
   }
   const id = await nextDocId("CUST", customers.map((c) => c.id));
+  const handleNote = lead.contactHandle ? ` Akun ${lead.source}: ${lead.contactHandle}.` : "";
   await db.insert(schema.customers).values({
     id,
     companyId: 1,
@@ -58,9 +59,45 @@ export async function convertLeadToCustomer(
     email: lead.email,
     address: lead.address,
     source: lead.source,
-    notes: lead.notes ? `Dari lead ${lead.id}: ${lead.notes}` : `Dari lead ${lead.id}`,
+    notes: lead.notes ? `Dari lead ${lead.id}: ${lead.notes}.${handleNote}` : `Dari lead ${lead.id}.${handleNote}`,
   });
   await db.update(schema.leads).set({ customerId: id }).where(eq(schema.leads.id, leadId));
-  await logAudit(actor, `Lead ${leadId} dijadikan customer ${id}`, `${lead.name} — ${lead.phone}.`);
+  await logAudit(actor, `Lead ${leadId} dijadikan customer ${id}`, `${lead.name} — ${lead.phone || lead.contactHandle || "tanpa nomor telepon"}.`);
   return { ok: true, message: `Customer ${id} (${lead.name}) dibuat dari lead ${leadId} dan sudah muncul di Customer & After-Sales.` };
+}
+
+/**
+ * Lengkapi / ubah kontak lead yang sudah ada (keputusan pemilik 2026-12-11:
+ * kontak BISA DILENGKAPI DI KEMUDIAN HARI — lead yang awalnya hanya punya
+ * username Instagram bisa ditambah nomor WA-nya belakangan, begitu pula
+ * sebaliknya). Validasi tetap: setelah edit minimal SATU jalur kontak
+ * harus ada — tidak boleh dikosongkan semua. Perubahan tercatat di audit log.
+ */
+export async function updateLeadContact(
+  leadId: string,
+  actor: string,
+  phone: string,
+  contactHandle: string,
+): Promise<{ ok: boolean; message: string }> {
+  if (!db) return { ok: false, message: "Database tidak tersedia." };
+  const [lead] = await db.select().from(schema.leads).where(eq(schema.leads.id, leadId));
+  if (!lead) return { ok: false, message: "Lead tidak ditemukan." };
+  const newPhone = (phone ?? "").trim();
+  const newHandle = (contactHandle ?? "").trim().replace(/^@+/, "").trim();
+  if (!newPhone && !newHandle) {
+    return { ok: false, message: "Minimal satu jalur kontak harus diisi — nomor WA atau nama akun/username. Tidak boleh dikosongkan semua." };
+  }
+  const oldPhone = lead.phone ?? "";
+  const oldHandle = lead.contactHandle ?? "";
+  if (newPhone === oldPhone && newHandle === oldHandle) {
+    return { ok: true, message: "Tidak ada perubahan kontak." };
+  }
+  await db.update(schema.leads).set({ phone: newPhone, contactHandle: newHandle }).where(eq(schema.leads.id, leadId));
+  const describe = (p: string, h: string) => [p ? `WA ${p}` : "", h ? `akun ${h}` : ""].filter(Boolean).join(" + ") || "tanpa kontak";
+  await logAudit(
+    actor,
+    `Kontak lead ${leadId} diubah`,
+    `${lead.name} — dari ${describe(oldPhone, oldHandle)} menjadi ${describe(newPhone, newHandle)}.`,
+  );
+  return { ok: true, message: `Kontak ${lead.name} diperbarui (${describe(newPhone, newHandle)}).` };
 }

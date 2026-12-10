@@ -49,6 +49,14 @@ export default async function SidebarLoader() {
       href: "/marketing/tujuh-jurus",
       level: modules[leadsIdx].level,
     });
+    // OmniChat — satu halaman multi-chat (WA, IG, FB, TikTok, Marketplace),
+    // juga mengikuti hak akses modul "Lead & Pipeline" (bukan modul baru).
+    modules.splice(leadsIdx + 2, 0, {
+      pillar: "marketing" as const,
+      name: "OmniChat",
+      href: "/marketing/omnichat",
+      level: modules[leadsIdx].level,
+    });
   }
 
   return (
