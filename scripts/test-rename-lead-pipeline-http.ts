@@ -43,6 +43,7 @@ function noOldName(html: string): boolean {
 }
 
 async function sessionFor(username: string): Promise<{ token: string; cookie: string }> {
+  if (!db) throw new Error("DATABASE_URL belum diisi di .env.local");
   const [user] = await db.select().from(schema.users).where(eq(schema.users.username, username));
   if (!user) throw new Error(`pengguna ${username} tidak ditemukan`);
   const token = randomBytes(32).toString("hex");
