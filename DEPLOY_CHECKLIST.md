@@ -225,3 +225,29 @@ dijalankan dua kali.
   lolos** (form di atas daftar, filter cari/sumber/tahap, pagination
   25/50/100, tombol Jadikan Customer tampil). Data uji dibersihkan
   sesudahnya.
+
+## Pipeline Penjualan — dashboard makro (2026-12-10)
+
+- Kanban 6 kolom (semua kartu lead sekaligus) DIHAPUS — diganti dashboard
+  makro + detail saat diklik, supaya halaman tidak penuh saat lead banyak.
+- `/marketing/pipeline`: baris ringkasan (Lead aktif, Total nilai pipeline,
+  Nilai sudah menang, Tingkat menang), 6 kartu tahap (jumlah orang + total
+  Rp; Menang juga menampilkan jumlah Sales Order lewat lead → customer →
+  sales order; Penawaran & Negosiasi menampilkan jumlah Quotation lewat
+  quotations.leadId), klik kartu → tabel detail tahap itu di bawah
+  (nama, sumber, nilai, telepon, tombol Lihat ke Leads & CRM). Default
+  tahap terpilih "Baru". Tabel detail pagination 50/halaman.
+  Kartu makro 2 kolom di HP, 3 kolom di desktop; angka pakai clamp.
+- Definisi hitungan: Lead aktif = lead yang belum kalah; Total nilai
+  pipeline = nilai tahap Baru s.d. Negosiasi + Menang; Tingkat menang =
+  menang ÷ (menang + kalah), tampil "-" bila belum ada yang menang/kalah.
+  Lead menang yang belum ditautkan ke customer menyumbang 0 SO.
+- Logika hitung murni di `src/lib/pipeline.ts` (`computePipeline`) supaya
+  bisa diuji langsung; halaman hanya memuat data + merender.
+- Uji: `npx tsx --env-file=.env.local scripts/test-pipeline.ts` — **24/24
+  lolos** (hitungan database asli: Baru 5 orang Rp67.500.000, sisanya 0,
+  tingkat menang "-"; kasus sintetis tingkat menang, SO, quotation);
+  uji HTTP `scripts/test-pipeline-http.ts` lawan `next start` lokal —
+  **24/24 lolos** (tanpa login redirect ke /login, kartu makro, detail
+  per tahap, pagination 50/halaman dengan 55 lead uji, tahap tidak dikenal
+  kembali ke Baru). Data uji dibersihkan sesudahnya (5 lead contoh utuh).
