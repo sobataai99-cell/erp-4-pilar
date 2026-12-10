@@ -80,43 +80,41 @@ export async function nextDocId(
   return `${prefix}-${String(max + 1).padStart(3, "0")}`;
 }
 
-/** Ubah stok + catat kartu stok (stock_moves) dalam satu langkah. */
+/**
+ * Ubah stok + catat kartu stok (stock_moves) dalam satu langkah.
+ * Tahap 2: stok berbasis batch + FEFO — stok keluar mengambil batch yang
+ * paling dekat kadaluarsanya; stok masuk menambah batch (baru atau yang
+ * sama nomor & kadaluarsanya). Tanda tangan lama tetap jalan:
+ * adjustStock(productId, delta, refType, refId, note).
+ */
 export async function adjustStock(
   productId: string,
   delta: number, // positif = masuk, negatif = keluar
   refType: string,
   refId: string,
   note: string,
+  opts?: { warehouse?: string; batchNo?: string; expiryDate?: string; costPrice?: number },
 ): Promise<{ ok: boolean; error?: string }> {
   if (!db) return { ok: false, error: "Database belum terhubung" };
-  const items = await db.select().from(schema.stockItems);
-  const item = items.find((i) => i.productId === productId);
-  const now = new Date();
-  if (item) {
-    const next = item.qty + delta;
-    if (next < 0) return { ok: false, error: `Stok ${productId} tidak cukup (tersedia ${item.qty})` };
-    await db
-      .update(schema.stockItems)
-      .set({ qty: next, updatedAt: now })
-      .where(eq(schema.stockItems.id, item.id));
-  } else {
-    if (delta < 0) return { ok: false, error: `Stok ${productId} tidak ditemukan` };
-    await db.insert(schema.stockItems).values({
-      companyId: 1,
+  const { receiveStock, issueStockFEFO } = await import("./inventory");
+  const warehouse = opts?.warehouse ?? "Gudang Utama";
+  if (delta > 0) {
+    const r = await receiveStock({
       productId,
-      warehouse: "Gudang Utama",
       qty: delta,
-      updatedAt: now,
+      warehouse,
+      batchNo: opts?.batchNo,
+      expiryDate: opts?.expiryDate,
+      costPrice: opts?.costPrice,
+      refType,
+      refId,
+      note,
     });
+    return r.ok ? { ok: true } : { ok: false, error: r.error };
   }
-  await db.insert(schema.stockMoves).values({
-    companyId: 1,
-    productId,
-    type: delta >= 0 ? "masuk" : "keluar",
-    qty: Math.abs(delta),
-    refType,
-    refId,
-    note,
-  });
+  if (delta < 0) {
+    const r = await issueStockFEFO({ productId, qty: -delta, warehouse, refType, refId, note });
+    return r.ok ? { ok: true } : { ok: false, error: r.error };
+  }
   return { ok: true };
 }

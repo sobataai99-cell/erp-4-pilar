@@ -128,6 +128,14 @@ export const products = pgTable("products", {
   costPrice: integer("cost_price").notNull().default(0), // rupiah (HPP standar / harga beli)
   minStock: integer("min_stock").notNull().default(0),
   notes: text("notes").notNull().default(""),
+  /** Kode barcode untuk pencarian cepat di kasir (POS). */
+  barcode: text("barcode").notNull().default(""),
+  /** Klasifikasi pajak: kena_ppn | non_ppn | bebas_ppn (default kena PPn). */
+  taxClass: text("tax_class", { enum: ["kena_ppn", "non_ppn", "bebas_ppn"] })
+    .notNull()
+    .default("kena_ppn"),
+  /** Produk bernomor seri (satu unit = satu nomor seri unik). */
+  isSerialized: boolean("is_serialized").notNull().default(false),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -146,18 +154,22 @@ export const billOfMaterials = pgTable("bill_of_materials", {
   qty: integer("qty").notNull(),
 });
 
-export const stockItems = pgTable("stock_items", {
-  id: serial("id").primaryKey(),
-  companyId: integer("company_id")
-    .notNull()
-    .references(() => companies.id),
-  productId: text("product_id")
-    .notNull()
-    .references(() => products.id),
-  warehouse: text("warehouse").notNull().default("Gudang Utama"),
-  qty: integer("qty").notNull().default(0),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+export const stockItems = pgTable(
+  "stock_items",
+  {
+    id: serial("id").primaryKey(),
+    companyId: integer("company_id")
+      .notNull()
+      .references(() => companies.id),
+    productId: text("product_id")
+      .notNull()
+      .references(() => products.id),
+    warehouse: text("warehouse").notNull().default("Gudang Utama"),
+    qty: integer("qty").notNull().default(0),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (t) => [unique("stock_items_company_product_warehouse_unique").on(t.companyId, t.productId, t.warehouse)],
+);
 
 export const stockMoves = pgTable("stock_moves", {
   id: serial("id").primaryKey(),
@@ -172,6 +184,10 @@ export const stockMoves = pgTable("stock_moves", {
   refType: text("ref_type").notNull().default(""), // PO | WO | DO | opname
   refId: text("ref_id").notNull().default(""),
   note: text("note").notNull().default(""),
+  /** Batch yang dipakai/ditambah (FEFO). Null untuk mutasi lama. */
+  batchId: integer("batch_id"),
+  /** Gudang tempat mutasi terjadi. */
+  warehouse: text("warehouse").notNull().default("Gudang Utama"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -258,6 +274,14 @@ export const quotations = pgTable("quotations", {
   validUntil: text("valid_until").notNull().default(""),
   total: integer("total").notNull().default(0),
   notes: text("notes").notNull().default(""),
+  /** Diskon persen dari subtotal (butuh approval bila di atas ambang). */
+  discountPct: integer("discount_pct").notNull().default(0),
+  /** Nilai diskon (rupiah). */
+  discountAmount: integer("discount_amount").notNull().default(0),
+  /** DPP (subtotal - diskon) sebelum PPn. */
+  dpp: integer("dpp").notNull().default(0),
+  /** PPn 11% dari DPP kena pajak. */
+  ppn: integer("ppn").notNull().default(0),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -290,6 +314,14 @@ export const salesOrders = pgTable("sales_orders", {
     .default("baru"),
   total: integer("total").notNull().default(0),
   deliveryDate: text("delivery_date").notNull().default(""),
+  /** Diskon persen dari subtotal (diwarisi dari quotation). */
+  discountPct: integer("discount_pct").notNull().default(0),
+  /** Nilai diskon (rupiah). */
+  discountAmount: integer("discount_amount").notNull().default(0),
+  /** DPP (subtotal - diskon) sebelum PPn. */
+  dpp: integer("dpp").notNull().default(0),
+  /** PPn 11% dari DPP kena pajak. */
+  ppn: integer("ppn").notNull().default(0),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -410,18 +442,22 @@ export const deliveries = pgTable("deliveries", {
 
 // ── Finansial ──────────────────────────────────────────────────────────
 
-export const chartOfAccounts = pgTable("chart_of_accounts", {
-  id: serial("id").primaryKey(),
-  companyId: integer("company_id")
-    .notNull()
-    .references(() => companies.id),
-  code: text("code").notNull(), // mis. 1101
-  name: text("name").notNull(),
-  groupCode: text("group_code").notNull(), // 1xxxx..7xxxx
-  groupName: text("group_name").notNull(),
-  normal: text("normal", { enum: ["debit", "kredit"] }).notNull(),
-  isActive: boolean("is_active").notNull().default(true),
-});
+export const chartOfAccounts = pgTable(
+  "chart_of_accounts",
+  {
+    id: serial("id").primaryKey(),
+    companyId: integer("company_id")
+      .notNull()
+      .references(() => companies.id),
+    code: text("code").notNull(), // mis. 1101
+    name: text("name").notNull(),
+    groupCode: text("group_code").notNull(), // 1xxxx..7xxxx
+    groupName: text("group_name").notNull(),
+    normal: text("normal", { enum: ["debit", "kredit"] }).notNull(),
+    isActive: boolean("is_active").notNull().default(true),
+  },
+  (t) => [unique("chart_of_accounts_company_code_unique").on(t.companyId, t.code)],
+);
 
 export const journalEntries = pgTable("journal_entries", {
   id: text("id").primaryKey(), // JE-001
@@ -491,6 +527,10 @@ export const receivables = pgTable("receivables", {
   status: text("status", { enum: ["belum_lunas", "lunas"] })
     .notNull()
     .default("belum_lunas"),
+  /** DPP faktur sebelum PPn. */
+  dpp: integer("dpp").notNull().default(0),
+  /** PPn 11% dari DPP kena pajak. */
+  ppn: integer("ppn").notNull().default(0),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -658,5 +698,433 @@ export const auditLogs = pgTable("audit_logs", {
   actor: text("actor").notNull().default(""),
   action: text("action").notNull(),
   note: text("note").notNull().default(""),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// ── Tahap 2: Keamanan — pengguna & sesi ─────────────────────────────────
+
+export const users = pgTable(
+  "users",
+  {
+    id: serial("id").primaryKey(),
+    companyId: integer("company_id")
+      .notNull()
+      .references(() => companies.id),
+    name: text("name").notNull(),
+    username: text("username").notNull(),
+    email: text("email").notNull().default(""),
+    /** Hash bcrypt dari kata sandi (tidak pernah simpan kata sandi mentah). */
+    passwordHash: text("password_hash").notNull(),
+    /** Role harus salah satu dari 8 role standar (lihat catalog.ts). */
+    role: text("role").notNull().default("Staff / Umum"),
+    /** Karyawan yang terhubung (boleh kosong). */
+    employeeId: text("employee_id"),
+    /** Rahasia TOTP (base32) untuk 2FA; kosong bila 2FA belum disiapkan. */
+    totpSecret: text("totp_secret").notNull().default(""),
+    totpEnabled: boolean("totp_enabled").notNull().default(false),
+    active: boolean("active").notNull().default(true),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [unique("users_company_username_unique").on(t.companyId, t.username)],
+);
+
+export const sessions = pgTable("sessions", {
+  /** Token acak (cookie httpOnly). */
+  id: text("id").primaryKey(),
+  companyId: integer("company_id")
+    .notNull()
+    .references(() => companies.id),
+  userId: integer("user_id")
+    .notNull()
+    .references(() => users.id),
+  expiresAt: timestamp("expires_at").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// ── Tahap 2: Pengaturan perusahaan (kunci-nilai) ────────────────────────
+
+export const companySettings = pgTable(
+  "company_settings",
+  {
+    id: serial("id").primaryKey(),
+    companyId: integer("company_id")
+      .notNull()
+      .references(() => companies.id),
+    key: text("key").notNull(),
+    value: text("value").notNull().default(""),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (t) => [unique("company_settings_company_key_unique").on(t.companyId, t.key)],
+);
+
+// ── Tahap 2: Approval multi-level ───────────────────────────────────────
+
+export const approvals = pgTable("approvals", {
+  id: serial("id").primaryKey(),
+  companyId: integer("company_id")
+    .notNull()
+    .references(() => companies.id),
+  /** Jenis: diskon_quotation | po_besar | jual_dibawah_hpp | retur | penyesuaian_stok */
+  type: text("type").notNull(),
+  refType: text("ref_type").notNull().default(""), // quotation | PO | SO | retur | stok
+  refId: text("ref_id").notNull().default(""),
+  title: text("title").notNull(),
+  detail: text("detail").notNull().default(""),
+  amount: integer("amount").notNull().default(0),
+  /** Data tambahan untuk mengeksekusi setelah disetujui (JSON). */
+  payload: jsonb("payload").notNull().default({}),
+  requestedBy: text("requested_by").notNull().default(""),
+  status: text("status", { enum: ["menunggu", "disetujui", "ditolak"] })
+    .notNull()
+    .default("menunggu"),
+  /** Level yang dibutuhkan: 1 = Manajer, 2 = Direktur/Owner. */
+  levelRequired: integer("level_required").notNull().default(1),
+  /** Level tertinggi yang sudah menyetujui: 0, 1, atau 2. */
+  levelApproved: integer("level_approved").notNull().default(0),
+  decidedBy: text("decided_by").notNull().default(""),
+  decidedAt: timestamp("decided_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// ── Tahap 2: Gudang, batch & nomor seri ─────────────────────────────────
+
+export const warehouses = pgTable(
+  "warehouses",
+  {
+    id: text("id").primaryKey(), // WH-001
+    companyId: integer("company_id")
+      .notNull()
+      .references(() => companies.id),
+    name: text("name").notNull(),
+    location: text("location").notNull().default(""),
+    isDefault: boolean("is_default").notNull().default(false),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [unique("warehouses_company_name_unique").on(t.companyId, t.name)],
+);
+
+/** Batch/lot stok: satu produk di satu gudang bisa punya banyak batch
+ *  dengan tanggal kadaluarsa berbeda. Pengeluaran memakai FEFO. */
+export const batches = pgTable(
+  "batches",
+  {
+    id: serial("id").primaryKey(),
+    companyId: integer("company_id")
+      .notNull()
+      .references(() => companies.id),
+    productId: text("product_id")
+      .notNull()
+      .references(() => products.id),
+    warehouse: text("warehouse").notNull().default("Gudang Utama"),
+    batchNo: text("batch_no").notNull(),
+    /** Tanggal kadaluarsa (YYYY-MM-DD); kosong bila tidak ada kadaluarsa. */
+    expiryDate: text("expiry_date").notNull().default(""),
+    qty: integer("qty").notNull().default(0),
+    costPrice: integer("cost_price").notNull().default(0),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [unique("batches_company_product_warehouse_batch_unique").on(t.companyId, t.productId, t.warehouse, t.batchNo, t.expiryDate)],
+);
+
+/** Nomor seri per unit (untuk produk yang ditandai serialized). */
+export const serialNumbers = pgTable(
+  "serial_numbers",
+  {
+    id: serial("id").primaryKey(),
+    companyId: integer("company_id")
+      .notNull()
+      .references(() => companies.id),
+    productId: text("product_id")
+      .notNull()
+      .references(() => products.id),
+    serialNo: text("serial_no").notNull(),
+    batchId: integer("batch_id"),
+    status: text("status", { enum: ["tersedia", "terjual", "rusak"] })
+      .notNull()
+      .default("tersedia"),
+    refType: text("ref_type").notNull().default(""),
+    refId: text("ref_id").notNull().default(""),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [unique("serial_numbers_company_serial_unique").on(t.companyId, t.serialNo)],
+);
+
+// ── Tahap 2: Member, poin & voucher (CRM) ───────────────────────────────
+
+export const members = pgTable(
+  "members",
+  {
+    id: text("id").primaryKey(), // MBR-001
+    companyId: integer("company_id")
+      .notNull()
+      .references(() => companies.id),
+    customerId: text("customer_id")
+      .notNull()
+      .references(() => customers.id),
+    tier: text("tier", { enum: ["Regular", "Silver", "Gold", "Platinum"] })
+      .notNull()
+      .default("Regular"),
+    /** Total belanja seumur hidup (rupiah) — dasar naik tier. */
+    totalSpent: integer("total_spent").notNull().default(0),
+    /** Saldo poin saat ini. */
+    pointsBalance: integer("points_balance").notNull().default(0),
+    joinedAt: timestamp("joined_at").defaultNow().notNull(),
+  },
+  (t) => [unique("members_company_customer_unique").on(t.companyId, t.customerId)],
+);
+
+export const pointLedger = pgTable("point_ledger", {
+  id: serial("id").primaryKey(),
+  companyId: integer("company_id")
+    .notNull()
+    .references(() => companies.id),
+  memberId: text("member_id")
+    .notNull()
+    .references(() => members.id),
+  /** dapat = poin masuk, pakai = poin ditukar potongan. */
+  type: text("type", { enum: ["dapat", "pakai"] }).notNull(),
+  points: integer("points").notNull(),
+  refType: text("ref_type").notNull().default(""), // POS | SO | manual
+  refId: text("ref_id").notNull().default(""),
+  note: text("note").notNull().default(""),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const vouchers = pgTable(
+  "vouchers",
+  {
+    id: serial("id").primaryKey(),
+    companyId: integer("company_id")
+      .notNull()
+      .references(() => companies.id),
+    code: text("code").notNull(),
+    name: text("name").notNull().default(""),
+    /** nominal = potongan rupiah tetap, persen = potongan %. */
+    type: text("type", { enum: ["nominal", "persen"] }).notNull().default("nominal"),
+    value: integer("value").notNull().default(0),
+    minSpend: integer("min_spend").notNull().default(0),
+    expiresAt: text("expires_at").notNull().default(""), // YYYY-MM-DD
+    maxUses: integer("max_uses").notNull().default(0), // 0 = tanpa batas
+    usedCount: integer("used_count").notNull().default(0),
+    active: boolean("active").notNull().default(true),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [unique("vouchers_company_code_unique").on(t.companyId, t.code)],
+);
+
+export const voucherUses = pgTable("voucher_uses", {
+  id: serial("id").primaryKey(),
+  companyId: integer("company_id")
+    .notNull()
+    .references(() => companies.id),
+  voucherId: integer("voucher_id")
+    .notNull()
+    .references(() => vouchers.id),
+  refType: text("ref_type").notNull().default(""), // POS | SO
+  refId: text("ref_id").notNull().default(""),
+  amount: integer("amount").notNull().default(0), // nilai potongan yang dipakai
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+/** Harga khusus member per produk, per tier. */
+export const memberPrices = pgTable(
+  "member_prices",
+  {
+    id: serial("id").primaryKey(),
+    companyId: integer("company_id")
+      .notNull()
+      .references(() => companies.id),
+    productId: text("product_id")
+      .notNull()
+      .references(() => products.id),
+    tier: text("tier", { enum: ["Regular", "Silver", "Gold", "Platinum"] }).notNull(),
+    price: integer("price").notNull(),
+  },
+  (t) => [unique("member_prices_company_product_tier_unique").on(t.companyId, t.productId, t.tier)],
+);
+
+/** Harga quantity: beli ≥ minQty harganya lebih murah. */
+export const qtyPrices = pgTable(
+  "qty_prices",
+  {
+    id: serial("id").primaryKey(),
+    companyId: integer("company_id")
+      .notNull()
+      .references(() => companies.id),
+    productId: text("product_id")
+      .notNull()
+      .references(() => products.id),
+    minQty: integer("min_qty").notNull(),
+    price: integer("price").notNull(),
+  },
+  (t) => [unique("qty_prices_company_product_minqty_unique").on(t.companyId, t.productId, t.minQty)],
+);
+
+// ── Tahap 2: Kasir POS ──────────────────────────────────────────────────
+
+export const posShifts = pgTable("pos_shifts", {
+  id: serial("id").primaryKey(),
+  companyId: integer("company_id")
+    .notNull()
+    .references(() => companies.id),
+  cashier: text("cashier").notNull().default(""),
+  openedAt: timestamp("opened_at").defaultNow().notNull(),
+  openingCash: integer("opening_cash").notNull().default(0),
+  closedAt: timestamp("closed_at"),
+  countedCash: integer("counted_cash"),
+  expectedCash: integer("expected_cash"),
+  difference: integer("difference"),
+  status: text("status", { enum: ["buka", "tutup"] })
+    .notNull()
+    .default("buka"),
+  note: text("note").notNull().default(""),
+});
+
+export const posSales = pgTable("pos_sales", {
+  id: text("id").primaryKey(), // POS-001
+  companyId: integer("company_id")
+    .notNull()
+    .references(() => companies.id),
+  shiftId: integer("shift_id"),
+  customerId: text("customer_id"),
+  memberId: text("member_id"),
+  subtotal: integer("subtotal").notNull().default(0),
+  discount: integer("discount").notNull().default(0), // voucher + poin (rupiah)
+  pointsUsed: integer("points_used").notNull().default(0),
+  pointsEarned: integer("points_earned").notNull().default(0),
+  ppn: integer("ppn").notNull().default(0),
+  total: integer("total").notNull().default(0),
+  paymentMethod: text("payment_method", { enum: ["tunai", "transfer", "qris", "edc"] })
+    .notNull()
+    .default("tunai"),
+  cashReceived: integer("cash_received").notNull().default(0),
+  changeAmount: integer("change_amount").notNull().default(0),
+  salesOrderId: text("sales_order_id").notNull().default(""),
+  invoiceId: text("invoice_id").notNull().default(""),
+  cashier: text("cashier").notNull().default(""),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const posSaleItems = pgTable("pos_sale_items", {
+  id: serial("id").primaryKey(),
+  posSaleId: text("pos_sale_id")
+    .notNull()
+    .references(() => posSales.id),
+  productId: text("product_id")
+    .notNull()
+    .references(() => products.id),
+  qty: integer("qty").notNull(),
+  price: integer("price").notNull(),
+  subtotal: integer("subtotal").notNull(),
+});
+
+// ── Tahap 2: Retur ──────────────────────────────────────────────────────
+
+export const salesReturns = pgTable("sales_returns", {
+  id: text("id").primaryKey(), // RTJ-001
+  companyId: integer("company_id")
+    .notNull()
+    .references(() => companies.id),
+  salesOrderId: text("sales_order_id").notNull().default(""),
+  invoiceId: text("invoice_id").notNull().default(""),
+  customerId: text("customer_id")
+    .notNull()
+    .references(() => customers.id),
+  status: text("status", { enum: ["menunggu", "disetujui", "ditolak", "selesai"] })
+    .notNull()
+    .default("menunggu"),
+  reason: text("reason").notNull().default(""),
+  refundTotal: integer("refund_total").notNull().default(0),
+  /** kredit = kurangi piutang, tunai = kembalikan uang tunai. */
+  refundMethod: text("refund_method", { enum: ["kredit", "tunai"] })
+    .notNull()
+    .default("kredit"),
+  requestedBy: text("requested_by").notNull().default(""),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const salesReturnItems = pgTable("sales_return_items", {
+  id: serial("id").primaryKey(),
+  returnId: text("return_id")
+    .notNull()
+    .references(() => salesReturns.id),
+  productId: text("product_id")
+    .notNull()
+    .references(() => products.id),
+  qty: integer("qty").notNull(),
+  price: integer("price").notNull(),
+  subtotal: integer("subtotal").notNull(),
+  /** baik = kembali ke stok, rusak = dibebankan (tidak kembali ke stok). */
+  condition: text("condition", { enum: ["baik", "rusak"] })
+    .notNull()
+    .default("baik"),
+});
+
+export const purchaseReturns = pgTable("purchase_returns", {
+  id: text("id").primaryKey(), // RTB-001
+  companyId: integer("company_id")
+    .notNull()
+    .references(() => companies.id),
+  purchaseOrderId: text("purchase_order_id").notNull().default(""),
+  supplierId: text("supplier_id")
+    .notNull()
+    .references(() => suppliers.id),
+  status: text("status", { enum: ["menunggu", "disetujui", "ditolak", "selesai"] })
+    .notNull()
+    .default("menunggu"),
+  reason: text("reason").notNull().default(""),
+  total: integer("total").notNull().default(0),
+  requestedBy: text("requested_by").notNull().default(""),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const purchaseReturnItems = pgTable("purchase_return_items", {
+  id: serial("id").primaryKey(),
+  returnId: text("return_id")
+    .notNull()
+    .references(() => purchaseReturns.id),
+  productId: text("product_id")
+    .notNull()
+    .references(() => products.id),
+  qty: integer("qty").notNull(),
+  price: integer("price").notNull(),
+  subtotal: integer("subtotal").notNull(),
+});
+
+// ── Tahap 2: Pajak ──────────────────────────────────────────────────────
+
+export const taxInvoices = pgTable(
+  "tax_invoices",
+  {
+    id: serial("id").primaryKey(),
+    companyId: integer("company_id")
+      .notNull()
+      .references(() => companies.id),
+    /** Faktur penjualan (receivables.id) yang mendasari. */
+    invoiceId: text("invoice_id").notNull(),
+    /** Nomor faktur pajak, mis. 010.000-26.00000001. */
+    nomor: text("nomor").notNull(),
+    dpp: integer("dpp").notNull().default(0),
+    ppn: integer("ppn").notNull().default(0),
+    total: integer("total").notNull().default(0),
+    date: text("date").notNull().default(""),
+    status: text("status", { enum: ["terbit", "dibatalkan"] })
+      .notNull()
+      .default("terbit"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [unique("tax_invoices_company_nomor_unique").on(t.companyId, t.nomor)],
+);
+
+/** PPn Masukan dari pembelian (per PO yang diterima). */
+export const taxInputs = pgTable("tax_inputs", {
+  id: serial("id").primaryKey(),
+  companyId: integer("company_id")
+    .notNull()
+    .references(() => companies.id),
+  purchaseOrderId: text("purchase_order_id").notNull().default(""),
+  dpp: integer("dpp").notNull().default(0),
+  ppn: integer("ppn").notNull().default(0),
+  date: text("date").notNull().default(""),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });

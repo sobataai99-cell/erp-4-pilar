@@ -34,8 +34,12 @@ sudah diterapkan. Aman diulang: kalau sudah diterapkan, skrip berhenti tanpa men
 ```bash
 npx tsx --env-file=.env.local src/db/seed.ts
 ```
-Seed bersifat idempotent (bisa diulang, tidak duplikat). Isinya: perusahaan contoh
-**PT Meubel Sari Jaya**, 29 modul + 8 role + matriks hak akses, COA 32 akun,
+Seed bersifat idempotent (bisa diulang, tidak duplikat) — **KECUALI untuk tabel
+ber-id serial tanpa unique constraint** (lihat catatan Tahap 2 di bawah:
+menjalankan seed.ts 2x pernah menggandakan stok/jurnal; sudah diperbaiki
+dan dipagari unique constraint untuk COA, stok, dan batch).
+Isinya: perusahaan contoh **PT Meubel Sari Jaya**, 29 modul + 8 role + matriks hak akses, COA 31 akun
+(sebelum Tahap 2; 35 akun setelah Tahap 2),
 master pelanggan/produk/BOM/karyawan, dan alur contoh **Ibu Sari** (lead WA → quotation
 Q-001 → SO-001 20 meja → WO-001 → QC 19 lolos/1 rework → DO-001 → faktur INV-001 lunas)
 beserta 15 jurnal yang semuanya seimbang (debit = kredit).
@@ -46,7 +50,7 @@ SELECT count(*) FROM applicants; -- bukan tabel ERP; cek ERP dengan:
 SELECT count(*) FROM customers;      -- harus 3
 SELECT count(*) FROM sales_orders;   -- harus 3
 SELECT count(*) FROM journal_entries;-- harus 15
-SELECT count(*) FROM chart_of_accounts; -- harus 32
+SELECT count(*) FROM chart_of_accounts; -- harus 35 (31 + 4 akun Tahap 2)
 ```
 
 ## 4. GitHub — push kode
@@ -68,8 +72,9 @@ browser GitHub bila perlu.
 ## 6. Setelah live — ganti data contoh dengan data klien
 1. Perusahaan contoh **PT Meubel Sari Jaya** diganti nama & datanya lewat menu
    Pengaturan / data master (atau seed ulang dengan data klien).
-2. Role default saat masuk adalah **Owner**; ganti role dari pemilih di sidebar
-   untuk menguji hak akses tiap jabatan.
+2. Role ditentukan oleh **akun login** (lihat bagian Tahap 2 di bawah) —
+   pemilih role di sidebar sudah tidak ada lagi; masuk dengan akun yang
+   rolenya sesuai untuk menguji hak akses tiap jabatan.
 3. Jangan lupa: Form/Sheet lama (kalau ada) tidak terhubung otomatis — data masuk
    lewat aplikasi ini, bukan lewat spreadsheet.
 
@@ -83,3 +88,80 @@ browser GitHub bila perlu.
   dotenv hanya membaca `.env`, bukan `.env.local`.
 - Jurnal yang tidak seimbang **ditolak** oleh `postJournal` — tidak ada jurnal
   setengah jadi yang masuk database.
+
+## Tahap 2 — Login + POS + Retur/PPn + Member + Batch (2026-12-10)
+
+### Migrasi (diterapkan manual, sudah terverifikasi di Neon — 63 tabel)
+- `drizzle/0001_cultured_pete_wisdom.sql` — 22 tabel baru + kolom baru
+  (barcode/tax_class/is_serialized di products; discount/dpp/ppn di
+  quotations, sales_orders, receivables; batch_id/warehouse di stock_moves).
+  Diterapkan: `npx tsx --env-file=.env.local scripts/apply-migration.ts 0001_cultured_pete_wisdom.sql`
+- `drizzle/0002_abnormal_ozymandias.sql` — unique constraint pencegah duplikat:
+  COA per kode, stok per produk+gudang, batch per produk+gudang+nomor+kadaluarsa.
+- Seed Tahap 2: `npx tsx --env-file=.env.local scripts/seed-tahap2.ts`
+  (idempotent, aman diulang). Uji fungsional:
+  `npx tsx --env-file=.env.local scripts/test-tahap2.ts` — **26/26 lolos**.
+
+### Akun login contoh — password awal: `Rancang123` (semua akun)
+**WAJIB diganti setelah login pertama** (menu Pengaturan → Keamanan).
+2FA opsional per akun (aplikasi authenticator, mis. Google Authenticator).
+| Username | Nama | Role | Karyawan |
+|---|---|---|---|
+| hartono | Hartono Wijaya | Owner | KRY-001 |
+| andi | Andi Wijaya | Manajer | KRY-002 |
+| dewi | Dewi Lestari | Finance | KRY-003 |
+| rina | Rina Marlina | HRD | KRY-004 |
+| agus | Agus Prasetyo | Marketing | KRY-005 |
+| joko | Joko Susilo | Produksi | KRY-006 |
+
+### Fitur baru & route
+- Login + 2FA + approval multi-level + audit log: `/login`,
+  `/pengaturan/keamanan`, `/pengaturan/perusahaan` (PKP, ambang approval,
+  nomor faktur pajak, upload QRIS), `/pengaturan/approval`,
+  `/pengaturan/audit-log`. Middleware/proxy mengalihkan yang belum login ke `/login`.
+- POS: `/marketing/pos` (+ struk `/marketing/pos/struk/[id]`).
+- Retur: `/marketing/retur`, `/produksi/retur-pembelian`.
+- Pajak: `/finansial/pajak` (+ ekspor CSV `/finansial/pajak/export?periode=YYYY-MM`).
+- Member: `/marketing/member` (juga bagian Member di `/marketing/customers`).
+- Stok: `/produksi/stock` (filter gudang, batch + kadaluarsa <30 hari,
+  transfer antar gudang, nomor seri); `/produksi/products`
+  (barcode, klasifikasi pajak, serialized).
+
+### Default & asumsi (dipakai bila brief tidak menyebut lain)
+- PPn 11%, PKP default AKTIF; harga jual BELUM termasuk PPn (PPn ditambah
+  di atas DPP). Nomor faktur pajak `010.000-26.XXXXXXXX` (8 digit urut).
+- Approval: diskon quotation >10% → L1; PO >Rp10jt → L1, >Rp50jt → L2;
+  retur >Rp5jt → L2 (retur selalu butuh approval); jual di bawah HPP → L1
+  (dicatat, tidak diblokir); penyesuaian stok → L1 (dieksekusi saat disetujui).
+  L1 = Manajer, L2 = Direktur/Owner.
+- Member: tier Silver ≥Rp5jt, Gold ≥Rp20jt, Platinum ≥Rp50jt total belanja;
+  1 poin per Rp10.000, 1 poin = Rp100, pengali Silver 1,25x / Gold 1,5x /
+  Platinum 2x. Harga member Silver -5% / Gold -10% / Platinum -15%;
+  harga quantity ≥10: -5%, ≥50: -10%.
+- QRIS: gambar QRIS statis toko diunggah sekali di Pengaturan → Perusahaan;
+  di POS tampil gambar + nominal, kasir tekan konfirmasi (tanpa gateway).
+- POS tunai → Kas (1101); transfer/QRIS/EDC → Bank BCA (1102).
+  Penjualan POS di bawah HPP dicatat ke approval, tidak diblokir.
+- Member contoh: Ibu Sari Silver (2.125 poin), Budi Santoso Regular
+  (450 poin), PT Karya Bersama Gold (3.825 poin). Voucher: LEBARAN10 (10%,
+  min Rp500rb), HEMAT50 (Rp50rb, min Rp1jt), MEMBERBARU (Rp25rb, min Rp250rb).
+- Kasir tanpa pelanggan (walk-in): SO + faktur tidak dibuat karena
+  `sales_orders.customerId` NOT NULL — penjualan, jurnal, dan stok tetap jalan.
+  Bila perlu SO untuk walk-in, tambahkan customer generik (mis. CUST-000).
+- Voucher & poin yang dipakai di quotation langsung dikonsumsi saat
+  quotation dibuat (dicatat di voucher_uses / point_ledger).
+- Retur jual: barang "baik" kembali ke stok (batch = id retur), "rusak" tidak
+  kembali; PPn refund dihitung dari porsi kena pajak (refund sudah termasuk PPn).
+- `scripts/apply-migration.ts` kini menerima nama file migrasi sebagai argumen.
+
+### Insiden data contoh (2026-12-10) — sudah diperbaiki
+Menjalankan `src/db/seed.ts` 2x menggandakan isi tabel ber-id serial tanpa
+unique constraint (COA 31→66, jurnal lines 39→78, stok 8→16, dst) karena
+`onConflictDoNothing()` tanpa target konflik tidak mencegah duplikat.
+Diperbaiki dengan dedupe + arahkan ulang referensi akun ke id pertama
+(skrip sekali pakai, sudah dihapus). Semua hitungan kembali ke nilai seed.
+Pagar yang dipasang: unique constraint migrasi 0002 (COA, stok, batch) +
+`seed-tahap2.ts` dibuat idempotent (terbukti: dijalankan 3x tanpa duplikat).
+**Jangan jalankan `src/db/seed.ts` ulang tanpa memeriksa dulu** — tabel
+riwayat (stock_moves, journal_lines, dsb.) masih bisa ganda bila seed
+dijalankan dua kali.

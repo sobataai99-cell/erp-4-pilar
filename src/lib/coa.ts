@@ -14,6 +14,7 @@ export const COA_SEED: CoaSeed[] = [
   // 1xxxx — Aset
   { code: "1101", name: "Kas", groupCode: "1xxxx", groupName: "Aset", normal: "debit" },
   { code: "1102", name: "Bank BCA", groupCode: "1xxxx", groupName: "Aset", normal: "debit" },
+  { code: "1105", name: "PPn Masukan", groupCode: "1xxxx", groupName: "Aset", normal: "debit" },
   { code: "1201", name: "Piutang Usaha", groupCode: "1xxxx", groupName: "Aset", normal: "debit" },
   { code: "1301", name: "Persediaan Bahan Baku", groupCode: "1xxxx", groupName: "Aset", normal: "debit" },
   { code: "1302", name: "Persediaan Barang Jadi", groupCode: "1xxxx", groupName: "Aset", normal: "debit" },
@@ -22,6 +23,7 @@ export const COA_SEED: CoaSeed[] = [
   { code: "1502", name: "Akumulasi Penyusutan Peralatan", groupCode: "1xxxx", groupName: "Aset", normal: "kredit" },
   // 2xxxx — Kewajiban
   { code: "2101", name: "Hutang Usaha", groupCode: "2xxxx", groupName: "Kewajiban", normal: "kredit" },
+  { code: "2102", name: "PPn Keluaran", groupCode: "2xxxx", groupName: "Kewajiban", normal: "kredit" },
   { code: "2201", name: "Hutang Gaji", groupCode: "2xxxx", groupName: "Kewajiban", normal: "kredit" },
   { code: "2202", name: "Hutang PPh 21", groupCode: "2xxxx", groupName: "Kewajiban", normal: "kredit" },
   { code: "2203", name: "Hutang BPJS", groupCode: "2xxxx", groupName: "Kewajiban", normal: "kredit" },
@@ -32,6 +34,7 @@ export const COA_SEED: CoaSeed[] = [
   { code: "3301", name: "Laba Tahun Berjalan", groupCode: "3xxxx", groupName: "Ekuitas", normal: "kredit" },
   // 4xxxx — Pendapatan
   { code: "4101", name: "Penjualan Produk", groupCode: "4xxxx", groupName: "Pendapatan", normal: "kredit" },
+  { code: "4102", name: "Retur Penjualan", groupCode: "4xxxx", groupName: "Pendapatan", normal: "debit" },
   { code: "4201", name: "Pendapatan Jasa", groupCode: "4xxxx", groupName: "Pendapatan", normal: "kredit" },
   { code: "4301", name: "Pendapatan Lain-lain", groupCode: "4xxxx", groupName: "Pendapatan", normal: "kredit" },
   // 5xxxx — HPP
@@ -46,6 +49,7 @@ export const COA_SEED: CoaSeed[] = [
   { code: "6501", name: "Transportasi & Pengiriman", groupCode: "6xxxx", groupName: "Beban Operasional", normal: "debit" },
   { code: "6601", name: "Penyusutan", groupCode: "6xxxx", groupName: "Beban Operasional", normal: "debit" },
   { code: "6701", name: "Administrasi & Umum", groupCode: "6xxxx", groupName: "Beban Operasional", normal: "debit" },
+  { code: "6702", name: "Beban Kerugian Barang", groupCode: "6xxxx", groupName: "Beban Operasional", normal: "debit" },
   // 7xxxx — Pendapatan / Beban Lain
   { code: "7101", name: "Pendapatan Bunga Bank", groupCode: "7xxxx", groupName: "Pendapatan / Beban Lain", normal: "kredit" },
   { code: "7201", name: "Beban Bunga", groupCode: "7xxxx", groupName: "Pendapatan / Beban Lain", normal: "debit" },

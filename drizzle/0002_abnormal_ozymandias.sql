@@ -1,0 +1,3 @@
+ALTER TABLE "batches" ADD CONSTRAINT "batches_company_product_warehouse_batch_unique" UNIQUE("company_id","product_id","warehouse","batch_no","expiry_date");--> statement-breakpoint
+ALTER TABLE "chart_of_accounts" ADD CONSTRAINT "chart_of_accounts_company_code_unique" UNIQUE("company_id","code");--> statement-breakpoint
+ALTER TABLE "stock_items" ADD CONSTRAINT "stock_items_company_product_warehouse_unique" UNIQUE("company_id","product_id","warehouse");

@@ -8,6 +8,20 @@
       "when": 1796441827351,
       "tag": "0000_secret_shockwave",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796858540020,
+      "tag": "0001_cultured_pete_wisdom",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796860135149,
+      "tag": "0002_abnormal_ozymandias",
+      "breakpoints": true
     }
   ]
 }

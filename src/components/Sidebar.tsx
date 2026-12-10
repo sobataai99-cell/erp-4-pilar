@@ -1,14 +1,15 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import type { PillarId } from "@/lib/catalog";
 import { PILLAR_ROUTES } from "@/lib/menu";
-import { setActiveRole } from "@/app/actions";
+import { logoutAction } from "@/app/actions-auth";
 
 export type NavModule = { pillar: PillarId; name: string; href: string; level: string };
 export type NavPillar = { id: PillarId; name: string; short: string; dot: string };
+export type NavUser = { name: string; role: string };
 
 const PILLAR_ORDER: PillarId[] = ["marketing", "produksi", "finansial", "hr"];
 
@@ -21,22 +22,20 @@ const PILLAR_ICONS: Record<PillarId, string> = {
 
 export default function Sidebar({
   companyName,
-  roles,
-  activeRole,
+  user,
   pillars,
   modules,
   canManageAccess,
+  pendingApprovals,
 }: {
   companyName: string;
-  roles: string[];
-  activeRole: string;
+  user: NavUser;
   pillars: NavPillar[];
   modules: NavModule[];
   canManageAccess: boolean;
+  pendingApprovals: number;
 }) {
   const pathname = usePathname();
-  const router = useRouter();
-  const [, startTransition] = useTransition();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openPillar, setOpenPillar] = useState<PillarId | null>(null);
@@ -49,13 +48,6 @@ export default function Sidebar({
     return null;
   };
   const activePillar = pillarOf(pathname) ?? openPillar;
-
-  const onRoleChange = (name: string) => {
-    startTransition(async () => {
-      await setActiveRole(name);
-      router.refresh();
-    });
-  };
 
   const nav = (
     <div className="flex h-full flex-col">
@@ -70,23 +62,21 @@ export default function Sidebar({
         )}
       </div>
 
-      {/* Pemilih role */}
+      {/* Pengguna yang masuk */}
       {!collapsed && (
         <div className="px-4 pb-3">
-          <label className="mb-1 block text-[11px] font-semibold tracking-wider text-blue-300/70 uppercase">Masuk sebagai</label>
-          <select
-            value={activeRole}
-            onChange={(e) => onRoleChange(e.target.value)}
-            className="w-full rounded-xl border border-white/25 bg-white/10 px-3 py-2 text-sm font-semibold text-white outline-none focus:border-blue-400"
-            aria-label="Pilih role"
-          >
-            {roles.map((r) => (
-              <option key={r} value={r}>
-                {r}
-              </option>
-            ))}
-          </select>
-          <p className="mt-1.5 text-[11px] leading-snug text-blue-300/60">Menu & tombol menyesuaikan hak akses role ini.</p>
+          <div className="rounded-xl border border-white/20 bg-white/10 px-3 py-2.5">
+            <p className="truncate text-sm font-semibold text-white">{user.name}</p>
+            <p className="truncate text-xs text-blue-300/80">{user.role}</p>
+            <form action={logoutAction} className="mt-2">
+              <button
+                type="submit"
+                className="rounded-lg bg-white/10 px-2.5 py-1 text-xs font-semibold text-blue-100 ring-1 ring-inset ring-white/20 hover:bg-white/20 hover:text-white"
+              >
+                Keluar
+              </button>
+            </form>
+          </div>
         </div>
       )}
 
@@ -144,6 +134,34 @@ export default function Sidebar({
             </div>
           );
         })}
+        {/* Pengaturan */}
+        <div className="mt-4 border-t border-white/15 pt-3">
+          {!collapsed && (
+            <p className="px-3 pb-1 text-[11px] font-semibold tracking-wider text-blue-300/70 uppercase">Pengaturan</p>
+          )}
+          <NavLink href="/pengaturan/keamanan" label="Keamanan" active={pathname === "/pengaturan/keamanan"} collapsed={collapsed} icon="⚿" />
+          <NavLink href="/pengaturan/perusahaan" label="Perusahaan" active={pathname === "/pengaturan/perusahaan"} collapsed={collapsed} icon="⚙" />
+          <Link
+            href="/pengaturan/approval"
+            onClick={() => setMobileOpen(false)}
+            className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
+              pathname === "/pengaturan/approval" ? "bg-blue-800 text-white shadow-md" : "text-blue-200 hover:bg-white/10 hover:text-white"
+            }`}
+          >
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center text-base">✓</span>
+            {!collapsed && (
+              <>
+                <span className="min-w-0 flex-1 truncate">Approval</span>
+                {pendingApprovals > 0 && (
+                  <span className="shrink-0 rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-bold text-[#0a0f38]">
+                    {pendingApprovals}
+                  </span>
+                )}
+              </>
+            )}
+          </Link>
+          <NavLink href="/pengaturan/audit-log" label="Audit Log" active={pathname === "/pengaturan/audit-log"} collapsed={collapsed} icon="≣" />
+        </div>
         {canManageAccess && (
           <div className="mt-4 border-t border-white/15 pt-3">
             <NavLink href="/pengaturan/hak-akses" label="Hak Akses" active={pathname === "/pengaturan/hak-akses"} collapsed={collapsed} icon="⚿" />
@@ -192,7 +210,7 @@ export default function Sidebar({
           <p className="truncate text-base font-bold tracking-tight text-slate-900">ERP 4 Pilar</p>
           <p className="truncate text-xs text-slate-500">{companyName}</p>
         </div>
-        <span className="shrink-0 rounded-full bg-blue-800 px-3 py-1 text-xs font-semibold text-white">{activeRole}</span>
+        <span className="shrink-0 rounded-full bg-blue-800 px-3 py-1 text-xs font-semibold text-white">{user.role}</span>
       </div>
 
       {/* Sidebar desktop */}

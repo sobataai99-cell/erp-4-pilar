@@ -109,6 +109,46 @@ export const CATALOG_MODULES: CatalogModule[] = [
     outputs: "Realisasi penjualan terbaca di Dashboard utama dan menjadi pembanding di laporan Finansial.",
   },
   {
+    pillar: "marketing",
+    name: "Kasir POS",
+    description:
+      "Kasir toko: cari produk, keranjang, member & voucher, bayar tunai / transfer / QRIS / EDC, struk, dan tutup kasir di akhir hari.",
+    workflow: [
+      "Buka kasir dengan uang awal di laci",
+      "Cari produk (nama / barcode), masukkan ke keranjang",
+      "Pilih member: harga member, poin & voucher otomatis",
+      "Bayar (tunai, transfer, QRIS, EDC) & cetak struk",
+      "Tutup kasir: hitung uang laci vs catatan sistem",
+    ],
+    outputs: "Penjualan POS menjadi Sales Order + faktur lunas + jurnal otomatis; stok berkurang (FEFO); poin member bertambah.",
+  },
+  {
+    pillar: "marketing",
+    name: "Retur Penjualan",
+    description:
+      "Barang kembali dari pelanggan: masuk stok lagi (atau rusak), piutang berkurang, uang kembali bila sudah dibayar — dengan persetujuan dulu.",
+    workflow: [
+      "Pilih SO/faktur yang diretur, isi barang & alasannya",
+      "Minta persetujuan Manajer/Direktur",
+      "Barang baik kembali ke stok; barang rusak dibebankan",
+      "Piutang dikurangi; refund tunai bila sudah lunas",
+    ],
+    outputs: "Jurnal pembalik tercatat; stok & piutang terbarui; retur masuk laporan penjualan.",
+  },
+  {
+    pillar: "marketing",
+    name: "Member & Voucher",
+    description:
+      "Pelanggan setia: tier member, poin belanja, dan voucher diskon — harga member & harga quantity dihitung otomatis di Quotation, SO, dan POS.",
+    workflow: [
+      "Daftarkan pelanggan jadi member (tier naik otomatis dari total belanja)",
+      "Poin masuk tiap belanja, bisa ditukar potongan",
+      "Buat voucher: kode, nominal/persen, minimal belanja, kadaluarsa",
+      "Atur harga member & harga quantity per produk",
+    ],
+    outputs: "Harga member & quantity dipakai di Quotation, Sales Order, dan POS; poin & voucher tercatat di tiap transaksi.",
+  },
+  {
     pillar: "produksi",
     name: "Master Produk & BOM",
     description:
@@ -198,6 +238,19 @@ export const CATALOG_MODULES: CatalogModule[] = [
       "Konfirmasi terkirim untuk penagihan",
     ],
     outputs: "Konfirmasi terkirim memicu faktur penjualan di Finansial dan menutup status SO di Marketing.",
+  },
+  {
+    pillar: "produksi",
+    name: "Retur Pembelian",
+    description:
+      "Barang kembali ke supplier: stok berkurang, hutang berkurang, jurnal pembalik — dengan persetujuan dulu.",
+    workflow: [
+      "Pilih PO yang diretur, isi barang & alasannya",
+      "Minta persetujuan Manajer/Direktur",
+      "Stok berkurang (FEFO) & hutang ke supplier berkurang",
+      "Jurnal pembalik tercatat otomatis",
+    ],
+    outputs: "Stok & hutang terbarui; retur masuk laporan pembelian.",
   },
   {
     pillar: "finansial",
@@ -302,6 +355,19 @@ export const CATALOG_MODULES: CatalogModule[] = [
       "Susun Arus Kas & sajikan ke Owner/Direktur",
     ],
     outputs: "Laporan resmi untuk owner, bank, dan pajak; menjadi bahan Dashboard utama.",
+  },
+  {
+    pillar: "finansial",
+    name: "Pajak & Faktur Pajak",
+    description:
+      "PPn 11% di penjualan & pembelian, faktur pajak bernomor urut, dan rekap PPn Keluaran vs Masukan untuk dibayar ke negara.",
+    workflow: [
+      "Atur status PKP perusahaan & klasifikasi pajak tiap produk",
+      "Faktur penjualan otomatis ber-PPn (DPP + PPn) & bernomor faktur pajak",
+      "PPn Masukan tercatat dari pembelian",
+      "Rekap bulanan: PPn Keluaran − PPn Masukan = yang harus dibayar",
+    ],
+    outputs: "Daftar faktur pajak siap lapor; rekap PPn menjadi dasar SPT Masa.",
   },
   {
     pillar: "hr",

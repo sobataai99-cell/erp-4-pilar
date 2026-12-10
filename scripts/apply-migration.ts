@@ -7,7 +7,8 @@
  * supaya drizzle-kit tahu migrasi ini sudah diterapkan.
  *
  * Cara pakai (dari folder proyek, setelah DATABASE_URL ada di .env.local):
- *   npx tsx --env-file=.env.local scripts/apply-migration.ts
+ *   npx tsx --env-file=.env.local scripts/apply-migration.ts [nama-file-migrasi]
+ * Tanpa argumen, memakai 0000_secret_shockwave.sql.
  */
 import { readFileSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -17,7 +18,7 @@ import { config } from "dotenv";
 config({ path: ".env.local" });
 
 const MIGRATION_DIR = "drizzle";
-const MIGRATION_FILE = "0000_secret_shockwave.sql";
+const MIGRATION_FILE = process.argv[2] ?? "0000_secret_shockwave.sql";
 
 async function main() {
   const url = process.env.DATABASE_URL;
@@ -59,7 +60,7 @@ async function main() {
   }
   // 4) Catat di jurnal drizzle.
   await client`INSERT INTO "drizzle"."__drizzle_migrations" (hash, created_at) VALUES (${hash}, ${Date.now()})`;
-  console.log(`OK — migrasi ${MIGRATION_FILE} diterapkan (41 tabel).`);
+  console.log(`OK — migrasi ${MIGRATION_FILE} diterapkan.`);
 }
 
 main().catch((err) => {

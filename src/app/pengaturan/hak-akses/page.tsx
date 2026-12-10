@@ -40,7 +40,7 @@ export default async function HakAksesPage() {
       {!hasDb && <NoDbNote />}
       {!canManage && (
         <div className="mb-5 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
-          Anda masuk sebagai <strong>{activeRole}</strong> — halaman ini hanya bisa dibaca. Ubah role ke Owner atau Direktur di sidebar untuk mengedit hak akses.
+          Anda masuk sebagai <strong>{activeRole}</strong> — halaman ini hanya bisa dibaca. Masuk dengan akun Owner atau Direktur untuk mengedit hak akses.
         </div>
       )}
       <Card>

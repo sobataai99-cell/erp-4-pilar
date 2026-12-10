@@ -7,6 +7,11 @@ import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { postJournal, nextJournalId, nextDocId, adjustStock } from "@/lib/journal";
 import { ROLE_COOKIE } from "@/lib/rbac";
+import { currentActor } from "@/lib/auth";
+import { getSetting, isPkp } from "@/lib/settings";
+import { getPrice, findMemberByCustomer, redeemPoints } from "@/lib/pricing";
+import { calcPpn, issueTaxInvoice } from "@/lib/tax";
+import { requestApproval, hasApproved } from "@/lib/approvals";
 import { COA_GROUPS } from "@/lib/coa";
 import { todayStr } from "@/lib/data";
 
@@ -69,6 +74,7 @@ export async function createLead(formData: FormData): Promise<void> {
     value: num(formData.get("value")),
     campaignId: str(formData.get("campaignId")),
   });
+  await logAudit(await currentActor(), `Lead ${id} dibuat`, `${str(formData.get("name"))} — ${str(formData.get("source"))}.`);
   revalidatePath("/marketing/leads");
   revalidatePath("/marketing/pipeline");
   revalidatePath("/");
@@ -81,6 +87,7 @@ export async function updateLeadStage(leadId: string, stage: string): Promise<vo
     .update(schema.leads)
     .set({ stage: stage as "baru" | "kualifikasi" | "penawaran" | "negosiasi" | "menang" | "kalah" })
     .where(eq(schema.leads.id, leadId));
+  await logAudit(await currentActor(), `Lead ${leadId} pindah tahap`, `Tahap: ${stage}.`);
   revalidatePath("/marketing/leads");
   revalidatePath("/marketing/pipeline");
   revalidatePath("/");
@@ -102,6 +109,7 @@ export async function createCustomer(formData: FormData): Promise<void> {
     source: str(formData.get("source")),
     notes: str(formData.get("notes")),
   });
+  await logAudit(await currentActor(), `Customer ${id} dibuat`, `${str(formData.get("name"))}.`);
   revalidatePath("/marketing/customers");
   return;
 }
@@ -123,36 +131,130 @@ export async function createQuotation(formData: FormData): Promise<void> {
   if (!db) return;
   const items = readItems(formData);
   if (items.length === 0) return;
+  const customerId = str(formData.get("customerId"));
   const products = await db.select().from(schema.products);
+  // Harga member & quantity otomatis bila harga dikosongkan (0).
+  let standardTotal = 0;
   for (const it of items) {
-    if (it.price <= 0) it.price = products.find((pr) => pr.id === it.productId)?.salePrice ?? 0;
+    const std = await getPrice(it.productId, customerId || null, it.qty);
+    standardTotal += std.unitPrice * it.qty;
+    if (it.price <= 0) it.price = std.unitPrice;
   }
+  const enteredTotal = items.reduce((s, i) => s + i.qty * i.price, 0);
+  const lineDiscount = Math.max(0, standardTotal - enteredTotal);
+  // Voucher (bila diisi): cek aktif, belum kadaluarsa, kuota, min. belanja.
+  let voucherDiscount = 0;
+  const voucherCode = str(formData.get("voucherCode")).toUpperCase();
+  let voucherRow: typeof schema.vouchers.$inferSelect | null = null;
+  if (voucherCode) {
+    const today = todayStr();
+    const vs = await db.select().from(schema.vouchers);
+    voucherRow = vs.find((v) => v.code.toUpperCase() === voucherCode && v.active) ?? null;
+    if (
+      voucherRow &&
+      (!voucherRow.expiresAt || voucherRow.expiresAt >= today) &&
+      (voucherRow.maxUses === 0 || voucherRow.usedCount < voucherRow.maxUses) &&
+      enteredTotal >= voucherRow.minSpend
+    ) {
+      voucherDiscount =
+        voucherRow.type === "persen"
+          ? Math.round((enteredTotal * voucherRow.value) / 100)
+          : Math.min(voucherRow.value, enteredTotal);
+    } else {
+      voucherRow = null;
+    }
+  }
+  // Poin member (bila diisi): 1 poin = Rp100.
+  let pointsDiscount = 0;
+  let pointsUsed = num(formData.get("pointsToUse"));
+  const member = customerId ? await findMemberByCustomer(customerId) : null;
+  if (member && pointsUsed > 0) {
+    pointsUsed = Math.min(pointsUsed, member.pointsBalance);
+    pointsDiscount = pointsUsed * 100;
+  } else {
+    pointsUsed = 0;
+  }
+  const discountAmount = lineDiscount + voucherDiscount + pointsDiscount;
+  const total = Math.max(0, enteredTotal - voucherDiscount - pointsDiscount);
+  const discountPct = standardTotal > 0 ? Math.round((discountAmount / standardTotal) * 100) : 0;
+  const pkp = await isPkp();
+  const taxItems = items.map((it) => ({
+    price: it.price,
+    qty: it.qty,
+    taxClass: (products.find((p) => p.id === it.productId)?.taxClass ?? "kena_ppn") as "kena_ppn" | "non_ppn" | "bebas_ppn",
+  }));
+  const { dpp, ppn } = calcPpn(taxItems, voucherDiscount + pointsDiscount, pkp);
   const rows = await db.select({ id: schema.quotations.id }).from(schema.quotations);
   const id = await nextDocId("Q", rows.map((r) => r.id));
-  const total = items.reduce((s, i) => s + i.qty * i.price, 0);
   await db.insert(schema.quotations).values({
     id,
     companyId: 1,
-    customerId: str(formData.get("customerId")),
+    customerId,
     leadId: str(formData.get("leadId")),
     status: "draft",
     validUntil: str(formData.get("validUntil")),
     total,
+    discountPct,
+    discountAmount,
+    dpp,
+    ppn,
     notes: str(formData.get("notes")),
   });
   for (const it of items) {
     await db.insert(schema.quotationItems).values({ quotationId: id, productId: it.productId, qty: it.qty, price: it.price, subtotal: it.qty * it.price });
   }
+  // Konsumsi voucher & poin agar potongan ini nyata, bukan bayangan.
+  if (voucherRow && voucherDiscount > 0) {
+    await db.insert(schema.voucherUses).values({ companyId: 1, voucherId: voucherRow.id, refType: "quotation", refId: id, amount: voucherDiscount });
+    await db.update(schema.vouchers).set({ usedCount: voucherRow.usedCount + 1 }).where(eq(schema.vouchers.id, voucherRow.id));
+  }
+  if (member && pointsUsed > 0 && pointsDiscount > 0) {
+    await redeemPoints(member.id, pointsUsed, "quotation", id, `Potongan quotation ${id}`);
+  }
+  // Diskon di atas ambang (default 10%) butuh persetujuan sebelum disetujui.
+  const threshold = Number((await getSetting("approval_discount_pct")) || "10");
+  if (discountPct > threshold) {
+    await requestApproval({
+      type: "diskon_quotation",
+      refType: "quotation",
+      refId: id,
+      title: `Diskon quotation ${id} ${discountPct}%`,
+      detail: `Diskon Rp${discountAmount.toLocaleString("id-ID")} dari harga standar Rp${standardTotal.toLocaleString("id-ID")}.`,
+      amount: discountAmount,
+      requestedBy: await currentActor(),
+    });
+  }
+  await logAudit(await currentActor(), `Quotation ${id} dibuat`, `Total Rp${total.toLocaleString("id-ID")} (diskon ${discountPct}%, PPn Rp${ppn.toLocaleString("id-ID")}).`);
   revalidatePath("/marketing/quotations");
   return;
 }
 
 export async function setQuotationStatus(quotationId: string, status: string): Promise<void> {
   if (!db) return;
+  if (status === "disetujui") {
+    const qs = await db.select().from(schema.quotations).where(eq(schema.quotations.id, quotationId));
+    const q = qs[0];
+    if (q) {
+      const threshold = Number((await getSetting("approval_discount_pct")) || "10");
+      if (q.discountPct > threshold && !(await hasApproved("diskon_quotation", quotationId))) {
+        await requestApproval({
+          type: "diskon_quotation",
+          refType: "quotation",
+          refId: quotationId,
+          title: `Diskon quotation ${quotationId} ${q.discountPct}%`,
+          detail: `Diskon Rp${q.discountAmount.toLocaleString("id-ID")} — butuh persetujuan Manajer/Direktur sebelum quotation disetujui.`,
+          amount: q.discountAmount,
+          requestedBy: await currentActor(),
+        });
+        return; // tetap draft sampai disetujui di halaman Approval
+      }
+    }
+  }
   await db
     .update(schema.quotations)
     .set({ status: status as "draft" | "terkirim" | "disetujui" | "ditolak" })
     .where(eq(schema.quotations.id, quotationId));
+  await logAudit(await currentActor(), `Quotation ${quotationId} → ${status}`, "");
   revalidatePath("/marketing/quotations");
   return;
 }
@@ -173,12 +275,34 @@ export async function createSalesOrder(quotationId: string): Promise<void> {
     quotationId,
     status: "baru",
     total: q.total,
+    discountPct: q.discountPct,
+    discountAmount: q.discountAmount,
+    dpp: q.dpp,
+    ppn: q.ppn,
     deliveryDate: "",
   });
   for (const it of items) {
     await db.insert(schema.salesOrderItems).values({ salesOrderId: id, productId: it.productId, qty: it.qty, price: it.price, subtotal: it.subtotal });
   }
-  await logAudit("Marketing & Sales", `Sales Order ${id} dibuat`, `Dari quotation ${quotationId} (${q.total.toLocaleString("id-ID")}).`);
+  // Jual di bawah HPP: tidak diblokir, tapi dicatat untuk ditinjau.
+  const products = await db.select().from(schema.products);
+  let belowHpp = 0;
+  for (const it of items) {
+    const cost = products.find((p) => p.id === it.productId)?.costPrice ?? 0;
+    if (it.price < cost) belowHpp += (cost - it.price) * it.qty;
+  }
+  if (belowHpp > 0) {
+    await requestApproval({
+      type: "jual_dibawah_hpp",
+      refType: "SO",
+      refId: id,
+      title: `Jual di bawah HPP (SO ${id})`,
+      detail: `Selisih di bawah HPP Rp${belowHpp.toLocaleString("id-ID")} — dicatat untuk ditinjau Manajer/Direktur.`,
+      amount: belowHpp,
+      requestedBy: await currentActor(),
+    });
+  }
+  await logAudit(await currentActor(), `Sales Order ${id} dibuat`, `Dari quotation ${quotationId} (${q.total.toLocaleString("id-ID")}).`);
   revalidatePath("/marketing/sales-orders");
   revalidatePath("/marketing/quotations");
   revalidatePath("/");
@@ -191,6 +315,7 @@ export async function setSalesOrderStatus(soId: string, status: string): Promise
     .update(schema.salesOrders)
     .set({ status: status as "baru" | "diproses" | "dikirim" | "selesai" | "dibatalkan" })
     .where(eq(schema.salesOrders.id, soId));
+  await logAudit(await currentActor(), `SO ${soId} → ${status}`, "");
   revalidatePath("/marketing/sales-orders");
   revalidatePath("/");
   return;
@@ -210,6 +335,7 @@ export async function createCampaign(formData: FormData): Promise<void> {
     endDate: str(formData.get("endDate")),
     status: "Aktif",
   });
+  await logAudit(await currentActor(), `Kampanye ${id} dibuat`, `${str(formData.get("name"))}.`);
   revalidatePath("/marketing/campaigns");
   return;
 }
@@ -231,6 +357,7 @@ export async function createProduct(formData: FormData): Promise<void> {
     minStock: num(formData.get("minStock")),
     notes: str(formData.get("notes")),
   });
+  await logAudit(await currentActor(), `Produk ${id} dibuat`, `${str(formData.get("name"))}.`);
   revalidatePath("/produksi/products");
   return;
 }
@@ -250,6 +377,7 @@ export async function createSupplier(formData: FormData): Promise<void> {
     leadTimeDays: num(formData.get("leadTimeDays")),
     notes: str(formData.get("notes")),
   });
+  await logAudit(await currentActor(), `Supplier ${id} dibuat`, `${str(formData.get("name"))}.`);
   revalidatePath("/produksi/suppliers");
   return;
 }
@@ -276,6 +404,20 @@ export async function createPurchaseOrder(formData: FormData): Promise<void> {
   for (const it of items) {
     await db.insert(schema.purchaseOrderItems).values({ purchaseOrderId: id, productId: it.productId, qty: it.qty, price: it.price, subtotal: it.qty * it.price });
   }
+  // PO di atas ambang (default Rp10jt) butuh persetujuan sebelum diterima.
+  const poThreshold = Number((await getSetting("approval_po_amount")) || "10000000");
+  if (total > poThreshold) {
+    await requestApproval({
+      type: "po_besar",
+      refType: "PO",
+      refId: id,
+      title: `PO ${id} di atas Rp${poThreshold.toLocaleString("id-ID")}`,
+      detail: `Total PO Rp${total.toLocaleString("id-ID")} — butuh persetujuan sebelum barang diterima.`,
+      amount: total,
+      requestedBy: await currentActor(),
+    });
+  }
+  await logAudit(await currentActor(), `PO ${id} dibuat`, `Total Rp${total.toLocaleString("id-ID")}.`);
   revalidatePath("/produksi/purchase-orders");
   return;
 }
@@ -287,11 +429,31 @@ export async function receivePurchaseOrder(poId: string): Promise<void> {
   if (pos.length === 0) return;
   const po = pos[0];
   if (po.status === "diterima") return;
+  const poThreshold = Number((await getSetting("approval_po_amount")) || "10000000");
+  if (po.total > poThreshold && !(await hasApproved("po_besar", poId))) {
+    await requestApproval({
+      type: "po_besar",
+      refType: "PO",
+      refId: poId,
+      title: `PO ${poId} di atas Rp${poThreshold.toLocaleString("id-ID")}`,
+      detail: `Total PO Rp${po.total.toLocaleString("id-ID")} — barang belum bisa diterima sebelum disetujui.`,
+      amount: po.total,
+      requestedBy: await currentActor(),
+    });
+    return; // tunggu persetujuan di halaman Approval, lalu terima lagi
+  }
   const items = await db.select().from(schema.purchaseOrderItems).where(eq(schema.purchaseOrderItems.purchaseOrderId, poId));
   for (const it of items) {
     const r = await adjustStock(it.productId, it.qty, "PO", poId, `Penerimaan ${poId}`);
     if (!r.ok) return;
   }
+  // PPn Masukan 11% dari nilai barang kena pajak (harga PO belum termasuk PPn).
+  const poProducts = await db.select().from(schema.products);
+  const taxableTotal = items.reduce((s, it) => {
+    const tc = poProducts.find((p) => p.id === it.productId)?.taxClass ?? "kena_ppn";
+    return tc === "kena_ppn" ? s + it.price * it.qty : s;
+  }, 0);
+  const ppnIn = (await isPkp()) ? Math.round(taxableTotal * 0.11) : 0;
   const jeId = await nextJournalId();
   const j = await postJournal({
     id: jeId,
@@ -299,10 +461,17 @@ export async function receivePurchaseOrder(poId: string): Promise<void> {
     sourceType: "PO",
     sourceId: poId,
     description: `Penerimaan bahan ${poId}`,
-    lines: [
-      { accountCode: "1301", debit: po.total },
-      { accountCode: "2101", kredit: po.total },
-    ],
+    lines:
+      ppnIn > 0
+        ? [
+            { accountCode: "1301", debit: po.total },
+            { accountCode: "1105", debit: ppnIn },
+            { accountCode: "2101", kredit: po.total + ppnIn },
+          ]
+        : [
+            { accountCode: "1301", debit: po.total },
+            { accountCode: "2101", kredit: po.total },
+          ],
   });
   if (!j.ok) return;
   const apRows = await db.select({ id: schema.payables.id }).from(schema.payables);
@@ -312,13 +481,16 @@ export async function receivePurchaseOrder(poId: string): Promise<void> {
     companyId: 1,
     supplierId: po.supplierId,
     purchaseOrderId: poId,
-    amount: po.total,
+    amount: po.total + ppnIn,
     paid: 0,
     dueDate: po.dueDate || todayStr(),
     status: "belum_lunas",
   });
+  if (ppnIn > 0) {
+    await db.insert(schema.taxInputs).values({ companyId: 1, purchaseOrderId: poId, dpp: taxableTotal, ppn: ppnIn, date: todayStr() });
+  }
   await db.update(schema.purchaseOrders).set({ status: "diterima" }).where(eq(schema.purchaseOrders.id, poId));
-  await logAudit("Produksi & Gudang", `PO ${poId} diterima`, `Stok masuk + hutang ${apId} + jurnal ${jeId}.`);
+  await logAudit(await currentActor(), `PO ${poId} diterima`, `Stok masuk + hutang ${apId} + jurnal ${jeId}.`);
   revalidatePath("/produksi/purchase-orders");
   revalidatePath("/produksi/stock");
   revalidatePath("/finansial/payables");
@@ -339,6 +511,7 @@ export async function createProductionPlan(formData: FormData): Promise<void> {
     week: str(formData.get("week")),
     status: "rencana",
   });
+  await logAudit(await currentActor(), `Rencana produksi ${id} dibuat`, `${str(formData.get("productId"))} × ${num(formData.get("qty"))}.`);
   revalidatePath("/produksi/plans");
   return;
 }
@@ -363,6 +536,7 @@ export async function createWorkOrder(formData: FormData): Promise<void> {
   if (soId) {
     await db.update(schema.salesOrders).set({ status: "diproses" }).where(eq(schema.salesOrders.id, soId));
   }
+  await logAudit(await currentActor(), `WO ${id} dibuat`, `SO ${soId || "-"} — ${str(formData.get("productId"))} × ${num(formData.get("qtyTarget"))}.`);
   revalidatePath("/produksi/work-orders");
   revalidatePath("/marketing/sales-orders");
   revalidatePath("/");
@@ -375,6 +549,7 @@ export async function setWorkOrderStatus(woId: string, status: string): Promise<
     .update(schema.workOrders)
     .set({ status: status as "baru" | "berjalan" | "selesai" | "dibatalkan" })
     .where(eq(schema.workOrders.id, woId));
+  await logAudit(await currentActor(), `WO ${woId} → ${status}`, "");
   revalidatePath("/produksi/work-orders");
   return;
 }
@@ -426,7 +601,7 @@ export async function finishWorkOrder(woId: string, qtyDone: number): Promise<vo
   });
   if (!j.ok) return;
   await db.update(schema.workOrders).set({ qtyDone, status: "selesai" }).where(eq(schema.workOrders.id, woId));
-  await logAudit("Produksi & Gudang", `WO ${woId} selesai`, `${qtyDone} unit jadi; jurnal ${jeId}.`);
+  await logAudit(await currentActor(), `WO ${woId} selesai`, `${qtyDone} unit jadi; jurnal ${jeId}.`);
   revalidatePath("/produksi/work-orders");
   revalidatePath("/produksi/stock");
   revalidatePath("/finansial/journals");
@@ -490,6 +665,7 @@ export async function recordQc(formData: FormData): Promise<void> {
     });
     if (!j.ok) return;
   }
+  await logAudit(await currentActor(), `QC ${woId} dicatat`, `Lolos ${qtyPass}, rework ${qtyRework}, reject ${qtyReject}.`);
   revalidatePath("/produksi/qc");
   revalidatePath("/produksi/stock");
   revalidatePath("/finansial/journals");
@@ -509,6 +685,7 @@ export async function createDelivery(salesOrderId: string): Promise<void> {
     deliveredAt: "",
     notes: "",
   });
+  await logAudit(await currentActor(), `DO ${id} dibuat`, `SO ${salesOrderId}.`);
   revalidatePath("/produksi/deliveries");
   return;
 }
@@ -535,6 +712,10 @@ export async function confirmDelivery(doId: string): Promise<void> {
     if (!r.ok) return;
     hpp += it.qty * costOf(it.productId);
   }
+  // DPP + PPn disalin dari SO (data lama sebelum Tahap 2: dpp = total, ppn = 0).
+  const dpp = so.dpp > 0 ? so.dpp : so.total;
+  const ppn = so.ppn;
+  const invoiceTotal = dpp + ppn;
   const jeId = await nextJournalId();
   const j = await postJournal({
     id: jeId,
@@ -543,8 +724,9 @@ export async function confirmDelivery(doId: string): Promise<void> {
     sourceId: so.id,
     description: `Faktur penjualan ${so.id} (${so.customerId})`,
     lines: [
-      { accountCode: "1201", debit: so.total },
-      { accountCode: "4101", kredit: so.total },
+      { accountCode: "1201", debit: invoiceTotal },
+      { accountCode: "4101", kredit: dpp },
+      ...(ppn > 0 ? [{ accountCode: "2102", kredit: ppn }] : []),
       { accountCode: "5101", debit: hpp },
       { accountCode: "1302", kredit: hpp },
     ],
@@ -559,14 +741,19 @@ export async function confirmDelivery(doId: string): Promise<void> {
     companyId: 1,
     customerId: so.customerId,
     salesOrderId: so.id,
-    amount: so.total,
+    amount: invoiceTotal,
+    dpp,
+    ppn,
     paid: 0,
     dueDate: due.toISOString().slice(0, 10),
     status: "belum_lunas",
   });
+  if (ppn > 0) {
+    await issueTaxInvoice(invId, dpp, ppn, todayStr());
+  }
   await db.update(schema.deliveries).set({ status: "diterima", deliveredAt: todayStr() }).where(eq(schema.deliveries.id, doId));
   await db.update(schema.salesOrders).set({ status: "selesai" }).where(eq(schema.salesOrders.id, so.id));
-  await logAudit("Produksi & Gudang", `DO ${doId} diterima`, `Faktur ${invId} + jurnal ${jeId}.`);
+  await logAudit(await currentActor(), `DO ${doId} diterima`, `Faktur ${invId} + jurnal ${jeId}.`);
   revalidatePath("/produksi/deliveries");
   revalidatePath("/produksi/stock");
   revalidatePath("/finansial/receivables");
@@ -598,6 +785,7 @@ export async function createManualJournal(formData: FormData): Promise<void> {
     lines,
   });
   if (!j.ok) return;
+  await logAudit(await currentActor(), `Jurnal manual ${jeId} dibuat`, `${str(formData.get("description")) || "Jurnal manual"}.`);
   revalidatePath("/finansial/journals");
   revalidatePath("/finansial/reports");
   return;
@@ -634,7 +822,7 @@ export async function recordReceivablePayment(formData: FormData): Promise<void>
     .where(eq(schema.receivables.id, invId));
   await db.insert(schema.cashTransactions).values({ companyId: 1, accountId: kasId, type: "masuk", amount, description: `Pembayaran ${invId}`, refType: "INV", refId: invId });
   await bumpCashBalance(kasId, amount);
-  await logAudit("Finance & Akuntansi", `Piutang ${invId} dibayar`, `${amount.toLocaleString("id-ID")} (jurnal ${jeId}).`);
+  await logAudit(await currentActor(), `Piutang ${invId} dibayar`, `${amount.toLocaleString("id-ID")} (jurnal ${jeId}).`);
   revalidatePath("/finansial/receivables");
   revalidatePath("/finansial/cash");
   revalidatePath("/finansial/journals");
@@ -673,7 +861,7 @@ export async function recordPayablePayment(formData: FormData): Promise<void> {
     .where(eq(schema.payables.id, apId));
   await db.insert(schema.cashTransactions).values({ companyId: 1, accountId: kasId, type: "keluar", amount, description: `Pembayaran ${apId}`, refType: "AP", refId: apId });
   await bumpCashBalance(kasId, -amount);
-  await logAudit("Finance & Akuntansi", `Hutang ${apId} dibayar`, `${amount.toLocaleString("id-ID")} (jurnal ${jeId}).`);
+  await logAudit(await currentActor(), `Hutang ${apId} dibayar`, `${amount.toLocaleString("id-ID")} (jurnal ${jeId}).`);
   revalidatePath("/finansial/payables");
   revalidatePath("/finansial/cash");
   revalidatePath("/finansial/journals");
@@ -692,6 +880,7 @@ export async function createBudget(formData: FormData): Promise<void> {
     accountId: acc.id,
     amount: num(formData.get("amount")),
   });
+  await logAudit(await currentActor(), `Anggaran ${str(formData.get("period"))} dibuat`, `Akun ${str(formData.get("accountCode"))}: Rp${num(formData.get("amount")).toLocaleString("id-ID")}.`);
   revalidatePath("/finansial/budgets");
   return;
 }
@@ -716,6 +905,7 @@ export async function createEmployee(formData: FormData): Promise<void> {
     salary: num(formData.get("salary")),
     leaveBalance: 12,
   });
+  await logAudit(await currentActor(), `Karyawan ${id} dibuat`, `${str(formData.get("name"))} — ${str(formData.get("position"))}.`);
   revalidatePath("/hr/employees");
   return;
 }
@@ -729,6 +919,7 @@ export async function recordAttendance(formData: FormData): Promise<void> {
     status: (str(formData.get("status")) || "hadir") as "hadir" | "terlambat" | "izin" | "sakit" | "cuti",
     note: str(formData.get("note")),
   });
+  await logAudit(await currentActor(), `Absensi ${str(formData.get("employeeId"))} dicatat`, `${str(formData.get("date")) || todayStr()} — ${str(formData.get("status")) || "hadir"}.`);
   revalidatePath("/hr/attendance");
   revalidatePath("/");
   return;
@@ -748,6 +939,7 @@ export async function createLeaveRequest(formData: FormData): Promise<void> {
     reason: str(formData.get("reason")),
     status: "menunggu",
   });
+  await logAudit(await currentActor(), `Cuti ${str(formData.get("employeeId"))} diajukan`, `${start} s/d ${end} (${days} hari).`);
   revalidatePath("/hr/leave");
   revalidatePath("/");
   return;
@@ -770,6 +962,7 @@ export async function setLeaveStatus(leaveId: number, status: string): Promise<v
     .update(schema.leaveRequests)
     .set({ status: status as "menunggu" | "disetujui" | "ditolak" })
     .where(eq(schema.leaveRequests.id, leaveId));
+  await logAudit(await currentActor(), `Cuti #${leaveId} → ${status}`, "");
   revalidatePath("/hr/leave");
   revalidatePath("/hr/employees");
   revalidatePath("/");
@@ -796,6 +989,7 @@ export async function createPayrollRun(formData: FormData): Promise<void> {
     await db.insert(schema.payrollLines).values({ runId, employeeId: e.id, gross: e.salary, bpjs, pph21, net: n });
   }
   await db.update(schema.payrollRuns).set({ totalGross: gross, totalNet: net }).where(eq(schema.payrollRuns.id, runId));
+  await logAudit(await currentActor(), `Payroll ${runId} dibuat`, `Bruto Rp${gross.toLocaleString("id-ID")}, neto Rp${net.toLocaleString("id-ID")}.`);
   revalidatePath("/hr/payroll");
   return;
 }
@@ -806,6 +1000,7 @@ export async function setPayrollStatus(runId: string, status: string): Promise<v
     .update(schema.payrollRuns)
     .set({ status: status as "draft" | "disetujui" | "dibayar" })
     .where(eq(schema.payrollRuns.id, runId));
+  await logAudit(await currentActor(), `Payroll ${runId} → ${status}`, "");
   revalidatePath("/hr/payroll");
   return;
 }
@@ -841,7 +1036,7 @@ export async function payPayrollRun(runId: string): Promise<void> {
     await bumpCashBalance(kasId, -run.totalNet);
   }
   await db.update(schema.payrollRuns).set({ status: "dibayar" }).where(eq(schema.payrollRuns.id, runId));
-  await logAudit("HRD", `Payroll ${runId} dibayar`, `Bruto ${run.totalGross.toLocaleString("id-ID")}; jurnal ${jeId}.`);
+  await logAudit(await currentActor(), `Payroll ${runId} dibayar`, `Bruto ${run.totalGross.toLocaleString("id-ID")}; jurnal ${jeId}.`);
   revalidatePath("/hr/payroll");
   revalidatePath("/finansial/journals");
   revalidatePath("/finansial/cash");
@@ -861,6 +1056,7 @@ export async function createJobOpening(formData: FormData): Promise<void> {
     status: "buka",
     applicantsCount: 0,
   });
+  await logAudit(await currentActor(), `Lowongan ${id} dibuat`, `${str(formData.get("title"))}.`);
   revalidatePath("/hr/recruitment");
   return;
 }
@@ -875,6 +1071,7 @@ export async function createTraining(formData: FormData): Promise<void> {
     cost: num(formData.get("cost")),
     status: "rencana",
   });
+  await logAudit(await currentActor(), `Pelatihan dicatat`, `${str(formData.get("title"))} — ${str(formData.get("employeeId"))}.`);
   revalidatePath("/hr/training");
   return;
 }
@@ -898,6 +1095,7 @@ export async function setPermission(roleName: string, moduleName: string, level:
   } else {
     await db.insert(schema.permissions).values({ companyId: 1, roleId: role.id, moduleId: mod.id, level: level as "none" | "lihat" | "kelola" | "approve" | "penuh" });
   }
+  await logAudit(await currentActor(), `Hak akses diubah`, `${roleName} / ${moduleName} → ${level}.`);
   revalidatePath("/pengaturan/hak-akses");
   revalidatePath("/", "layout");
   return;
@@ -906,6 +1104,7 @@ export async function setPermission(roleName: string, moduleName: string, level:
 export async function toggleModule(moduleId: number, enabled: boolean): Promise<void> {
   if (!db) return;
   await db.update(schema.modules).set({ enabled }).where(eq(schema.modules.id, moduleId));
+  await logAudit(await currentActor(), `Modul #${moduleId} ${enabled ? "diaktifkan" : "dinonaktifkan"}`, "");
   revalidatePath("/", "layout");
   return;
 }
@@ -924,6 +1123,7 @@ export async function addModule(formData: FormData): Promise<void> {
     enabled: true,
     sortOrder: modules.length,
   });
+  await logAudit(await currentActor(), `Modul ${str(formData.get("name"))} ditambah`, `Pilar ${str(formData.get("pillar")) || "marketing"}.`);
   revalidatePath("/", "layout");
   return;
 }
@@ -947,6 +1147,7 @@ export async function createAccount(formData: FormData): Promise<void> {
     normal: (str(formData.get("normalBalance")) || "debit") as "debit" | "kredit",
     isActive: true,
   });
+  await logAudit(await currentActor(), `Akun COA ${code} dibuat`, `${str(formData.get("name"))}.`);
   revalidatePath("/finansial/coa");
   return;
 }
@@ -980,6 +1181,7 @@ export async function createCashTransaction(formData: FormData): Promise<void> {
   if (!j.ok) return;
   await db.insert(schema.cashTransactions).values({ companyId: 1, accountId: kasId, type, amount, description: str(formData.get("description")) || `Kas ${type}`, refType: "manual", refId: jeId });
   await bumpCashBalance(kasId, type === "masuk" ? amount : -amount);
+  await logAudit(await currentActor(), `Kas ${type} Rp${amount.toLocaleString("id-ID")}`, `${str(formData.get("description")) || `Kas ${type}`} (jurnal ${jeId}).`);
   revalidatePath("/finansial/cash");
   revalidatePath("/finansial/journals");
   revalidatePath("/");
@@ -990,14 +1192,25 @@ export async function createCashTransaction(formData: FormData): Promise<void> {
 
 export async function adjustStockAction(formData: FormData): Promise<void> {
   if (!db) return;
-  const r = await adjustStock(
-    str(formData.get("productId")),
-    num(formData.get("qtyChange")),
-    "opname",
-    "",
-    str(formData.get("reason")),
-  );
-  if (!r.ok) return;
+  const productId = str(formData.get("productId"));
+  const qtyChange = num(formData.get("qtyChange"));
+  const reason = str(formData.get("reason"));
+  if (!productId || qtyChange === 0) return;
+  // Penyesuaian stok butuh persetujuan — dieksekusi saat disetujui
+  // (decideApprovalAction di actions-auth.ts memanggil adjustStock).
+  const refId = `OPN-${Date.now()}`;
+  await requestApproval({
+    type: "penyesuaian_stok",
+    refType: "stok",
+    refId,
+    title: `Penyesuaian stok ${productId} (${qtyChange > 0 ? "+" : ""}${qtyChange})`,
+    detail: reason || "Opname / penyesuaian stok manual.",
+    amount: 0,
+    payload: { productId, delta: qtyChange, warehouse: "Gudang Utama", note: reason },
+    requestedBy: await currentActor(),
+  });
+  await logAudit(await currentActor(), `Penyesuaian stok ${productId} diminta`, `${qtyChange} unit — menunggu persetujuan (${refId}).`);
   revalidatePath("/produksi/stock");
+  revalidatePath("/pengaturan/approval");
   revalidatePath("/");
 }

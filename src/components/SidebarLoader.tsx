@@ -1,22 +1,27 @@
-import { loadCompany, loadRoles } from "@/lib/data";
-import { getActiveRole, visibleModules, canManageAccess } from "@/lib/rbac";
+import { loadCompany } from "@/lib/data";
+import { getSessionUser } from "@/lib/auth";
+import { visibleModules, canManageAccess } from "@/lib/rbac";
+import { pendingCountFor } from "@/lib/approvals";
 import { PILLARS } from "@/lib/catalog";
 import { MODULE_ROUTES, PILLAR_STYLE } from "@/lib/menu";
 import Sidebar from "@/components/Sidebar";
 
 /**
- * Memuat data sidebar (perusahaan, role aktif, menu yang boleh dilihat).
- * Dijalankan di dalam <Suspense> di layout supaya shell statis halaman
- * tetap bisa diprerender — data ini dibaca dari cookie & database,
- * jadi hanya boleh jalan saat ada permintaan (bukan saat build).
+ * Memuat data sidebar (perusahaan, pengguna yang masuk, menu yang boleh
+ * dilihat, jumlah approval menunggu). Dijalankan di dalam <Suspense> di
+ * layout supaya shell statis halaman tetap bisa diprerender — data ini
+ * dibaca dari cookie & database, jadi hanya boleh jalan saat ada
+ * permintaan (bukan saat build). Bila belum login, tidak merender apa pun
+ * (layout sudah menangani halaman tanpa sesi, mis. /login).
  */
 export default async function SidebarLoader() {
-  const [company, roles, activeRole, visible, manageAccess] = await Promise.all([
+  const user = await getSessionUser();
+  if (!user) return null;
+  const [company, visible, manageAccess, pending] = await Promise.all([
     loadCompany(),
-    loadRoles(),
-    getActiveRole(),
     visibleModules(),
     canManageAccess(),
+    pendingCountFor(user.role),
   ]);
 
   const pillars = PILLARS.map((p) => ({ id: p.id, name: p.name, short: p.short, dot: PILLAR_STYLE[p.id].dot }));
@@ -30,11 +35,11 @@ export default async function SidebarLoader() {
   return (
     <Sidebar
       companyName={company.name}
-      roles={roles.map((r) => r.name)}
-      activeRole={activeRole}
+      user={{ name: user.name, role: user.role }}
       pillars={pillars}
       modules={modules}
       canManageAccess={manageAccess}
+      pendingApprovals={pending}
     />
   );
 }

@@ -82,6 +82,8 @@ export default async function QuotationsPage() {
             <Field label="Harga satuan (Rp)" hint="Kosongkan (0) untuk memakai harga jual produk."><input name="item0_price" type="number" min="0" className={inputCls} placeholder="Harga produk" /></Field>
             <Field label="Berlaku sampai"><input name="validUntil" type="date" className={inputCls} /></Field>
             <Field label="Catatan"><input name="notes" className={inputCls} placeholder="Mis. Termasuk ongkir" /></Field>
+            <Field label="Kode voucher (opsional)" hint="Harga member & voucher dihitung saat quotation dibuat."><input name="voucherCode" className={inputCls} placeholder="Mis. LEBARAN10" /></Field>
+            <Field label="Pakai poin (opsional)" hint="1 poin = Rp100. Harga member & voucher dihitung saat quotation dibuat."><input name="pointsToUse" type="number" min="0" defaultValue="0" className={inputCls} /></Field>
             <div className="sm:col-span-2 lg:col-span-3"><SubmitButton label="Simpan penawaran" /></div>
           </form>
         </Card>
