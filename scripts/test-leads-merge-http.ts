@@ -1,5 +1,5 @@
 /**
- * Uji HTTP penggabungan Pipeline ke Leads & CRM (lawan server lokal + database asli).
+ * Uji HTTP penggabungan Pipeline ke Lead & Pipeline (lawan server lokal + database asli).
  * Server harus sudah jalan:  npm run build && npx next start -p 3100
  * Jalankan:  BASE_URL=http://localhost:3100 npx tsx --env-file=.env.local scripts/test-leads-merge-http.ts
  * Membuat 1 sesi login agus, lalu membersihkannya di akhir. Tidak membuat/mengubah data lead.
@@ -101,7 +101,7 @@ async function main() {
     check("sidebar tidak menautkan /marketing/pipeline", !daftar.includes('href="/marketing/pipeline"'));
     const marketing = (await get("/marketing", cookie)).replace(/<!-- -->/g, "");
     check("halaman Marketing tidak menautkan /marketing/pipeline", !marketing.includes('href="/marketing/pipeline"'));
-    check("halaman Marketing masih menampilkan Leads & CRM", marketing.includes("Leads &amp; CRM") || marketing.includes("Leads & CRM"));
+    check("halaman Marketing masih menampilkan Lead & Pipeline", marketing.includes("Lead &amp; Pipeline") || marketing.includes("Lead & Pipeline"));
 
     // ── 6) Daftar: Lihat dari pipeline mendarat terfilter ────────────
     console.log("6) Lihat → Daftar terfilter");

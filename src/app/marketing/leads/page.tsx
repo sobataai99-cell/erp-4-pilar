@@ -53,7 +53,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const params = await searchParams;
   // Dua tampilan atas data yang sama: Daftar (default) dan Pipeline.
   const view = params.view === "pipeline" ? "pipeline" : "daftar";
-  const [allLeads, canEdit] = await Promise.all([loadLeads(), canManage("Leads & CRM")]);
+  const [allLeads, canEdit] = await Promise.all([loadLeads(), canManage("Lead & Pipeline")]);
   // Data tambahan hanya dibutuhkan tampilan Pipeline.
   const [quotations, salesOrders] = view === "pipeline"
     ? await Promise.all([loadQuotations(), loadSalesOrders()])
@@ -95,7 +95,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
 
   return (
     <div>
-      <PageHeader title="Leads & CRM" sub="Calon pelanggan yang masuk dari semua sumber. Isi data selengkap mungkin sejak awal — begitu tahapnya “menang”, lead bisa langsung dijadikan customer tanpa input ulang." />
+      <PageHeader title="Lead & Pipeline" sub="Calon pelanggan yang masuk dari semua sumber. Isi data selengkap mungkin sejak awal — begitu tahapnya “menang”, lead bisa langsung dijadikan customer tanpa input ulang." />
       {!hasDb && <NoDbNote />}
       {params.pesan === "ok" && (
         <div className="mb-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{params.detail ?? "Berhasil."}</div>
@@ -105,7 +105,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
       )}
 
       {/* ── Tab Daftar / Pipeline ─────────────────────────────────────── */}
-      <div className="mb-4 flex gap-2" role="tablist" aria-label="Tampilan Leads & CRM">
+      <div className="mb-4 flex gap-2" role="tablist" aria-label="Tampilan Lead & Pipeline">
         <Link
           href="/marketing/leads"
           role="tab"

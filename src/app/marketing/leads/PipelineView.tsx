@@ -37,7 +37,7 @@ function pageList(current: number, total: number): (number | "…")[] {
 
 /**
  * Tampilan Pipeline — dulu halaman /marketing/pipeline sendiri, kini salah
- * satu dari dua tampilan halaman Leads & CRM (di bawah tab "Pipeline").
+ * satu dari dua tampilan halaman Lead & Pipeline (di bawah tab "Pipeline").
  * Hitungan memakai computePipeline yang sama (jangan tulis ulang).
  * Semua tautan tetap di /marketing/leads dengan ?view=pipeline; tombol
  * "Lihat" mengarah ke tampilan Daftar yang sudah terfilter tahap itu.

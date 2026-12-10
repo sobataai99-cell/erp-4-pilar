@@ -79,7 +79,7 @@ async function main() {
     check("sidebar menautkan /marketing/tujuh-jurus", leads.includes('href="/marketing/tujuh-jurus"'));
     check("sidebar menampilkan nama 7 Jurus Banjir Order", leads.includes("7 Jurus Banjir Order"));
 
-    console.log("3) Role tanpa akses Leads & CRM tidak melihat entri");
+    console.log("3) Role tanpa akses Lead & Pipeline tidak melihat entri");
     const [rina] = await db.select().from(schema.users).where(eq(schema.users.username, "rina"));
     if (!rina) throw new Error("pengguna rina tidak ditemukan");
     const tokenRina = randomBytes(32).toString("hex");

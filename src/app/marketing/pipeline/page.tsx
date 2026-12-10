@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 
 /**
- * Route lama Pipeline Penjualan — kini digabung ke Leads & CRM sebagai
+ * Route lama Pipeline Penjualan — kini digabung ke Lead & Pipeline sebagai
  * tampilan "Pipeline" (?view=pipeline). Route ini dipertahankan sebagai
  * redirect supaya tautan/bookmark lama tidak 404.
  * connection() wajib dipanggil supaya redirect dievaluasi per request

@@ -326,3 +326,36 @@ dijalankan dua kali.
   lolos** (tanpa login redirect, angka dashboard, tautan kartu, sidebar
   menampilkan entri, HRD tanpa akses Marketing TIDAK melihat entri);
   regresi `scripts/test-leads-merge-http.ts` — **26/26 lolos**.
+
+## Ganti nama modul "Leads & CRM" → "Lead & Pipeline" (2026-12-10)
+
+- Keputusan pemilik: hanya nama tampilan yang berubah; isi TIDAK berubah
+  (tab Daftar = Lead seperti yang sudah ada, tab Pipeline = dashboard
+  makro yang sudah benar). Route TETAP `/marketing/leads`; tab "Daftar" |
+  "Pipeline" tetap; redirect `/marketing/pipeline` tetap jalan.
+- Identitas modul: hak akses (RBAC) dikunci oleh id numerik `modules.id`
+  di tabel `permissions` — BUKAN oleh nama. Nama dipakai sebagai kunci
+  lookup di kode (`getPermissionMap`, `MODULE_ROUTES`, `canManage`,
+  `defaultLevel`), jadi nama harus konsisten di tiga tempat sekaligus:
+  katalog (`src/lib/catalog.ts`), semua lookup nama di kode, DAN baris
+  modul di database. Dua baris modul bernama lama (id 1 dan 30, dari
+  insiden seed ganda) diganti namanya lewat UPDATE (tanpa migrasi skema):
+  `UPDATE modules SET name='Lead & Pipeline' WHERE name='Leads & CRM'`
+  — tautan permissions (per moduleId) tetap utuh.
+- File diubah: `src/lib/catalog.ts` (nama modul + `defaultLevel` Staff),
+  `src/lib/menu.ts` (kunci MODULE_ROUTES), `src/lib/leads.ts`,
+  `src/components/SidebarLoader.tsx`, `src/app/marketing/page.tsx`,
+  `src/app/marketing/leads/page.tsx` (judul + canManage + aria-label),
+  `src/app/marketing/leads/PipelineView.tsx`,
+  `src/app/marketing/pipeline/page.tsx`,
+  `src/app/marketing/tujuh-jurus/page.tsx` (tautan "Lihat Lead &
+  Pipeline"), `src/proxy.ts`, skrip uji. Tidak ada lagi teks
+  "Leads & CRM" di kode maupun di tampilan.
+- Uji: `scripts/test-rename-lead-pipeline-http.ts` — **22/22 lolos**
+  (judul baru, sidebar + kartu Marketing + matriks hak akses tampil
+  nama baru, HRD tidak melihat menu, redirect lama jalan, 5 lead utuh,
+  2 baris modul bernama baru); regresi merge 26/26, leads 24/24,
+  tujuh-jurus 22/22.
+- Catatan uji: sidebar adalah komponen klien — nama modul tampil di
+  payload flight sebagai `Lead \u0026 Pipeline`, bukan teks HTML biasa;
+  uji harus memeriksa bentuk itu.

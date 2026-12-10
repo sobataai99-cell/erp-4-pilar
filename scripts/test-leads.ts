@@ -1,5 +1,5 @@
 /**
- * Uji perbaikan Leads & CRM (lawan database asli).
+ * Uji perbaikan Lead & Pipeline (lawan database asli).
  * Jalankan:  npx tsx --env-file=.env.local scripts/test-leads.ts
  * Membuat 2 lead uji + 1 customer uji, lalu membersihkannya di akhir.
  * Lead contoh (LD-001..LD-005) dan customer contoh (CUST-001..CUST-003)

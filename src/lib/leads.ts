@@ -1,5 +1,5 @@
 /**
- * Logika Leads & CRM (dipakai server action di src/app/actions.ts).
+ * Logika Lead & Pipeline (dipakai server action di src/app/actions.ts).
  * Fungsi di sini murni database — tanpa cookies/revalidate — supaya bisa
  * diuji langsung dari skrip (lihat scripts/test-leads.ts).
  */

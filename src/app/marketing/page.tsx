@@ -16,7 +16,7 @@ export default async function MarketingPage() {
   ]);
   const menang = leads.filter((l) => l.stage === "menang");
   const pipelineValue = leads.filter((l) => l.stage !== "menang" && l.stage !== "kalah").reduce((s, l) => s + l.value, 0);
-  // Modul "Pipeline Penjualan" sudah digabung ke Leads & CRM (tampilan
+  // Modul "Pipeline Penjualan" sudah digabung ke Lead & Pipeline (tampilan
   // Pipeline) — disembunyikan dari daftar modul di sini, seperti di sidebar.
   const modules = modulesAll.filter((m) => m.pillar === "marketing" && m.enabled && m.name !== "Pipeline Penjualan");
 

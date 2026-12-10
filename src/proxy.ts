@@ -21,7 +21,7 @@ export function proxy(req: NextRequest) {
     url.pathname = "/login";
     return NextResponse.redirect(url);
   }
-  // Route lama Pipeline Penjualan sudah digabung ke Leads & CRM.
+  // Route lama Pipeline Penjualan sudah digabung ke Lead & Pipeline.
   // Redirect di sini (bukan di page) supaya selalu berupa 307 HTTP:
   // page memakai cacheComponents/PPR sehingga redirect() di page hanya
   // menghasilkan shell 200 + instruksi navigasi klien.

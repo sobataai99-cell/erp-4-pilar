@@ -166,7 +166,7 @@ export default async function TujuhJurusPage() {
               ))}
             </ul>
             <Link href="/marketing/leads" className="mt-4 inline-block text-sm font-semibold text-blue-800 hover:underline">
-              Lihat Leads &amp; CRM →
+              Lihat Lead &amp; Pipeline →
             </Link>
           </div>
         </Card>
@@ -329,7 +329,7 @@ export default async function TujuhJurusPage() {
               Data lama memakai sumber “Referensi” — dihitung sebagai referral. Siapa yang mereferensikan belum tercatat.
             </p>
             <Link href="/marketing/leads" className="mt-4 inline-block text-sm font-semibold text-blue-800 hover:underline">
-              Lihat Leads &amp; CRM →
+              Lihat Lead &amp; Pipeline →
             </Link>
           </div>
         </Card>

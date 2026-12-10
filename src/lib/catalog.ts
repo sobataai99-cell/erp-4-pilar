@@ -24,7 +24,7 @@ export interface CatalogModule {
 export const CATALOG_MODULES: CatalogModule[] = [
   {
     pillar: "marketing",
-    name: "Leads & CRM",
+    name: "Lead & Pipeline",
     description:
       "Satu pintu masuk semua calon customer: dari iklan, referral, walk-in, sampai marketplace — tercatat, tidak tercecer di chat pribadi.",
     workflow: [
@@ -524,7 +524,7 @@ export function defaultLevel(roleName: string, pillar: PillarId, moduleName: str
       return "none";
     case "Staff / Umum":
       if (moduleName === "Absensi, Shift & Cuti") return "kelola";
-      if (moduleName === "Leads & CRM") return "lihat";
+      if (moduleName === "Lead & Pipeline") return "lihat";
       if (moduleName === "Inventory & Gudang") return "lihat";
       return "none";
     default:

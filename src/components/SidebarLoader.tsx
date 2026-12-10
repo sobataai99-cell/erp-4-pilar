@@ -24,7 +24,7 @@ export default async function SidebarLoader() {
     pendingCountFor(user.role),
   ]);
   const pillars = PILLARS.map((p) => ({ id: p.id, name: p.name, short: p.short, dot: PILLAR_STYLE[p.id].dot }));
-  // Modul "Pipeline Penjualan" sudah digabung ke Leads & CRM (tampilan
+  // Modul "Pipeline Penjualan" sudah digabung ke Lead & Pipeline (tampilan
   // Pipeline di /marketing/leads?view=pipeline) — disembunyikan dari
   // navigasi. Baris modul di database + matriks hak akses dibiarkan apa
   // adanya supaya tidak merusak RBAC.
@@ -38,9 +38,9 @@ export default async function SidebarLoader() {
     }));
   // Dashboard "7 Jurus Banjir Order" bukan modul di database (Lapis 1:
   // tanpa migrasi, tanpa ubah matriks hak akses) — entri sidebarnya
-  // ditambahkan di sini, mengikuti hak akses modul "Leads & CRM":
-  // hanya muncul bila role boleh melihat Leads & CRM.
-  const leadsIdx = modules.findIndex((m) => m.name === "Leads & CRM");
+  // ditambahkan di sini, mengikuti hak akses modul "Lead & Pipeline":
+  // hanya muncul bila role boleh melihat Lead & Pipeline.
+  const leadsIdx = modules.findIndex((m) => m.name === "Lead & Pipeline");
   if (leadsIdx >= 0) {
     modules.splice(leadsIdx + 1, 0, {
       pillar: "marketing" as const,
