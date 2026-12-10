@@ -285,3 +285,44 @@ dijalankan dua kali.
   halaman Marketing tanpa tautan pipeline, Lihat → Daftar terfilter);
   regresi `scripts/test-leads-http.ts` — **24/24 lolos**. Data uji
   dibersihkan (5 lead contoh utuh).
+
+## Dashboard 7 Jurus Banjir Order — Lapis 1 BRM 2.0 (2026-12-10)
+
+- Tanpa migrasi database, tanpa ubah skema/data. Semua angka dihitung
+  dari data yang sudah hidup; yang belum ada datanya tampil
+  "Belum ada data" (bukan angka karangan).
+- Modul hitung baru `src/lib/tujuh-jurus.ts` (`computeTujuhJurus`,
+  pola `computePipeline`): omzet bulan berjalan vs target (konvensi
+  halaman Target: SO menurut tanggal kirim), % lolos antar tahap
+  pipeline, repeat/ATV/frekuensi/pemasukan per pelanggan, lead & order
+  per kanal, lead per campaign + biaya per lead, lead referral, member
+  & voucher. Halaman `/marketing/tujuh-jurus`: baris Realita vs Target,
+  Double Funnel (akuisisi + retensi), 7 kartu jurus dengan tautan ke
+  halaman terkait. Angka besar pakai clamp (tidak keluar kartu di HP).
+- Sidebar: entri "7 Jurus Banjir Order" disisipkan setelah "Leads & CRM"
+  di `src/components/SidebarLoader.tsx` — mengikuti hak akses modul
+  Leads & CRM (hanya muncul bila role boleh melihat Leads & CRM).
+  BUKAN modul di database: `CATALOG_MODULES` + matriks hak akses
+  tidak disentuh. Rute ditambahkan di `src/lib/menu.ts`
+  (`MODULE_ROUTES`). Proxy sudah melindungi route baru (tanpa login
+  dialihkan ke /login).
+- KOREKSI terhadap kajian BRM: klaim "tidak ada lead yang terhubung ke
+  campaign" TERNYATA SALAH untuk data contoh saat ini — seed mengisi
+  `campaignId` (LD-001 & LD-005 → CMP-001, LD-003 → CMP-002), jadi
+  biaya per lead BISA dihitung (CMP-001 Rp2.500.000/lead, CMP-002
+  Rp8.000.000/lead). Yang benar-benar belum ada: form lead tetap
+  tidak punya dropdown Campaign (lead baru tidak akan terhubung).
+  Juga: sumber "Referensi" (ejaan lama di data contoh, LD-002) dihitung
+  sebagai referral bersama "Referral".
+- Nilai database saat ini (Des 2026): 5 lead semua Baru Rp67.500.000;
+  omzet Des Rp4.500.000 (hanya SO-002 bertanggal kirim Des) vs target
+  Rp25.000.000 = 18%; 5 SO total Rp68.500.000; repeat 2 dari 3 pembeli
+  (67%); rata-rata transaksi Rp13.700.000; frekuensi 1,67×; pemasukan
+  per pelanggan Rp22.833.333; 2 campaign (1 aktif, budget total
+  Rp13.000.000); 3 member (6.400 poin).
+- Uji: `scripts/test-tujuh-jurus.ts` — **34/34 lolos** (angka database
+  asli + kasus sintetis konversi/repeat/campaign tanpa lead/tanpa
+  target/data kosong); `scripts/test-tujuh-jurus-http.ts` — **22/22
+  lolos** (tanpa login redirect, angka dashboard, tautan kartu, sidebar
+  menampilkan entri, HRD tanpa akses Marketing TIDAK melihat entri);
+  regresi `scripts/test-leads-merge-http.ts` — **26/26 lolos**.
