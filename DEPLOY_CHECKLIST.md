@@ -193,3 +193,35 @@ dijalankan dua kali.
   sebagai HRD tanpa Owner, dan 3 permintaan palsu HRD ke akun Owner
   yang ditolak server). Pengguna uji dihapus sesudahnya; catatan audit
   tetap tersimpan.
+
+## Perbaikan Leads & CRM (2026-12-10)
+
+- Aturan data Amir: form tambah selalu di ATAS, daftar di bawah dengan
+  filter + pagination (50 data/halaman, ada pilihan jumlah tampil).
+  Semua field yang merujuk data master harus DROPDOWN (bukan teks bebas)
+  supaya database rapi dengan kode unik. Lead diisi data lengkap sejak
+  awal dan saat tahap "menang" dijadikan Customer tanpa input ulang.
+- `/marketing/leads`: form "Tambah lead baru" pindah ke atas (Nama*,
+  No. WA/Telepon*, Email, Alamat, Sumber dropdown, Perkiraan Nilai,
+  Catatan); daftar di bawah dengan filter cari (nama/telepon/email/
+  alamat), Sumber (dropdown), Tahap (dropdown), tombol Reset; pagination
+  default 50/halaman, pemilih 25/50/100, navigasi Sebelumnya/Berikutnya
+  + nomor halaman.
+- Tombol "Jadikan Customer" pada lead tahap menang: buat Customer dari
+  data lead (nama, telepon, email, alamat, sumber, catatan), CEK DUPLIKAT
+  berdasar nomor telepon (dinormalisasi: hanya angka, 62 → 0) — bila
+  sudah ada, tautkan ke customer itu tanpa membuat ganda; tautan disimpan
+  di leads.customerId; tercatat di audit log. Customer hasil konversi
+  muncul di Customer & After-Sales dan bisa dijadikan member di
+  Member & Voucher. Logika di `src/lib/leads.ts` (murni database),
+  server action tipis di `src/app/actions.ts`.
+- Migrasi `drizzle/0003_leads-alamat-customer.sql`: kolom address +
+  customerId di tabel leads (default ''). 5 lead contoh tetap utuh.
+- Uji: `npx tsx --env-file=.env.local scripts/test-leads.ts` — **24/24
+  lolos** (kolom baru, lead contoh utuh, konversi menang → customer,
+  konversi kedua tidak menduplikat, dedupe telepon ke CUST-001,
+  audit log, cleanup ke 5 lead + 3 customer); uji HTTP
+  `scripts/test-leads-http.ts` lawan `next start` lokal — **24/24
+  lolos** (form di atas daftar, filter cari/sumber/tahap, pagination
+  25/50/100, tombol Jadikan Customer tampil). Data uji dibersihkan
+  sesudahnya.

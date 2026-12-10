@@ -10,6 +10,7 @@ import { ROLE_COOKIE } from "@/lib/rbac";
 import { currentActor } from "@/lib/auth";
 import { getSetting, isPkp } from "@/lib/settings";
 import { getPrice, findMemberByCustomer, redeemPoints } from "@/lib/pricing";
+import { convertLeadToCustomer as convertLeadToCustomerLib } from "@/lib/leads";
 import { calcPpn, issueTaxInvoice } from "@/lib/tax";
 import { requestApproval, hasApproved } from "@/lib/approvals";
 import { COA_GROUPS } from "@/lib/coa";
@@ -60,25 +61,46 @@ export async function setActiveRole(roleName: string): Promise<void> {
 
 export async function createLead(formData: FormData): Promise<void> {
   if (!db) return;
+  const name = str(formData.get("name"));
+  const phone = str(formData.get("phone"));
+  if (!name || !phone) return; // Nama + No. WA/Telepon wajib
   const rows = await db.select({ id: schema.leads.id }).from(schema.leads);
   const id = await nextDocId("LD", rows.map((r) => r.id));
   await db.insert(schema.leads).values({
     id,
     companyId: 1,
-    name: str(formData.get("name")),
+    name,
     source: str(formData.get("source")),
-    phone: str(formData.get("phone")),
+    phone,
     email: str(formData.get("email")),
+    address: str(formData.get("address")),
     notes: str(formData.get("notes")),
     stage: "baru",
     value: num(formData.get("value")),
     campaignId: str(formData.get("campaignId")),
   });
-  await logAudit(await currentActor(), `Lead ${id} dibuat`, `${str(formData.get("name"))} — ${str(formData.get("source"))}.`);
+  await logAudit(await currentActor(), `Lead ${id} dibuat`, `${name} — ${str(formData.get("source"))}.`);
   revalidatePath("/marketing/leads");
   revalidatePath("/marketing/pipeline");
   revalidatePath("/");
   return;
+}
+
+/**
+ * Jadikan lead tahap "menang" sebagai Customer (logika di src/lib/leads.ts,
+ * cek duplikat berdasar nomor telepon). Pembungkus tipis: tambah aktor +
+ * revalidate halaman terkait.
+ */
+export async function convertLeadToCustomer(leadId: string): Promise<{ ok: boolean; message: string }> {
+  const r = await convertLeadToCustomerLib(leadId, await currentActor());
+  revalidatePath("/marketing/leads");
+  if (r.ok) {
+    revalidatePath("/marketing/customers");
+    revalidatePath("/marketing/member");
+    revalidatePath("/marketing/pipeline");
+    revalidatePath("/");
+  }
+  return r;
 }
 
 export async function updateLeadStage(leadId: string, stage: string): Promise<void> {

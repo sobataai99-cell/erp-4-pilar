@@ -222,6 +222,7 @@ export const leads = pgTable("leads", {
   source: text("source").notNull().default(""),
   phone: text("phone").notNull().default(""),
   email: text("email").notNull().default(""),
+  address: text("address").notNull().default(""),
   notes: text("notes").notNull().default(""),
   stage: text("stage", {
     enum: ["baru", "kualifikasi", "penawaran", "negosiasi", "menang", "kalah"],
@@ -230,6 +231,7 @@ export const leads = pgTable("leads", {
     .default("baru"),
   value: integer("value").notNull().default(0), // estimasi nilai (rupiah)
   campaignId: text("campaign_id").notNull().default(""),
+  customerId: text("customer_id").notNull().default(""), // terisi saat lead dijadikan customer
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
