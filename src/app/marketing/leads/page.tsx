@@ -1,13 +1,15 @@
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
-import { loadLeads } from "@/lib/data";
+import Link from "next/link";
+import { loadLeads, loadQuotations, loadSalesOrders } from "@/lib/data";
 import { hasDb } from "@/db";
 import { canManage } from "@/lib/rbac";
 import { LEAD_STAGES, LEAD_SOURCES } from "@/lib/catalog";
 import { createLead, updateLeadStage, convertLeadToCustomer } from "@/app/actions";
+import PipelineView from "./PipelineView";
 import { Card, CardHeader, PageHeader, TableWrap, Th, Td, StatusBadge, Money, Empty, Field, inputCls, SubmitButton, NoDbNote, RowButton } from "@/components/ui";
 
-type SearchParams = { q?: string; sumber?: string; tahap?: string; page?: string; perPage?: string; pesan?: string; detail?: string };
+type SearchParams = { q?: string; sumber?: string; tahap?: string; page?: string; perPage?: string; pesan?: string; detail?: string; view?: string };
 
 async function changeStage(formData: FormData) {
   "use server";
@@ -49,7 +51,13 @@ function pageList(current: number, total: number): (number | "…")[] {
 export default async function LeadsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   await connection();
   const params = await searchParams;
+  // Dua tampilan atas data yang sama: Daftar (default) dan Pipeline.
+  const view = params.view === "pipeline" ? "pipeline" : "daftar";
   const [allLeads, canEdit] = await Promise.all([loadLeads(), canManage("Leads & CRM")]);
+  // Data tambahan hanya dibutuhkan tampilan Pipeline.
+  const [quotations, salesOrders] = view === "pipeline"
+    ? await Promise.all([loadQuotations(), loadSalesOrders()])
+    : [[], []];
 
   // ── Filter ────────────────────────────────────────────────────────────
   const q = (params.q ?? "").trim();
@@ -96,6 +104,32 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
         <div className="mb-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{params.detail ?? "Gagal."}</div>
       )}
 
+      {/* ── Tab Daftar / Pipeline ─────────────────────────────────────── */}
+      <div className="mb-4 flex gap-2" role="tablist" aria-label="Tampilan Leads & CRM">
+        <Link
+          href="/marketing/leads"
+          role="tab"
+          aria-selected={view === "daftar"}
+          className={`rounded-xl px-4 py-2 text-sm font-semibold ring-1 ring-inset ${
+            view === "daftar" ? "bg-blue-800 text-white ring-blue-800" : "bg-white text-slate-700 ring-slate-200 hover:bg-slate-50"
+          }`}
+        >
+          Daftar
+        </Link>
+        <Link
+          href="/marketing/leads?view=pipeline"
+          role="tab"
+          aria-selected={view === "pipeline"}
+          className={`rounded-xl px-4 py-2 text-sm font-semibold ring-1 ring-inset ${
+            view === "pipeline" ? "bg-blue-800 text-white ring-blue-800" : "bg-white text-slate-700 ring-slate-200 hover:bg-slate-50"
+          }`}
+        >
+          Pipeline
+        </Link>
+      </div>
+
+      {view === "daftar" ? (
+        <>
       {canEdit && (
         <Card className="mb-4">
           <CardHeader title="Tambah lead baru" sub="Nama, No. WA / Telepon, dan Sumber wajib — sisanya boleh kosong. Lead baru masuk ke tahap “baru” dan muncul di Pipeline." />
@@ -224,6 +258,16 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
           </div>
         )}
       </Card>
+        </>
+      ) : (
+        <PipelineView
+          leads={allLeads}
+          quotations={quotations}
+          salesOrders={salesOrders}
+          tahapRaw={params.tahap ?? "baru"}
+          pageRaw={params.page ?? "1"}
+        />
+      )}
     </div>
   );
 }

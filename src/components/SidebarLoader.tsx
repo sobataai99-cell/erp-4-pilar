@@ -24,12 +24,18 @@ export default async function SidebarLoader() {
     pendingCountFor(user.role),
   ]);
   const pillars = PILLARS.map((p) => ({ id: p.id, name: p.name, short: p.short, dot: PILLAR_STYLE[p.id].dot }));
-  const modules = visible.map((m) => ({
-    pillar: m.pillar,
-    name: m.name,
-    href: MODULE_ROUTES[m.name] ?? "/",
-    level: m.level,
-  }));
+  // Modul "Pipeline Penjualan" sudah digabung ke Leads & CRM (tampilan
+  // Pipeline di /marketing/leads?view=pipeline) — disembunyikan dari
+  // navigasi. Baris modul di database + matriks hak akses dibiarkan apa
+  // adanya supaya tidak merusak RBAC.
+  const modules = visible
+    .filter((m) => m.name !== "Pipeline Penjualan")
+    .map((m) => ({
+      pillar: m.pillar,
+      name: m.name,
+      href: MODULE_ROUTES[m.name] ?? "/",
+      level: m.level,
+    }));
 
   return (
     <Sidebar

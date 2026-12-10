@@ -251,3 +251,37 @@ dijalankan dua kali.
   **24/24 lolos** (tanpa login redirect ke /login, kartu makro, detail
   per tahap, pagination 50/halaman dengan 55 lead uji, tahap tidak dikenal
   kembali ke Baru). Data uji dibersihkan sesudahnya (5 lead contoh utuh).
+
+## Pipeline digabung ke Leads & CRM (2026-12-10, opsi 1)
+
+- Keputusan pemilik: menu Pipeline dihapus; Leads & CRM menjadi satu
+  halaman dengan dua tampilan atas data yang sama — Daftar (default) dan
+  Pipeline — lewat `?view=daftar` / `?view=pipeline`, dengan tab
+  "Daftar" | "Pipeline" di atas halaman.
+- Tampilan Daftar TIDAK BERUBAH (form di atas, filter + pagination,
+  Jadikan Customer). Tampilan Pipeline memindahkan isi halaman pipeline
+  lama: 4 kartu ringkasan + 6 kartu makro tahap + tabel detail tahap
+  yang diklik (pagination 50/halaman). Hitungan PAKAI ULANG
+  `src/lib/pipeline.ts` (computePipeline).
+- Tombol "Lihat" di detail pipeline mengarah ke
+  `/marketing/leads?view=daftar&tahap=<tahap>` (mendarat di daftar kerja
+  yang sudah terfilter).
+- Route `/marketing/pipeline` dipertahankan sebagai redirect ke
+  `/marketing/leads?view=pipeline` (tahap + page dipertahankan).
+  Redirect DITERAPKAN DI `src/proxy.ts` (307 HTTP) — redirect() di page
+  saja TIDAK cukup karena cacheComponents/PPR: page ter-render sebagai
+  shell 200 + instruksi navigasi klien. Page redirect tetap ada sebagai
+  cadangan. Tanpa login, /marketing/pipeline tetap dialihkan ke /login
+  dulu (cek auth jalan sebelum redirect pipeline).
+- Sidebar: entri "Pipeline Penjualan" disembunyikan (filter di
+  `src/components/SidebarLoader.tsx`); kartu modul yang sama juga
+  disembunyikan di halaman ringkasan Marketing (`/marketing`).
+  Baris modul "Pipeline Penjualan" di database + matriks hak akses
+  DIBIARKAN apa adanya (tidak merusak RBAC) — akses tampilan Pipeline
+  kini mengikuti hak akses modul "Leads & CRM".
+- Uji: `npx tsx --env-file=.env.local scripts/test-leads-merge-http.ts`
+  — **26/26 lolos** (tab berpindah, hitungan database asli Baru 5 orang
+  Rp67.500.000, redirect route lama + pertahankan tahap/page, sidebar &
+  halaman Marketing tanpa tautan pipeline, Lihat → Daftar terfilter);
+  regresi `scripts/test-leads-http.ts` — **24/24 lolos**. Data uji
+  dibersihkan (5 lead contoh utuh).
