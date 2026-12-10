@@ -98,14 +98,15 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
 
       {canEdit && (
         <Card className="mb-4">
-          <CardHeader title="Tambah lead baru" sub="Hanya Nama dan No. WA / Telepon yang wajib — sisanya boleh kosong. Lead baru masuk ke tahap “baru” dan muncul di Pipeline." />
+          <CardHeader title="Tambah lead baru" sub="Nama, No. WA / Telepon, dan Sumber wajib — sisanya boleh kosong. Lead baru masuk ke tahap “baru” dan muncul di Pipeline." />
           <form action={createLead} className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
             <Field label="Nama *"><input name="name" required className={inputCls} placeholder="Nama calon pelanggan" /></Field>
             <Field label="No. WA / Telepon *"><input name="phone" required className={inputCls} placeholder="08xxxxxxxxxx" /></Field>
             <Field label="Email"><input name="email" type="email" className={inputCls} placeholder="email@contoh.id" /></Field>
             <Field label="Alamat"><input name="address" className={inputCls} placeholder="Jl. Contoh No. 1, Kota" /></Field>
-            <Field label="Sumber">
-              <select name="source" className={inputCls}>
+            <Field label="Sumber *">
+              <select name="source" required defaultValue="" className={inputCls}>
+                <option value="" disabled>Pilih sumber…</option>
                 {LEAD_SOURCES.map((s) => (
                   <option key={s} value={s}>{s}</option>
                 ))}

@@ -14,6 +14,7 @@ import { convertLeadToCustomer as convertLeadToCustomerLib } from "@/lib/leads";
 import { calcPpn, issueTaxInvoice } from "@/lib/tax";
 import { requestApproval, hasApproved } from "@/lib/approvals";
 import { COA_GROUPS } from "@/lib/coa";
+import { LEAD_SOURCES } from "@/lib/catalog";
 import { todayStr } from "@/lib/data";
 
 
@@ -63,14 +64,15 @@ export async function createLead(formData: FormData): Promise<void> {
   if (!db) return;
   const name = str(formData.get("name"));
   const phone = str(formData.get("phone"));
-  if (!name || !phone) return; // Nama + No. WA/Telepon wajib
+  const source = str(formData.get("source"));
+  if (!name || !phone || !source || !LEAD_SOURCES.includes(source)) return; // Nama + No. WA/Telepon + Sumber wajib
   const rows = await db.select({ id: schema.leads.id }).from(schema.leads);
   const id = await nextDocId("LD", rows.map((r) => r.id));
   await db.insert(schema.leads).values({
     id,
     companyId: 1,
     name,
-    source: str(formData.get("source")),
+    source,
     phone,
     email: str(formData.get("email")),
     address: str(formData.get("address")),
@@ -79,7 +81,7 @@ export async function createLead(formData: FormData): Promise<void> {
     value: num(formData.get("value")),
     campaignId: str(formData.get("campaignId")),
   });
-  await logAudit(await currentActor(), `Lead ${id} dibuat`, `${name} — ${str(formData.get("source"))}.`);
+  await logAudit(await currentActor(), `Lead ${id} dibuat`, `${name} — ${source}.`);
   revalidatePath("/marketing/leads");
   revalidatePath("/marketing/pipeline");
   revalidatePath("/");
