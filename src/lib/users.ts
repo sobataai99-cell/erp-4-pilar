@@ -173,11 +173,15 @@ export async function createUser(
   return { ok: true, message: `Pengguna ${username} berhasil dibuat.`, userId: inserted[0].id };
 }
 
-// ── Ubah pengguna (nama, role, status aktif) ───────────────────────────
-
+// ── Ubah pengguna (nama, username, role, status aktif) ──────────────────
+// Username BOLEH diubah di tempat (keputusan pemilik 2026-12-10): akun
+// tetap satu, jejak audit & riwayat kerja tetap utuh. Kata sandi, 2FA,
+// dan role tidak berubah akibat ganti username. Sesi login yang sedang
+// jalan tetap berlaku karena sesi terikat userId, bukan username
+// (lihat src/lib/auth.ts: sessions.userId).
 export async function updateUser(
   actor: Actor,
-  input: { userId: number; name: string; role: string; active: boolean },
+  input: { userId: number; name: string; role: string; active: boolean; username?: string },
 ): Promise<UserResult> {
   const denied = assertManager(actor);
   if (denied) return { ok: false, error: denied };
@@ -189,6 +193,26 @@ export async function updateUser(
 
   const name = input.name.trim();
   if (!name) return { ok: false, error: "Nama harus diisi." };
+  // Username baru (opsional — bila tidak dikirim, nama lama dipertahankan).
+  // Aturan sama seperti pembuatan akun: lowercase, min 3 karakter, tanpa
+  // spasi, dan harus unik.
+  let newUsername = target.username;
+  let usernameChanged = false;
+  if (input.username !== undefined) {
+    newUsername = input.username.trim().toLowerCase();
+    const badUsername = validateUsername(newUsername);
+    if (badUsername) return { ok: false, error: badUsername };
+    usernameChanged = newUsername !== target.username;
+    if (usernameChanged) {
+      const clash = await db
+        .select({ id: schema.users.id })
+        .from(schema.users)
+        .where(and(eq(schema.users.companyId, target.companyId), eq(schema.users.username, newUsername)));
+      if (clash.length > 0) {
+        return { ok: false, error: `Username “${newUsername}” sudah dipakai. Pilih username lain.` };
+      }
+    }
+  }
   const role = input.role.trim();
   if (!roleOptionsFor(actor.role).includes(role)) {
     return { ok: false, error: "Role tidak valid untuk Anda." };
@@ -208,10 +232,24 @@ export async function updateUser(
     }
   }
 
-  await db
-    .update(schema.users)
-    .set({ name, role, active: input.active })
-    .where(eq(schema.users.id, target.id));
+  try {
+    await db
+      .update(schema.users)
+      .set({ name, username: newUsername, role, active: input.active })
+      .where(eq(schema.users.id, target.id));
+  } catch {
+    // Pengaman terakhir (unique constraint company+username) bila ada
+    // balapan dengan pembuatan akun lain di saat yang sama.
+    return { ok: false, error: `Username “${newUsername}” sudah dipakai. Pilih username lain.` };
+  }
+  if (usernameChanged) {
+    await logAudit(
+      actorLabel(actor),
+      "Username diubah",
+      `Username ${target.username} diubah menjadi ${newUsername} oleh ${actorLabel(actor)} (pengguna: ${name}, role ${role}, status ${input.active ? "aktif" : "nonaktif"}).`,
+    );
+    return { ok: true, message: `Username berhasil diubah menjadi ${newUsername}. Login berikutnya memakai username baru.` };
+  }
   await logAudit(
     actorLabel(actor),
     "Pengguna diubah",

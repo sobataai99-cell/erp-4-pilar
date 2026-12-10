@@ -32,15 +32,17 @@ export async function createUserAction(formData: FormData): Promise<ActionResult
   return r;
 }
 
-/** Ubah pengguna (nama, role, status aktif). */
+/** Ubah pengguna (nama, username, role, status aktif). */
 export async function updateUserAction(formData: FormData): Promise<ActionResult> {
   const actor = await getSessionUser();
   if (!actor) return { ok: false, error: "Anda belum masuk." };
+  const usernameRaw = formData.get("username");
   const r = await updateUser(actor, {
     userId: Number(formData.get("userId")),
     name: str(formData.get("name")),
     role: str(formData.get("role")),
     active: formData.get("active") === "true",
+    ...(typeof usernameRaw === "string" ? { username: usernameRaw } : {}),
   });
   if (r.ok) revalidatePath("/pengaturan/pengguna");
   return r;

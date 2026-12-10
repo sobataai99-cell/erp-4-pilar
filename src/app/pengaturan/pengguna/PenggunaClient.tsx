@@ -25,6 +25,7 @@ export default function PenggunaClient({
   // ── Ubah pengguna: pilih akun, lalu isian terisi otomatis ──────────
   const [editId, setEditId] = useState("");
   const editUser = users.find((u) => String(u.id) === editId);
+  const [editUsername, setEditUsername] = useState("");
   const [editName, setEditName] = useState("");
   const [editRole, setEditRole] = useState("");
   const [editActive, setEditActive] = useState(true);
@@ -34,6 +35,7 @@ export default function PenggunaClient({
     setEditMsg(null);
     const u = users.find((x) => String(x.id) === id);
     if (u) {
+      setEditUsername(u.username);
       setEditName(u.name);
       setEditRole(u.role);
       setEditActive(u.active);
@@ -61,6 +63,7 @@ export default function PenggunaClient({
     try {
       const fd = new FormData();
       fd.set("userId", String(editUser.id));
+      fd.set("username", editUsername);
       fd.set("name", editName);
       fd.set("role", editRole);
       fd.set("active", editActive ? "true" : "false");
@@ -68,6 +71,7 @@ export default function PenggunaClient({
       setEditMsg({ ok: r.ok, text: r.ok ? (r.message ?? "Pengguna berhasil diubah.") : (r.error ?? "Gagal mengubah pengguna.") });
       if (r.ok) {
         setEditId("");
+        setEditUsername("");
         setEditName("");
         setEditRole("");
         setEditActive(true);
@@ -170,7 +174,7 @@ export default function PenggunaClient({
 
         {/* Ubah pengguna */}
         <Card>
-          <CardHeader title="Ubah pengguna" sub="Pilih akun, lalu ubah nama, role, atau status aktifnya. Akun sendiri tidak boleh dinonaktifkan dan role-nya tidak boleh diubah." />
+          <CardHeader title="Ubah pengguna" sub="Pilih akun, lalu ubah username, nama, role, atau status aktifnya. Akun sendiri tidak boleh dinonaktifkan dan role-nya tidak boleh diubah." />
           <form onSubmit={submitEdit} className="grid gap-4 p-5">
             <Field label="Pilih akun">
               <select value={editId} onChange={(e) => pickEdit(e.target.value)} required className={inputCls}>
@@ -182,6 +186,14 @@ export default function PenggunaClient({
                 ))}
               </select>
             </Field>
+            <Field label="Username" hint="Minimal 3 karakter, tanpa spasi. Dipakai untuk login — harus unik.">
+              <input name="username" value={editUsername} onChange={(e) => setEditUsername(e.target.value)} required minLength={3} disabled={!editUser} placeholder="Pilih akun dulu" autoComplete="username" className={inputCls} />
+            </Field>
+            {editUser && editUser.id === actor.id && (
+              <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm font-medium text-amber-700" role="alert">
+                Ini akun Anda — setelah disimpan, login berikutnya memakai username baru. Kata sandi dan 2FA tidak berubah.
+              </p>
+            )}
             <Field label="Nama lengkap">
               <input value={editName} onChange={(e) => setEditName(e.target.value)} required disabled={!editUser} placeholder="Pilih akun dulu" className={inputCls} />
             </Field>

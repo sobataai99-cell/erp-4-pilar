@@ -359,3 +359,38 @@ dijalankan dua kali.
 - Catatan uji: sidebar adalah komponen klien — nama modul tampil di
   payload flight sebagai `Lead \u0026 Pipeline`, bukan teks HTML biasa;
   uji harus memeriksa bentuk itu.
+
+## Ubah username di tempat (2026-12-10)
+
+- Keputusan pemilik: ubah username DI TEMPAT (bukan buat akun baru +
+  hapus lama), supaya jejak audit & riwayat kerja pengguna tetap utuh.
+- Form "Ubah pengguna" (`/pengaturan/pengguna`) kini punya field
+  USERNAME (terisi nama sekarang, bisa diedit). Aturan sama seperti
+  pembuatan akun: minimal 3 karakter, tanpa spasi, unik — ditegakkan
+  di server (`src/lib/users.ts` `updateUser`, parameter `username`
+  opsional supaya pemanggil lama tanpa username tetap jalan).
+  Nama disimpan lowercase seperti pembuatan akun; bila nama sama
+  (beda huruf besar/kecil saja) dianggap tidak berubah.
+- Perubahan username dicatat di audit log sebagai peristiwa sendiri
+  ("Username diubah", note "Username X diubah menjadi Y oleh ...").
+  Kata sandi, 2FA, dan role tidak berubah akibat ganti username.
+- Sesi login yang sedang jalan tetap berlaku (sesi terikat `userId`,
+  bukan nama — diverifikasi di `src/lib/auth.ts`).
+- Aturan yang sudah ada tetap berlaku: HRD tetap tidak bisa menyentuh
+  akun Owner (termasuk ganti username-nya — dicek di server);
+  ganti username akun sendiri BOLEH, form menampilkan peringatan
+  bahwa login berikutnya memakai nama baru.
+- Perbaikan ikut: `scripts/test-pengguna.ts` membandingkan nama
+  Hartono dengan "Hartono Wijaya" yang sudah kedaluwarsa (nama
+  tampilan pemilik kini "M Amirur Rosyidin") — diubah membandingkan
+  dengan nama di awal uji, supaya uji tidak gagal bila pemilik
+  mengganti nama tampilannya lagi.
+- Uji: `scripts/test-ubah-username.ts` — **32/32 lolos** (rename +
+  login nama baru, sesi lama tetap berlaku, nama kembar/tidak valid
+  ditolak, HRD ke Owner ditolak, ganti nama sendiri, kompatibilitas
+  tanpa username, audit log, pengguna lain utuh);
+  `scripts/test-ubah-username-http.ts` — **12/12 lolos** (route
+  terlindungi, sesi lama tetap 200 setelah rename, field Username
+  ada di kedua form); regresi `scripts/test-pengguna.ts` — **34/34
+  lolos**. Pengguna uji dihapus sesudahnya; catatan audit tetap
+  tersimpan.

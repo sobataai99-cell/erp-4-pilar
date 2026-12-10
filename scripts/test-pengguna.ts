@@ -88,11 +88,12 @@ async function main() {
   // ── 6) HRD menyasar akun Owner (dipalsukan) → ditolak ──────────────
   console.log("6) Aksi HRD ke akun Owner → ditolak");
   const hashBefore = (await db.select().from(schema.users).where(eq(schema.users.id, hartono.id)))[0].passwordHash;
+  const nameBefore = hartono.name; // nama tampilan bisa diganti pemiliknya (dulu "Hartono Wijaya")
   const r6a = await updateUser(rina, { userId: hartono.id, name: "Hartono Palsu", role: "HRD", active: true });
   check("ubah Owner ditolak", r6a.ok === false, r6a.error ?? "");
   const r6b = await resetUserPassword(rina, { userId: hartono.id, password: "Palsu1234", confirmPassword: "Palsu1234" });
   check("reset kata sandi Owner ditolak", r6b.ok === false, r6b.error ?? "");
-  check("nama Hartono tidak berubah", (await actorOf("hartono")).name === "Hartono Wijaya");
+  check("nama Hartono tidak berubah", (await actorOf("hartono")).name === nameBefore);
   const hashAfter = (await db.select().from(schema.users).where(eq(schema.users.id, hartono.id)))[0].passwordHash;
   check("hash kata sandi Hartono tidak berubah", hashBefore === hashAfter);
 
