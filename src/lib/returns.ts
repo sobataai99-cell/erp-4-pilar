@@ -4,7 +4,7 @@ import * as schema from "@/db/schema";
 import { postJournal, nextJournalId } from "./journal";
 import { receiveStock, issueStockFEFO, getBatches } from "./inventory";
 import { isPkp } from "./settings";
-import { calcTier } from "./pricing";
+import { calcTier, pointsFor, type MemberTier } from "./pricing";
 import { todayStr } from "./data";
 import type { ApprovalRow } from "./approvals";
 
@@ -58,7 +58,8 @@ async function cashAccountId(name: string): Promise<number | null> {
  * Eksekusi retur penjualan yang sudah disetujui.
  * Barang kondisi "baik" kembali ke Gudang Utama (batch = id retur);
  * barang "rusak" tidak kembali ke stok. Jurnal pembalik, piutang
- * dikurangi, dan total belanja member dikurangi (tier dihitung ulang).
+ * dikurangi, total belanja member dikurangi (tier dihitung ulang) dan
+ * poin yang didapat dari penjualan itu dibalik sebanding refund.
  */
 export async function executeSalesReturn(returnId: string, actor: string): Promise<ReturnResult> {
   if (!db) return { ok: false, error: "Database belum terhubung" };
@@ -143,15 +144,22 @@ export async function executeSalesReturn(returnId: string, actor: string): Promi
     /* piutang bersifat pelengkap */
   }
 
-  // 4) Kurangi total belanja member (bila pelanggan adalah member) + hitung ulang tier.
+  // 4) Kurangi total belanja member (bila pelanggan adalah member) +
+  // hitung ulang tier, DAN balik poin yang dulu didapat dari penjualan
+  // itu (F4, 2026-12-11): poin dibalik sebanding refund, memakai tier
+  // member sebelum retur, dibatasi saldo poin yang ada.
   try {
     const members = await db.select().from(schema.members);
     const member = members.find((m) => m.customerId === ret.customerId);
     if (member) {
       const totalSpent = Math.max(0, member.totalSpent - refundTotal);
+      const ptsBack = Math.min(member.pointsBalance, pointsFor(refundTotal, member.tier as MemberTier));
+      if (ptsBack > 0) {
+        await db.insert(schema.pointLedger).values({ companyId: 1, memberId: member.id, type: "pakai", points: ptsBack, refType: "retur_jual", refId: returnId, note: `Poin dibalik — retur ${returnId} (${ret.salesOrderId})` });
+      }
       await db
         .update(schema.members)
-        .set({ totalSpent, tier: calcTier(totalSpent) })
+        .set({ totalSpent, tier: calcTier(totalSpent), pointsBalance: member.pointsBalance - ptsBack })
         .where(eq(schema.members.id, member.id));
     }
   } catch {

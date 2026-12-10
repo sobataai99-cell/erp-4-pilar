@@ -1,5 +1,5 @@
 import { LEAD_STAGES, LEAD_SOURCES } from "./catalog";
-import type { Campaign, Customer, Lead, PosSale, Quotation, SalesOrder, SalesTarget } from "./data";
+import type { Campaign, Customer, Delivery, Lead, PosSale, Quotation, Receivable, SalesOrder, SalesTarget } from "./data";
 import { RETAIL_CUSTOMER_ID } from "./data";
 import { computePipeline, type StageKey } from "./pipeline";
 
@@ -12,19 +12,31 @@ import { computePipeline, type StageKey } from "./pipeline";
  * karangan.
  *
  * Konvensi yang dipakai (supaya angkanya sama dengan halaman lain):
- * - Transaksi = Sales Order + penjualan POS, DIDEDUP: SO yang dibuat dari
- *   POS (pos_sales.salesOrderId terisi) dihitung lewat baris POS-nya,
- *   bukan lewat SO-nya — satu penjualan nyata dihitung sekali.
- * - Tanggal transaksi: SO pakai tanggal kirim (deliveryDate); SO tanpa
- *   tanggal kirim TIDAK masuk bulan mana pun (tanggal realisasinya belum
- *   diketahui — ordernya belum dikirim) dan tidak bisa menjadi transaksi
- *   pertama siapa pun; ia tetap dihitung di total seumur hidup. POS
- *   pakai tanggal dibuat (createdAt).
+ * - Transaksi = PENJUALAN NYATA saja: Sales Order yang SUDAH TERKIRIM
+ *   (ada Delivery/DO dengan tanggal kirim nyata) dan/atau SUDAH TERTAGIH
+ *   (ada invoice/faktur di receivables) + penjualan POS. SO yang masih
+ *   "baru" — belum dikirim dan belum difakturkan — BUKAN transaksi dan
+ *   tidak dihitung di mana pun (bukan realisasi bulan, bukan pembeli,
+ *   bukan repeat). Tanggal kirim yang direncanakan (deliveryDate SO)
+ *   TIDAK dipakai: yang dipakai adalah tanggal kirim NYATA (tanggal DO)
+ *   atau tanggal faktur terbit bila belum ada DO. Nilainya = jumlah
+ *   faktur bila sudah difakturkan, bila belum = total SO.
+ *   (Keputusan pemilik 2026-12-11, temuan audit F1: yang dihitung
+ *   adalah yang sudah terkirim dan/atau sudah tertagih, bukan deadline
+ *   atau tanggal rencana. Konsekuensi di data contoh: SO-002 tidak
+ *   terhitung — realisasi Desember 2026 jadi Rp0.)
+ * - Transaksi didedup: SO yang dibuat dari POS (pos_sales.salesOrderId
+ *   terisi) dihitung lewat baris POS-nya, bukan lewat SO-nya — satu
+ *   penjualan nyata dihitung sekali.
+ * - Tanggal transaksi: SO pakai tanggal kirim nyata (DO) atau tanggal
+ *   faktur; POS pakai tanggal dibuat (createdAt).
  * - New vs Eksisting berdasarkan ID UNIK pelanggan SEUMUR HIDUP (bukan
  *   periode): transaksi pertama seorang pelanggan = New, transaksi
  *   berikutnya = Eksisting selamanya. Periode (bulan) hanya jendela
  *   laporan target bulanan: realisasi New bulan itu = transaksi di bulan
- *   itu yang merupakan transaksi pertama pelanggan tersebut.
+ *   itu yang merupakan transaksi pertama pelanggan tersebut. Transaksi
+ *   pertama ditentukan dari tanggal NYATA (DO/faktur), bukan tanggal
+ *   rencana.
  * - "Pelanggan Retail" (CUST-RETAIL) adalah ember penampung penjualan
  *   kasir tanpa nama pelanggan — BUKAN orang: tidak dihitung sebagai
  *   pelanggan di jumlah pembeli/repeat, ditampilkan sebagai baris
@@ -59,7 +71,7 @@ export interface Txn {
   id: string;
   customerId: string;
   total: number;
-  /** Tanggal efektif "YYYY-MM-DD" (SO: tanggal kirim, kosong bila belum ada tanggal kirim; POS: tanggal dibuat). */
+  /** Tanggal efektif "YYYY-MM-DD" (SO: tanggal kirim nyata DO atau tanggal faktur; POS: tanggal dibuat). */
   date: string;
   source: "so" | "pos";
   units: number;
@@ -208,27 +220,63 @@ export function computeTujuhJurus(input: {
   targets: SalesTarget[];
   members: MemberLike[];
   vouchers: VoucherLike[];
+  /** Surat jalan (DO) — bukti barang sudah terkirim. */
+  deliveries?: Delivery[];
+  /** Faktur/piutang — bukti penjualan sudah tertagih. */
+  receivables?: Receivable[];
   /** Periode "YYYY-MM"; default bulan berjalan. */
   period?: string;
 }): DistribusiData {
   const { leads, customers, salesOrders, posSales, quotations, campaigns, targets, members, vouchers } = input;
+  const deliveries = input.deliveries ?? [];
+  const receivables = input.receivables ?? [];
   const now = new Date();
   const period = input.period ?? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 
   const pipeline = computePipeline(leads, quotations, salesOrders);
 
   // ── Transaksi yang sudah didedup (SO dari POS dihitung lewat POS) ───
+  // Aturan F1 (2026-12-11): SO dihitung sebagai transaksi HANYA bila
+  // sudah terkirim (ada DO dengan tanggal kirim nyata) dan/atau sudah
+  // tertagih (ada faktur). deliveryDate SO (tanggal rencana) TIDAK
+  // dipakai sama sekali. Nilai = jumlah faktur bila sudah difakturkan
+  // (mis. SO-001: faktur 19 meja Rp16.150.000, bukan total SO Rp17jt),
+  // bila belum difakturkan = total SO. Tanggal = tanggal DO paling awal,
+  // atau tanggal faktur terbit bila belum ada DO.
   const posLinkedSoIds = new Set(posSales.map((p) => p.salesOrderId).filter((id) => id !== ""));
+  const dosBySo = new Map<string, Delivery[]>();
+  for (const d of deliveries) {
+    const list = dosBySo.get(d.salesOrderId) ?? [];
+    list.push(d);
+    dosBySo.set(d.salesOrderId, list);
+  }
+  const invsBySo = new Map<string, Receivable[]>();
+  for (const r of receivables) {
+    if (!r.salesOrderId) continue;
+    const list = invsBySo.get(r.salesOrderId) ?? [];
+    list.push(r);
+    invsBySo.set(r.salesOrderId, list);
+  }
   const txns: Txn[] = [];
   for (const so of salesOrders) {
     if (posLinkedSoIds.has(so.id)) continue; // sudah dihitung lewat baris POS
-    // SO tanpa tanggal kirim: tanggalnya kosong — tidak masuk bulan mana
-    // pun (lihat konvensi di atas), tapi tetap dihitung di total seumur hidup.
-    const date = toDateStr(so.deliveryDate);
+    // DO yang sudah benar-benar terkirim = ada tanggal kirim nyata.
+    const deliveredDates = (dosBySo.get(so.id) ?? [])
+      .map((d) => toDateStr(d.deliveredAt))
+      .filter((d) => d !== "")
+      .sort();
+    const invs = invsBySo.get(so.id) ?? [];
+    if (deliveredDates.length === 0 && invs.length === 0) continue; // belum terkirim & belum tertagih → bukan transaksi
+    const invDates = invs
+      .map((r) => toDateStr(r.createdAt ?? ""))
+      .filter((d) => d !== "")
+      .sort();
+    const date = deliveredDates[0] ?? invDates[0] ?? "";
+    const total = invs.length > 0 ? invs.reduce((s, r) => s + r.amount, 0) : so.total;
     txns.push({
       id: so.id,
       customerId: so.customerId,
-      total: so.total,
+      total,
       date,
       source: "so",
       units: so.items.reduce((s, i) => s + i.qty, 0),
@@ -258,8 +306,9 @@ export function computeTujuhJurus(input: {
     txnsByCustomer.set(t.customerId, list);
   }
   const firstTxnId = new Map<string, string>();
-  // Hanya transaksi BERTANGGAL yang bisa menjadi transaksi pertama:
-  // SO tanpa tanggal kirim tidak diketahui kapan terjadinya.
+  // Hanya transaksi BERTANGGAL yang bisa menjadi transaksi pertama
+  // (tanggal nyata DO/faktur; transaksi tanpa tanggal tidak diketahui
+  // kapan terjadinya — tidak bisa menjadi yang pertama).
   const datedByCustomer = new Map<string, Txn[]>();
   for (const t of namedTxns) {
     if (!t.date) continue;

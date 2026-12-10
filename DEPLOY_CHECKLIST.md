@@ -455,3 +455,102 @@ dijalankan dua kali.
   faktur pajak + nomor urut, stok + mutasi; audit log dibiarkan
   karena append-only). Regresi: test-leads-merge-http 26/26,
   test-leads-http 24/24, test-pengguna 34/34.
+
+## OmniChat + aturan kontak lead (2026-12-11)
+
+- Keputusan pemilik: nomor WA TIDAK wajib — yang wajib minimal SATU jalur
+  kontak yang jelas, identitas mengikuti channel: WhatsApp/Walk-in →
+  nomor WA; Instagram/Facebook/TikTok → username; Marketplace → nama
+  akun; Pameran → nomor WA/kartu nama. Kontak BISA DILENGKAPI DI
+  KEMUDIAN HARI (lead yang awalnya hanya username bisa ditambah nomor
+  WA belakangan, begitu pula sebaliknya).
+- Migrasi `drizzle/0005_leads-contact-handle.sql`: kolom `contact_handle`
+  di leads (default ''), diterapkan manual via apply-migration.ts, jurnal
+  idx 5. "Facebook" ditambahkan ke LEAD_SOURCES (sebelumnya tidak ada,
+  padahal OmniChat punya tab Facebook).
+- Form tambah lead: field baru "Nama akun / username"; telepon tidak lagi
+  required; server menolak bila telepon DAN handle sama-sama kosong
+  (Nama + Sumber tetap wajib). Pencarian lead ikut mencari username.
+- Tombol klik-kontak di kolom "Kontak" daftar lead (TANPA API, hanya
+  tautan, tab baru): WA → wa.me/62… (hanya nomor HP 08/628; nomor
+  rumah/kantor 031… tampil sebagai teks saja), IG → instagram.com/,
+  FB → facebook.com/, TikTok → tiktok.com/@, Marketplace → nama akun
+  sebagai teks. Logika tautan di `src/lib/kontak.ts`.
+- "Lengkapi kontak" (details/summary) di tiap baris lead + panel detail
+  OmniChat: ubah nomor WA dan/atau username; validasi minimal satu jalur
+  tetap ada (tidak boleh dikosongkan semua); perubahan tercatat di audit
+  log ("Kontak lead … diubah"). Server action `updateLeadContact` di
+  `src/app/actions.ts` (logika di `src/lib/leads.ts`), kembali ke halaman
+  asal lewat `returnTo` + pesan berhasil/gagal.
+- Jadikan Customer untuk lead yang hanya punya handle tetap jalan
+  (tanpa cek duplikat telepon; catatan customer mencantumkan akun).
+- Halaman `/marketing/omnichat` ("OmniChat" di sidebar setelah
+  "Distribusi Target Omzet", hak akses mengikuti modul Lead & Pipeline —
+  HRD tidak melihat entri; BUKAN modul database): banner "Belum
+  terhubung API — chat dibuka di aplikasi aslinya" + Tahap L4; tab
+  WhatsApp, Instagram, Facebook, TikTok, Marketplace, Lainnya (Walk-in,
+  Pameran, Referral, Referensi, Lainnya); daftar percakapan = lead yang
+  sudah ada (satu lead = satu percakapan, tanpa pesan karangan); klik →
+  panel detail (data lead + tombol klik-kontak + catatan tindak lanjut +
+  jalur pemanasan + form Lengkapi kontak + tautan ke Lead & Pipeline).
+  Panel detail default = lead terbaru di channel itu.
+- Uji: `scripts/test-leads-kontak.ts` — **29/29 lolos** (helper tautan,
+  penolakan tanpa kontak, lengkapi kontak + audit log, konversi
+  handle-saja); `scripts/test-omnichat-http.ts` — **37/37 lolos**
+  (route terlindungi, tab + tautan per channel, panel detail, form,
+  sidebar + HRD, POST action createLead/updateLeadContact). Regresi:
+  test-leads 24/24, test-sumber-wajib 3/3, test-pipeline 24/24,
+  test-tujuh-jurus 56/56, test-leads-http 25/25, test-leads-merge-http
+  26/26, test-leads-sort-http 36/36.
+- Pelajaran uji: POST form biasa ke server action ditolak 400 (form
+  dirender action=""); pemanggilan action FormData lewat fetch harus
+  meniru React encodeReply — field asli `_1_<nama>`, field model `"0"`
+  berisi `["$K1"]`, dan `"0"` HARUS terakhir (kalau di awal, action
+  menerima FormData kosong). Lihat `postAction` di
+  scripts/test-omnichat-http.ts.
+- LIVE 2026-12-11 (commit `5d8f75fa`, deploy `dpl_F171N3BKNu7tYY948wFq2QAy2QwB`
+  READY; /marketing/omnichat tanpa login → 307 ke /login).
+
+## Perbaikan audit F1 + F4 (2026-12-11)
+
+- Keputusan pemilik: **F1** — realisasi dihitung dari yang SUDAH TERKIRIM
+  dan/atau SUDAH TERTAGIH, bukan deadline/tanggal rencana; **F4** — poin
+  member diberikan saat FAKTUR/INVOICE TERBIT (SO "baru" tidak dapat poin),
+  retur membalik poin.
+- F1 — `src/lib/tujuh-jurus.ts` ditulis ulang: SO jadi transaksi hanya
+  bila ada DO (tanggal kirim nyata) dan/atau faktur; `deliveryDate`
+  (rencana) tidak dipakai; nilai = jumlah faktur bila sudah difakturkan
+  (SO-001: 19 meja Rp16.150.000, bukan total SO Rp17jt); transaksi pertama
+  (New vs Eksisting) memakai tanggal nyata. Halaman
+  `/marketing/tujuh-jurus` memuat DO + faktur (`loadDeliveries`,
+  `loadReceivables`). Konsekuensi data contoh: realisasi Des 2026
+  Rp4.500.000 (18%) → **Rp0 (0%)**; Nov tetap Rp41.650.000 (SO-001 +
+  SO-003); pembeli 3 → 2, repeat 67% → 0%.
+- F4 — `confirmDelivery` (`src/app/actions.ts`) memanggil `awardPoints`
+  + `refreshMemberAfterSale` saat faktur terbit (poin memakai tier saat
+  ini, seperti POS; tidak ada dobel karena DO yang sudah diterima tidak
+  diproses ulang). `executeSalesReturn` (`src/lib/returns.ts`) membalik
+  poin sebanding refund (dibatasi saldo; ledger type "pakai", refType
+  "retur_jual"). Koreksi data contoh (`scripts/correct-member-f4.ts`,
+  idempotent, tercatat di audit log): MBR-001 Rp17jt/2125 poin →
+  Rp16.150.000/2018 poin (INV-001); MBR-002 Rp4,5jt/450 poin → Rp0/0
+  (belum ada faktur); MBR-003 tetap Rp25,5jt/Gold/3825 poin (INV-002).
+  Pelajaran koreksi: baris seed ledger punya refType "seed" + refId
+  "tahap2" (dua kolom) — bukan satu nilai "seed tahap2"; skrip pertama
+  sempat menggandakan poin karena filter salah, diperbaiki lalu
+  dijalankan ulang (audit log mencatat kedua jalan — jejak jujur).
+- Konsep diperbarui:
+  `workspace/goals/erp-4-pilar-blueprint-and-operational-dashboard/files/konsep-distribusi-target-omzet.md`
+  (amandemen 2026-12-11).
+- Uji: `scripts/test-f1-f4.ts` — baru (F1 data hidup Des/Nov, F4 member
+  contoh + ledger, e2e SO → DO → faktur → poin lewat action RSC, retur
+  membalik poin; semua data uji dibersihkan); `scripts/test-tujuh-jurus.ts`
+  + `test-tujuh-jurus-http.ts` + `test-pos-retail.ts` diperbarui ke
+  aturan baru (username Owner kini `amirur`, bukan `hartono`).
+- Aturan tabel lead (Amir 2026-12-11, ANTRE setelah F1+F4 — BELUM
+  dikerjakan): TIDAK ada kolom Kontak sendiri — info kontak tampil di
+  bawah nama dan BISA DIKLIK; TIDAK ada tombol "Lengkapi kontak" di lead
+  (juga di panel OmniChat) — lengkapi data di halaman Data Customer;
+  TIDAK ada tombol Simpan di kolom Aksi — pilih di dropdown tahap
+  langsung tersimpan otomatis. Tabel lengkap dan berurutan hanya ada di
+  submenu Data Customer.

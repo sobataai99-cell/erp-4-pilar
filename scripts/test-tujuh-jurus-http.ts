@@ -2,12 +2,14 @@
  * Uji halaman Distribusi Target Omzet lawan server lokal (next start -p 3100).
  * Jalankan:  npx tsx --env-file=.env.local scripts/test-tujuh-jurus-http.ts
  * - tanpa login: /marketing/tujuh-jurus harus dialihkan ke /login (307)
- * - login sebagai hartono (Owner): judul "Distribusi Target Omzet",
+ * - login sebagai amirur (Owner): judul "Distribusi Target Omzet",
  *   corong New + Eksisting, angka sesuai database contoh
  * - login sebagai rina (HRD): tidak melihat entri "Distribusi Target Omzet"
  *   di sidebar (HRD tidak punya hak modul Lead & Pipeline)
  * Bersih-bersih: sesi login dibuat langsung di tabel sessions lalu dihapus
  * sesudahnya; tidak ada data yang dibuat/dihapus selain sesi.
+ * Aturan F1 (2026-12-11): realisasi hanya dari yang sudah terkirim dan/atau
+ * sudah tertagih — Desember 2026 Rp0 (SO-002 belum dikirim/ditagih).
  */
 import { neon } from "@neondatabase/serverless";
 import crypto from "node:crypto";
@@ -42,27 +44,28 @@ async function main() {
   const noAuth = await fetch(`${BASE}/marketing/tujuh-jurus`, { redirect: "manual" });
   check("tanpa login dialihkan ke /login (307)", noAuth.status === 307 && (noAuth.headers.get("location") || "").includes("/login"), `dapat ${noAuth.status} ${noAuth.headers.get("location")}`);
 
-  console.log("2) Login sebagai hartono (Owner) — halaman Distribusi Target Omzet");
-  const token = await makeSession("hartono");
+  console.log("2) Login sebagai amirur (Owner) — halaman Distribusi Target Omzet");
+  const token = await makeSession("amirur");
   try {
     const res = await fetch(`${BASE}/marketing/tujuh-jurus`, { headers: { cookie: `erp-session=${token}` } });
     const html = strip(await res.text());
+    const leadCount = Number((await sql`SELECT count(*) AS n FROM leads`)[0].n);
     check("status 200", res.status === 200, `dapat ${res.status}`);
     check("judul 'Distribusi Target Omzet'", html.includes("Distribusi Target Omzet"));
     check("judul kecil '7 Jurus Banjir Order' tetap ada", html.includes("7 Jurus Banjir Order"));
     check("corong atas 'New Customer'", html.includes("New Customer"));
     check("corong bawah 'Eksisting Customer'", html.includes("Eksisting Customer"));
-    check("realisasi Desember Rp 4.500.000", html.includes("Rp 4.500.000"));
+    check("realisasi Desember Rp 0 (F1: belum ada SO Des yang terkirim/ditagih)", html.includes("New Rp 0 · Eksisting Rp 0"));
     check("target Desember Rp 25.000.000", html.includes("Rp 25.000.000"));
-    check("pencapaian 18%", html.includes("18%"));
-    check("pembagian target 'Belum dipecah' (belum diisi)", html.includes("Belum dipecah"));
+    check("pencapaian 0% (Realisasi Rp 0 dari target Rp 25.000.000)", html.includes("Realisasi Rp 0 dari target Rp 25.000.000"));
+    check("pembagian target sudah diisi (New Rp 5.000.000 + Eksisting Rp 20.000.000)", html.includes("Rp 5.000.000") && html.includes("Rp 20.000.000"));
     check("Tahu/Tertarik 'Belum ada data'", html.includes("Belum ada data"));
-    check("Lead masuk 5 orang", html.includes("Lead masuk") && html.includes("5 orang"));
+    check(`Lead masuk ${leadCount} orang`, html.includes("Lead masuk") && html.includes(`${leadCount} orang`));
     check("Warm customer 0 orang", html.includes("Warm customer") && html.includes("0 orang"));
     check("Hot customer 0 orang", html.includes("Hot customer"));
     check("Sukses 0 orang, Gagal 0 orang", html.includes("Sukses") && html.includes("Gagal"));
-    check("Beli Lagi 67% (2 dari 3 pelanggan)", html.includes("Beli Lagi") && html.includes("67%"));
-    check("Lebih Banyak Rp 13.700.000 rata-rata per transaksi", html.includes("Lebih Banyak") && html.includes("Rp 13.700.000"));
+    check("Beli Lagi 0% (0 dari 2 pelanggan)", html.includes("Beli Lagi") && html.includes("0 dari 2 pelanggan"));
+    check("Lebih Banyak Rp 20.825.000 rata-rata per transaksi", html.includes("Lebih Banyak") && html.includes("Rp 20.825.000"));
     check("Referral 1 lead", html.includes("Referral") && html.includes("1 lead"));
     check("baris POS — Pelanggan Retail Rp 0", html.includes("POS — Pelanggan Retail") && html.includes("Rp 0"));
     check("label 'tidak dihitung sebagai orang'", html.includes("tidak dihitung sebagai orang"));

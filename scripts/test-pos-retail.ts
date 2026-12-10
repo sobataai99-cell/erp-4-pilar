@@ -3,7 +3,7 @@
  * Server harus sudah jalan:  npm run build && npx next start -p 3100
  * Jalankan:  npx tsx --env-file=.env.local scripts/test-pos-retail.ts
  *
- * Alur: login sebagai hartono (Owner) -> panggil server action createPosSale
+ * Alur: login sebagai amirur (Owner) -> panggil server action createPosSale
  * lewat POST RSC (header Next-Action, id diambil dari client reference
  * manifest hasil build) dengan 1x Kursi Kayu, TANPA customerId.
  * Lalu verifikasi: pos_sales.customerId = CUST-RETAIL, TIDAK ada SO/faktur
@@ -19,7 +19,7 @@ import { neon } from "@neondatabase/serverless";
 import crypto from "node:crypto";
 import { readFileSync, existsSync } from "node:fs";
 import { computeTujuhJurus } from "../src/lib/tujuh-jurus";
-import { loadLeads, loadCustomers, loadSalesOrders, loadPosSales, loadQuotations, loadCampaigns, loadTargets } from "../src/lib/data";
+import { loadLeads, loadCustomers, loadSalesOrders, loadPosSales, loadQuotations, loadCampaigns, loadTargets, loadDeliveries, loadReceivables } from "../src/lib/data";
 import { getMemberData } from "../src/app/actions-member";
 
 const BASE = "http://localhost:3100";
@@ -81,8 +81,8 @@ async function main() {
   check("POS masih kosong sebelum uji", base.posSales === 0, `dapat ${base.posSales}`);
   check("stok Kursi Kayu cukup (16)", base.batchQty >= QTY, `dapat ${base.batchQty}`);
 
-  // ── 1) Sesi login hartono ──────────────────────────────────────────────
-  const userRows = await sql`SELECT id FROM users WHERE username='hartono'`;
+  // ── 1) Sesi login amirur ───────────────────────────────────────────────
+  const userRows = await sql`SELECT id FROM users WHERE username='amirur'`;
   const token = crypto.randomBytes(32).toString("hex");
   const expires = new Date(Date.now() + 60 * 60 * 1000).toISOString();
   await sql`INSERT INTO sessions (id, company_id, user_id, expires_at) VALUES (${token}, 1, ${userRows[0].id}, ${expires})`;
@@ -145,14 +145,14 @@ async function main() {
     check("1 mutasi stok keluar tercatat", moves.length === 1 && Number(moves[0].qty) === QTY, JSON.stringify(moves));
 
     // ── 4) Dashboard menghitungnya di bucket Retail ──────────────────────
-    const [leads, customers, salesOrders, posSales, quotations, campaigns, targets, memberData] = await Promise.all([
-      loadLeads(), loadCustomers(), loadSalesOrders(), loadPosSales(), loadQuotations(), loadCampaigns(), loadTargets(), getMemberData(),
+    const [leads, customers, salesOrders, posSales, quotations, campaigns, targets, memberData, deliveries, receivables] = await Promise.all([
+      loadLeads(), loadCustomers(), loadSalesOrders(), loadPosSales(), loadQuotations(), loadCampaigns(), loadTargets(), getMemberData(), loadDeliveries(), loadReceivables(),
     ]);
-    const d = computeTujuhJurus({ leads, customers, salesOrders, posSales, quotations, campaigns, targets, members: memberData.members, vouchers: memberData.vouchers, period });
+    const d = computeTujuhJurus({ leads, customers, salesOrders, posSales, quotations, campaigns, targets, members: memberData.members, vouchers: memberData.vouchers, deliveries, receivables, period });
     check("dashboard: Retail 1 struk sebesar total penjualan", d.eksisting.retail.count === 1 && d.eksisting.retail.revenue === saleTotal, `dapat ${d.eksisting.retail.count} / Rp${d.eksisting.retail.revenue}`);
-    check("dashboard: jumlah pembeli tetap 3 (Retail bukan orang)", d.eksisting.buyers === 3, `dapat ${d.eksisting.buyers}`);
+    check("dashboard: jumlah pembeli tetap 2 (Retail bukan orang; F1: hanya penjualan nyata)", d.eksisting.buyers === 2, `dapat ${d.eksisting.buyers}`);
     check("dashboard: realisasi Retail bulan ini = total penjualan", d.monthRetailActual === saleTotal, `dapat ${d.monthRetailActual}`);
-    check("dashboard: realisasi New/Eksisting tidak berubah (New Rp4.500.000, Eksisting Rp0)", d.monthNewActual === 4500000 && d.monthExistingActual === 0, `dapat New ${d.monthNewActual} Eks ${d.monthExistingActual}`);
+    check("dashboard: realisasi New/Eksisting Rp0 (F1: SO-002 belum terkirim/ditagih)", d.monthNewActual === 0 && d.monthExistingActual === 0, `dapat New ${d.monthNewActual} Eks ${d.monthExistingActual}`);
     const posRetail = d.perSource.find((s) => s.source === "POS Retail");
     check("dashboard: kanal POS Retail 1 order sebesar total", posRetail?.orders === 1 && posRetail?.orderValue === saleTotal, JSON.stringify(posRetail));
   } finally {

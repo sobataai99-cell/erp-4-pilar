@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import Link from "next/link";
-import { loadLeads, loadCustomers, loadSalesOrders, loadPosSales, loadQuotations, loadCampaigns, loadTargets, rp } from "@/lib/data";
+import { loadLeads, loadCustomers, loadSalesOrders, loadPosSales, loadQuotations, loadCampaigns, loadTargets, loadDeliveries, loadReceivables, rp } from "@/lib/data";
 import { getMemberData } from "@/app/actions-member";
 import { computeTujuhJurus } from "@/lib/tujuh-jurus";
 import { Card, CardHeader, PageHeader, Stat, Badge } from "@/components/ui";
@@ -28,7 +28,7 @@ function FunnelRow({ name, big, sub, muted = false }: { name: string; big: strin
 
 export default async function DistribusiTargetPage() {
   await connection();
-  const [leads, customers, salesOrders, posSales, quotations, campaigns, targets, memberData] = await Promise.all([
+  const [leads, customers, salesOrders, posSales, quotations, campaigns, targets, memberData, deliveries, receivables] = await Promise.all([
     loadLeads(),
     loadCustomers(),
     loadSalesOrders(),
@@ -37,6 +37,8 @@ export default async function DistribusiTargetPage() {
     loadCampaigns(),
     loadTargets(),
     getMemberData(),
+    loadDeliveries(),
+    loadReceivables(),
   ]);
   const d = computeTujuhJurus({
     leads,
@@ -48,6 +50,8 @@ export default async function DistribusiTargetPage() {
     targets,
     members: memberData.members,
     vouchers: memberData.vouchers,
+    deliveries,
+    receivables,
   });
   const { summary } = d.pipeline;
 
@@ -130,7 +134,8 @@ export default async function DistribusiTargetPage() {
           </div>
           <p className="border-t border-slate-100 px-5 py-3 text-xs leading-relaxed text-slate-500">
             Langkah “Datang” (kunjungan ke toko/website tanpa bertanya) tidak tercatat — dibahas nanti di Marketing. Warm = tahap Kualifikasi,
-            Hot = Penawaran + Negosiasi. Nilai di corong ini adalah potensi (nilai lead); uang masuk baru tercatat saat ada Sales Order.
+            Hot = Penawaran + Negosiasi. Nilai di corong ini adalah potensi (nilai lead); uang masuk baru tercatat saat barang sudah dikirim
+            dan/atau faktur sudah terbit — pesanan yang masih “baru” belum dihitung sebagai penjualan.
           </p>
         </Card>
 
@@ -368,11 +373,11 @@ export default async function DistribusiTargetPage() {
       </div>
 
       <p className="mt-6 text-xs leading-relaxed text-slate-500">
-        Cara membaca: omzet dihitung dari Sales Order (menurut tanggal kirim; SO tanpa tanggal kirim belum masuk bulan mana pun karena
-        belum dikirim) + penjualan POS (menurut tanggal dibuat); SO yang dibuat dari POS
-        dihitung sekali lewat POS, bukan dua kali. New vs Eksisting ditentukan dari ID pelanggan seumur hidup — transaksi pertama = New, setelah itu
-        Eksisting selamanya. “Belum ada data” berarti datanya memang belum tercatat di aplikasi — bukan nol. Langkah Tahu/Tertarik/Datang dibahas
-        nanti di Marketing.
+        Cara membaca: omzet dihitung dari penjualan yang sudah nyata — Sales Order yang sudah terkirim (ada surat jalan dengan tanggal kirim
+        nyata) dan/atau sudah tertagih (ada faktur), ditambah penjualan POS (menurut tanggal dibuat); tanggal kirim yang direncanakan di SO
+        tidak dipakai, dan SO yang belum dikirim maupun belum difakturkan tidak dihitung. SO yang dibuat dari POS dihitung sekali lewat POS,
+        bukan dua kali. New vs Eksisting ditentukan dari ID pelanggan seumur hidup — transaksi pertama = New, setelah itu Eksisting selamanya.
+        “Belum ada data” berarti datanya memang belum tercatat di aplikasi — bukan nol. Langkah Tahu/Tertarik/Datang dibahas nanti di Marketing.
       </p>
     </div>
   );

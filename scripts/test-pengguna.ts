@@ -42,12 +42,19 @@ async function actorOf(username: string): Promise<Actor> {
   return { id: u.id, name: u.name, username: u.username, role: u.role };
 }
 
+/** Owner dicari dari role (username Owner bisa diganti pemiliknya — dulu "hartono", kini "amirur"). */
+async function ownerActor(): Promise<Actor> {
+  const rows = await db!.select().from(schema.users).where(eq(schema.users.role, "Owner"));
+  const u = rows.find((r) => r.active) ?? rows[0];
+  return { id: u.id, name: u.name, username: u.username, role: u.role };
+}
+
 async function main() {
   if (!db) throw new Error("DATABASE_URL belum diisi di .env.local");
-  const hartono = await actorOf("hartono"); // Owner
+  const hartono = await ownerActor(); // Owner (username bisa berubah)
   const rina = await actorOf("rina"); // HRD
   const andi = await actorOf("andi"); // Manajer
-  console.log(`aktor: hartono=${hartono.role} (id ${hartono.id}), rina=${rina.role} (id ${rina.id}), andi=${andi.role}`);
+  console.log(`aktor: owner=${hartono.username} (${hartono.role}, id ${hartono.id}), rina=${rina.role} (id ${rina.id}), andi=${andi.role}`);
 
   // ── 1) Siapa boleh buka halaman ───────────────────────────────────
   console.log("1) Hak buka halaman");
@@ -93,7 +100,7 @@ async function main() {
   check("ubah Owner ditolak", r6a.ok === false, r6a.error ?? "");
   const r6b = await resetUserPassword(rina, { userId: hartono.id, password: "Palsu1234", confirmPassword: "Palsu1234" });
   check("reset kata sandi Owner ditolak", r6b.ok === false, r6b.error ?? "");
-  check("nama Hartono tidak berubah", (await actorOf("hartono")).name === nameBefore);
+  check("nama Owner tidak berubah", (await db.select().from(schema.users).where(eq(schema.users.id, hartono.id)))[0].name === nameBefore);
   const hashAfter = (await db.select().from(schema.users).where(eq(schema.users.id, hartono.id)))[0].passwordHash;
   check("hash kata sandi Hartono tidak berubah", hashBefore === hashAfter);
 

@@ -77,7 +77,7 @@ export type JournalLineView = { accountCode: string; accountName: string; debit:
 export type JournalView = { id: string; date: string; sourceType: string; sourceId: string; description: string; status: string; lines: JournalLineView[] };
 export type CashAccount = { id: number; name: string; type: string; balance: number };
 export type CashTx = { accountName: string; type: "masuk" | "keluar"; amount: number; description: string; refType: string; refId: string };
-export type Receivable = { id: string; customerId: string; customerName: string; salesOrderId: string; amount: number; paid: number; dueDate: string; status: string };
+export type Receivable = { id: string; customerId: string; customerName: string; salesOrderId: string; amount: number; paid: number; dueDate: string; status: string; /** Tanggal faktur terbit (createdAt faktur; data seed lama tidak punya). */ createdAt?: string };
 export type Payable = { id: string; supplierId: string; supplierName: string; purchaseOrderId: string; amount: number; paid: number; dueDate: string; status: string };
 export type BudgetRow = { period: string; accountCode: string; accountName: string; amount: number };
 export type FixedAsset = { name: string; purchaseDate: string; cost: number; usefulLifeMonths: number; bookValue: number };
@@ -561,7 +561,7 @@ export async function loadReceivables(): Promise<Receivable[]> {
   if (db) {
     try {
       const rows = await db.select().from(schema.receivables);
-      if (rows.length > 0) return rows.map((r) => ({ id: r.id, customerId: r.customerId, customerName: customerName(r.customerId), salesOrderId: r.salesOrderId, amount: r.amount, paid: r.paid, dueDate: r.dueDate, status: r.status }));
+      if (rows.length > 0) return rows.map((r) => ({ id: r.id, customerId: r.customerId, customerName: customerName(r.customerId), salesOrderId: r.salesOrderId, amount: r.amount, paid: r.paid, dueDate: r.dueDate, status: r.status, createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString().slice(0, 10) : String(r.createdAt ?? "").slice(0, 10) }));
     } catch { /* seed */ }
   }
   return S.receivables.map((r) => ({ ...r, customerName: customerName(r.customerId) }));

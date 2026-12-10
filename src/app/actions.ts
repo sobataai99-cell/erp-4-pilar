@@ -10,7 +10,7 @@ import { postJournal, nextJournalId, nextDocId, adjustStock } from "@/lib/journa
 import { ROLE_COOKIE } from "@/lib/rbac";
 import { currentActor } from "@/lib/auth";
 import { getSetting, isPkp } from "@/lib/settings";
-import { getPrice, findMemberByCustomer, redeemPoints } from "@/lib/pricing";
+import { getPrice, findMemberByCustomer, redeemPoints, pointsFor, awardPoints, refreshMemberAfterSale, type MemberTier } from "@/lib/pricing";
 import { convertLeadToCustomer as convertLeadToCustomerLib, updateLeadContact as updateLeadContactLib } from "@/lib/leads";
 import { calcPpn, issueTaxInvoice } from "@/lib/tax";
 import { requestApproval, hasApproved } from "@/lib/approvals";
@@ -805,6 +805,20 @@ export async function confirmDelivery(doId: string): Promise<void> {
     dueDate: due.toISOString().slice(0, 10),
     status: "belum_lunas",
   });
+  // Member (F4, 2026-12-11): poin + total belanja dihitung saat FAKTUR
+  // terbit — bukan saat SO dibuat. SO yang belum difakturkan tidak
+  // menambah poin/totalSpent. Poin memakai tier member saat ini (sama
+  // seperti POS), lalu total belanja ditambah + tier dihitung ulang.
+  try {
+    const member = await findMemberByCustomer(so.customerId);
+    if (member) {
+      const pts = pointsFor(invoiceTotal, member.tier as MemberTier);
+      if (pts > 0) await awardPoints(member.id, pts, "SO", invId, `Poin belanja ${invId} (SO ${so.id})`);
+      await refreshMemberAfterSale(member.id, invoiceTotal);
+    }
+  } catch {
+    /* member bersifat pelengkap; faktur sudah tercatat */
+  }
   if (ppn > 0) {
     await issueTaxInvoice(invId, dpp, ppn, todayStr());
   }

@@ -6,7 +6,7 @@
  * Pelanggan Retail, New vs Eksisting seumur hidup, pembagian target,
  * data kosong).
  */
-import { loadLeads, loadCustomers, loadSalesOrders, loadPosSales, loadQuotations, loadCampaigns, loadTargets } from "../src/lib/data";
+import { loadLeads, loadCustomers, loadSalesOrders, loadPosSales, loadQuotations, loadCampaigns, loadTargets, loadDeliveries, loadReceivables } from "../src/lib/data";
 import { getMemberData } from "../src/app/actions-member";
 import { computeTujuhJurus } from "../src/lib/tujuh-jurus";
 import type { Lead, Customer, SalesOrder, PosSale, Quotation, Campaign, SalesTarget } from "../src/lib/data";
@@ -41,7 +41,7 @@ function mkLead(id: string, stage: string, value: number, source = "WhatsApp"): 
 
 async function main() {
   console.log("1) Data hidup — periode 2026-12");
-  const [leads, customers, salesOrders, posSales, quotations, campaigns, targets, memberData] = await Promise.all([
+  const [leads, customers, salesOrders, posSales, quotations, campaigns, targets, memberData, deliveries, receivables] = await Promise.all([
     loadLeads(),
     loadCustomers(),
     loadSalesOrders(),
@@ -50,8 +50,10 @@ async function main() {
     loadCampaigns(),
     loadTargets(),
     getMemberData(),
+    loadDeliveries(),
+    loadReceivables(),
   ]);
-  const d = computeTujuhJurus({ leads, customers, salesOrders, posSales, quotations, campaigns, targets, members: memberData.members, vouchers: memberData.vouchers, period: "2026-12" });
+  const d = computeTujuhJurus({ leads, customers, salesOrders, posSales, quotations, campaigns, targets, members: memberData.members, vouchers: memberData.vouchers, deliveries, receivables, period: "2026-12" });
   check("periode 2026-12", d.period === "2026-12");
   check("4 pelanggan (3 + Pelanggan Retail)", customers.length === 4 && customers.some((c) => c.id === "CUST-RETAIL"), `dapat ${customers.length}`);
   check("POS masih kosong", posSales.length === 0);
@@ -63,36 +65,44 @@ async function main() {
   check(`konversi masuk→warm 0% (0 dari ${leads.length} lead pindah tahap)`, nc[1].conversionFromPrev === 0 && nc[1].conversionNote === `0 dari ${leads.length} lead pindah tahap`, `dapat ${nc[1].conversionFromPrev} ${nc[1].conversionNote}`);
   check("konversi warm/hot kosong = null", nc[2].conversionFromPrev === null && nc[3].conversionFromPrev === null);
   check("win rate null (belum ada menang/kalah)", d.pipeline.summary.winRate === null);
-  // Realisasi bulan berjalan
-  check("omzet Des 2026 Rp4.500.000 (SO-002 by tanggal kirim)", d.monthActual === 4500000, `dapat Rp${d.monthActual}`);
-  check("realisasi New Des Rp4.500.000, Eksisting Rp0, Retail Rp0", d.monthNewActual === 4500000 && d.monthExistingActual === 0 && d.monthRetailActual === 0, `dapat New ${d.monthNewActual} Eks ${d.monthExistingActual} Ret ${d.monthRetailActual}`);
-  check("target Des 2026 Rp25.000.000, pencapaian 18%", d.monthTarget === 25000000 && d.monthPct === 18, `target Rp${d.monthTarget} pct ${d.monthPct}`);
+  // Realisasi bulan berjalan — F1 (2026-12-11): hanya yang sudah
+  // terkirim dan/atau sudah tertagih. SO-002 (rencana kirim 10 Des, tanpa
+  // DO/faktur) TIDAK terhitung → realisasi Des Rp0.
+  check("omzet Des 2026 Rp0 (belum ada SO Des yang terkirim/ditagih)", d.monthActual === 0, `dapat Rp${d.monthActual}`);
+  check("realisasi New Des Rp0, Eksisting Rp0, Retail Rp0", d.monthNewActual === 0 && d.monthExistingActual === 0 && d.monthRetailActual === 0, `dapat New ${d.monthNewActual} Eks ${d.monthExistingActual} Ret ${d.monthRetailActual}`);
+  check("target Des 2026 Rp25.000.000, pencapaian 0%", d.monthTarget === 25000000 && d.monthPct === 0, `target Rp${d.monthTarget} pct ${d.monthPct}`);
+  // November tetap: SO-001 (faktur 19 meja Rp16.150.000, DO 25 Nov) + SO-003 (Rp25.500.000, DO 28 Nov).
+  const dNov = computeTujuhJurus({ leads, customers, salesOrders, posSales, quotations, campaigns, targets, members: memberData.members, vouchers: memberData.vouchers, deliveries, receivables, period: "2026-11" });
+  check("omzet Nov 2026 Rp41.650.000 (SO-001 19 meja + SO-003)", dNov.monthActual === 41650000, `dapat Rp${dNov.monthActual}`);
+  check("realisasi New Nov Rp41.650.000, Eksisting Rp0", dNov.monthNewActual === 41650000 && dNov.monthExistingActual === 0, `dapat New ${dNov.monthNewActual} Eks ${dNov.monthExistingActual}`);
   const t12 = targets.find((t) => t.period === "2026-12");
   const splitExpected = (t12?.targetNew ?? 0) + (t12?.targetExisting ?? 0) > 0;
   check("pembagian target sesuai database", d.splitFilled === splitExpected && d.targetNew === (t12?.targetNew ?? 0) && d.targetExisting === (t12?.targetExisting ?? 0), `split ${d.splitFilled} new ${d.targetNew} eks ${d.targetExisting}`);
   const expNewPct = (t12?.targetNew ?? 0) > 0 ? Math.round((d.monthNewActual / (t12?.targetNew ?? 1)) * 100) : null;
   const expEksPct = (t12?.targetExisting ?? 0) > 0 ? Math.round((d.monthExistingActual / (t12?.targetExisting ?? 1)) * 100) : null;
   check("pencapaian target New/Eksisting sesuai pembagian", d.monthNewPct === expNewPct && d.monthExistingPct === expEksPct, `new ${d.monthNewPct}% eks ${d.monthExistingPct}%`);
-  // Eksisting
+  // Eksisting — F1: hanya penjualan nyata (SO ber-DO/faktur + POS).
+  // SO-002/004/005 (belum terkirim/ditagih) bukan transaksi: pembeli 2,
+  // repeat 0, ATV Rp20.825.000, frekuensi 1x, per pelanggan Rp20.825.000.
   const e = d.eksisting;
-  check("pembeli 3, repeat 2, repeatRate 67%", e.buyers === 3 && e.repeatCustomers === 2 && e.repeatRate === 67, `dapat ${e.buyers}/${e.repeatCustomers}/${e.repeatRate}`);
-  check("rata-rata transaksi Rp13.700.000", e.avgTransactionValue === 13700000, `dapat ${e.avgTransactionValue}`);
-  check("frekuensi 1,67x, pemasukan per pelanggan Rp22.833.333", e.frequency === 1.67 && e.revenuePerCustomer === 22833333, `dapat ${e.frequency} / ${e.revenuePerCustomer}`);
-  check("unit per transaksi 18", e.unitsPerTransaction === 18, `dapat ${e.unitsPerTransaction}`);
-  check("pemasukan dari repeat 63%", e.repeatRevenueShare === 63, `dapat ${e.repeatRevenueShare}`);
-  check("SO Rp68.500.000, POS Rp0, Retail 0 struk Rp0", e.soRevenue === 68500000 && e.posRevenue === 0 && e.retail.count === 0 && e.retail.revenue === 0, `dapat SO ${e.soRevenue} POS ${e.posRevenue} retail ${e.retail.count}/${e.retail.revenue}`);
-  check("3 pembeli adalah member", e.memberBuyers === 3, `dapat ${e.memberBuyers}`);
+  check("pembeli 2, repeat 0, repeatRate 0%", e.buyers === 2 && e.repeatCustomers === 0 && e.repeatRate === 0, `dapat ${e.buyers}/${e.repeatCustomers}/${e.repeatRate}`);
+  check("rata-rata transaksi Rp20.825.000", e.avgTransactionValue === 20825000, `dapat ${e.avgTransactionValue}`);
+  check("frekuensi 1x, pemasukan per pelanggan Rp20.825.000", e.frequency === 1 && e.revenuePerCustomer === 20825000, `dapat ${e.frequency} / ${e.revenuePerCustomer}`);
+  check("unit per transaksi 25", e.unitsPerTransaction === 25, `dapat ${e.unitsPerTransaction}`);
+  check("pemasukan dari repeat 0%", e.repeatRevenueShare === 0, `dapat ${e.repeatRevenueShare}`);
+  check("SO Rp41.650.000 (faktur), POS Rp0, Retail 0 struk Rp0", e.soRevenue === 41650000 && e.posRevenue === 0 && e.retail.count === 0 && e.retail.revenue === 0, `dapat SO ${e.soRevenue} POS ${e.posRevenue} retail ${e.retail.count}/${e.retail.revenue}`);
+  check("2 pembeli adalah member", e.memberBuyers === 2, `dapat ${e.memberBuyers}`);
   const wa = d.perSource.find((s) => s.source === "WhatsApp");
-  check("WhatsApp: 1 lead, 2 order, Rp34.000.000, 50%", wa?.leads === 1 && wa?.orders === 2 && wa?.orderValue === 34000000 && wa?.orderShare === 50, JSON.stringify(wa));
+  check("WhatsApp: 1 lead, 1 order, Rp16.150.000, 39%", wa?.leads === 1 && wa?.orders === 1 && wa?.orderValue === 16150000 && wa?.orderShare === 39, JSON.stringify(wa));
   const pameran = d.perSource.find((s) => s.source === "Pameran");
-  check("Pameran: 1 lead, 1 order, Rp25.500.000, 37%", pameran?.leads === 1 && pameran?.orders === 1 && pameran?.orderValue === 25500000 && pameran?.orderShare === 37, JSON.stringify(pameran));
+  check("Pameran: 1 lead, 1 order, Rp25.500.000, 61%", pameran?.leads === 1 && pameran?.orders === 1 && pameran?.orderValue === 25500000 && pameran?.orderShare === 61, JSON.stringify(pameran));
   check("2 campaign, 1 aktif, total budget Rp13.000.000", d.campaigns.length === 2 && d.activeCampaigns === 1 && d.totalCampaignBudget === 13000000);
   const c1 = d.campaigns.find((c) => c.id === "CMP-001");
   check("CMP-001: 2 lead, biaya per lead Rp2.500.000", c1?.leads === 2 && c1?.costPerLead === 2500000, JSON.stringify(c1));
   const c2 = d.campaigns.find((c) => c.id === "CMP-002");
   check("CMP-002: 1 lead, biaya per lead Rp8.000.000", c2?.leads === 1 && c2?.costPerLead === 8000000, JSON.stringify(c2));
   check(`referral 1 lead (Referensi) Rp4.500.000, ${Math.round((1 / leads.length) * 100)}%`, d.referralLeads === 1 && d.referralValue === 4500000 && d.referralShare === Math.round((1 / leads.length) * 100), `dapat ${d.referralLeads} Rp${d.referralValue} ${d.referralShare}%`);
-  check("member 3, poin 6.400, tier Silver/Regular/Gold", d.members.count === 3 && d.members.totalPoints === 6400 && d.members.byTier.Silver === 1 && d.members.byTier.Gold === 1, JSON.stringify(d.members));
+  check("member 3, poin 5.843 (F4: 2018 + 0 + 3825), tier Silver/Gold", d.members.count === 3 && d.members.totalPoints === 5843 && d.members.byTier.Silver === 1 && d.members.byTier.Gold === 1, JSON.stringify(d.members));
   check("voucher aktif 3", d.activeVouchers === 3);
 
   console.log("2) Kasus sintetis — konversi New Customer");
@@ -116,7 +126,16 @@ async function main() {
       { id: "S1", customerId: "C1", customerName: "Satu", quotationId: "", status: "selesai", total: 10000000, deliveryDate: "2026-12-05", createdAt: "2026-12-05", items: [{ productId: "P1", productName: "X", qty: 2, price: 5000000, subtotal: 10000000 }] },
       { id: "S2", customerId: "C1", customerName: "Satu", quotationId: "", status: "selesai", total: 20000000, deliveryDate: "2026-12-20", createdAt: "2026-12-20", items: [{ productId: "P1", productName: "X", qty: 4, price: 5000000, subtotal: 20000000 }] },
       { id: "S3", customerId: "C2", customerName: "Dua", quotationId: "", status: "selesai", total: 5000000, deliveryDate: "2026-11-10", createdAt: "2026-11-10", items: [{ productId: "P1", productName: "X", qty: 1, price: 5000000, subtotal: 5000000 }] },
+      // S4: ada tanggal kirim rencana tapi TANPA DO/faktur → bukan transaksi (F1).
+      { id: "S4", customerId: "C2", customerName: "Dua", quotationId: "", status: "baru", total: 7000000, deliveryDate: "2026-12-25", createdAt: "2026-12-25", items: [{ productId: "P1", productName: "X", qty: 1, price: 7000000, subtotal: 7000000 }] },
     ],
+    // DO nyata (tanggal kirim = tanggal DO, bukan tanggal rencana SO).
+    deliveries: [
+      { id: "D1", salesOrderId: "S1", customerName: "Satu", status: "diterima", deliveredAt: "2026-12-05", notes: "" },
+      { id: "D2", salesOrderId: "S2", customerName: "Satu", status: "diterima", deliveredAt: "2026-12-20", notes: "" },
+      { id: "D3", salesOrderId: "S3", customerName: "Dua", status: "diterima", deliveredAt: "2026-11-10", notes: "" },
+    ],
+    receivables: [],
     campaigns: [{ id: "K1", name: "Tanpa lead", channel: "TikTok", budget: 1000000, startDate: "2026-12-01", endDate: "2026-12-31", status: "Aktif" }],
     targets: [{ id: 1, period: "2026-12", ownerName: "Agus", target: 30000000, targetNew: 10000000, targetExisting: 20000000 }],
     period: "2026-12",
@@ -126,6 +145,7 @@ async function main() {
   check("frekuensi 1,5x", syn2.eksisting.frequency === 1.5, `dapat ${syn2.eksisting.frequency}`);
   check("pemasukan dari repeat 86% (30jt / 35jt)", syn2.eksisting.repeatRevenueShare === 86, `dapat ${syn2.eksisting.repeatRevenueShare}`);
   check("omzet Des Rp30.000.000 (SO Nov tidak masuk)", syn2.monthActual === 30000000, `dapat ${syn2.monthActual}`);
+  check("SO rencana tanpa DO/faktur (S4 Rp7jt) tidak terhitung di mana pun", syn2.monthActual === 30000000 && syn2.eksisting.totalOrders === 3 && syn2.eksisting.totalRevenue === 35000000, `dapat Des ${syn2.monthActual} order ${syn2.eksisting.totalOrders} total ${syn2.eksisting.totalRevenue}`);
   check("New Des Rp10.000.000 (S1 transaksi pertama C1), Eksisting Rp20.000.000 (S2)", syn2.monthNewActual === 10000000 && syn2.monthExistingActual === 20000000, `dapat New ${syn2.monthNewActual} Eks ${syn2.monthExistingActual}`);
   check("pembagian target terisi: New 100% (10/10jt), Eksisting 100% (20/20jt)", syn2.splitFilled === true && syn2.monthNewPct === 100 && syn2.monthExistingPct === 100, `dapat ${syn2.monthNewPct}/${syn2.monthExistingPct}`);
   check("campaign tanpa lead: costPerLead null", syn2.campaigns[0].costPerLead === null);
@@ -139,10 +159,14 @@ async function main() {
     ],
     salesOrders: [
       { id: "S1", customerId: "C1", customerName: "Satu", quotationId: "", status: "selesai", total: 10000000, deliveryDate: "2026-11-05", createdAt: "2026-11-05", items: [{ productId: "P1", productName: "X", qty: 2, price: 5000000, subtotal: 10000000 }] },
+      // S2: tanpa DO/faktur → BUKAN transaksi sama sekali (F1), bukan
+      // cuma "tidak masuk bulan".
       { id: "S2", customerId: "C1", customerName: "Satu", quotationId: "", status: "selesai", total: 20000000, deliveryDate: "", createdAt: "2026-12-20", items: [{ productId: "P1", productName: "X", qty: 4, price: 5000000, subtotal: 20000000 }] },
       // SO dari POS — harus dihitung lewat baris POS-nya, bukan dua kali.
       { id: "S9", customerId: "C1", customerName: "Satu", quotationId: "", status: "selesai", total: 7000000, deliveryDate: "", createdAt: "2026-12-10", items: [{ productId: "P1", productName: "X", qty: 1, price: 7000000, subtotal: 7000000 }] },
     ],
+    deliveries: [{ id: "D1", salesOrderId: "S1", customerName: "Satu", status: "diterima", deliveredAt: "2026-11-05", notes: "" }],
+    receivables: [],
     posSales: [
       { id: "P1", customerId: "C2", memberId: null, total: 5000000, createdAt: "2026-12-03", salesOrderId: "", units: 3 },
       { id: "P2", customerId: "C1", memberId: null, total: 7000000, createdAt: "2026-12-10", salesOrderId: "S9", units: 1 },
@@ -153,22 +177,60 @@ async function main() {
     targets: [{ id: 1, period: "2026-12", ownerName: "Agus", target: 35000000, targetNew: 5000000, targetExisting: 30000000 }],
     period: "2026-12",
   });
-  check("SO-dari-POS tidak ganda: total transaksi bernama 4 (bukan 5)", syn3.eksisting.totalOrders === 4, `dapat ${syn3.eksisting.totalOrders}`);
-  check("total pemasukan bernama Rp42.000.000 (10+20+5+7jt)", syn3.eksisting.totalRevenue === 42000000, `dapat ${syn3.eksisting.totalRevenue}`);
-  check("SO Rp30.000.000, POS Rp12.000.000", syn3.eksisting.soRevenue === 30000000 && syn3.eksisting.posRevenue === 12000000, `dapat SO ${syn3.eksisting.soRevenue} POS ${syn3.eksisting.posRevenue}`);
+  check("SO-dari-POS tidak ganda: total transaksi bernama 3 (S2 tanpa DO/faktur bukan transaksi)", syn3.eksisting.totalOrders === 3, `dapat ${syn3.eksisting.totalOrders}`);
+  check("total pemasukan bernama Rp22.000.000 (10+5+7jt)", syn3.eksisting.totalRevenue === 22000000, `dapat ${syn3.eksisting.totalRevenue}`);
+  check("SO Rp10.000.000, POS Rp12.000.000", syn3.eksisting.soRevenue === 10000000 && syn3.eksisting.posRevenue === 12000000, `dapat SO ${syn3.eksisting.soRevenue} POS ${syn3.eksisting.posRevenue}`);
   check("Retail 1 struk Rp3.000.000, bukan pembeli", syn3.eksisting.retail.count === 1 && syn3.eksisting.retail.revenue === 3000000 && syn3.eksisting.buyers === 2, `dapat retail ${syn3.eksisting.retail.count}/${syn3.eksisting.retail.revenue} buyers ${syn3.eksisting.buyers}`);
-  check("Des: New Rp5.000.000 (P1 pertama C2), Eksisting Rp7.000.000 (hanya P2 — S2 tanpa tanggal kirim tidak masuk bulan), Retail Rp3.000.000, total Rp15.000.000", syn3.monthNewActual === 5000000 && syn3.monthExistingActual === 7000000 && syn3.monthRetailActual === 3000000 && syn3.monthActual === 15000000, `dapat New ${syn3.monthNewActual} Eks ${syn3.monthExistingActual} Ret ${syn3.monthRetailActual} tot ${syn3.monthActual}`);
+  check("Des: New Rp5.000.000 (P1 pertama C2), Eksisting Rp7.000.000 (hanya P2), Retail Rp3.000.000, total Rp15.000.000", syn3.monthNewActual === 5000000 && syn3.monthExistingActual === 7000000 && syn3.monthRetailActual === 3000000 && syn3.monthActual === 15000000, `dapat New ${syn3.monthNewActual} Eks ${syn3.monthExistingActual} Ret ${syn3.monthRetailActual} tot ${syn3.monthActual}`);
   check("C1 yang pertama belinya Nov tetap Eksisting di Des (bukan New lagi)", syn3.monthNewActual === 5000000, `dapat New ${syn3.monthNewActual}`);
-  check("SO tanpa tanggal kirim (S2) bukan transaksi pertama siapa pun dan tidak masuk bulan", syn3.monthExistingActual === 7000000 && syn3.eksisting.soRevenue === 30000000, `dapat Eks ${syn3.monthExistingActual} SO ${syn3.eksisting.soRevenue}`);
-  check("repeat 1 dari 2 = 50%, ATV Rp10.500.000, frekuensi 2x, per pelanggan Rp21.000.000", syn3.eksisting.repeatCustomers === 1 && syn3.eksisting.repeatRate === 50 && syn3.eksisting.avgTransactionValue === 10500000 && syn3.eksisting.frequency === 2 && syn3.eksisting.revenuePerCustomer === 21000000, JSON.stringify(syn3.eksisting));
-  check("repeat revenue 88% (37jt / 42jt)", syn3.eksisting.repeatRevenueShare === 88, `dapat ${syn3.eksisting.repeatRevenueShare}`);
-  check("unit per transaksi 2,5 (10 unit / 4 transaksi)", syn3.eksisting.unitsPerTransaction === 2.5, `dapat ${syn3.eksisting.unitsPerTransaction}`);
+  check("S2 (tanpa DO/faktur) bukan transaksi: tidak masuk bulan, tidak masuk total", syn3.monthExistingActual === 7000000 && syn3.eksisting.soRevenue === 10000000, `dapat Eks ${syn3.monthExistingActual} SO ${syn3.eksisting.soRevenue}`);
+  check("repeat 1 dari 2 = 50%, ATV Rp7.333.333, frekuensi 1,5x, per pelanggan Rp11.000.000", syn3.eksisting.repeatCustomers === 1 && syn3.eksisting.repeatRate === 50 && syn3.eksisting.avgTransactionValue === 7333333 && syn3.eksisting.frequency === 1.5 && syn3.eksisting.revenuePerCustomer === 11000000, JSON.stringify(syn3.eksisting));
+  check("repeat revenue 77% (17jt / 22jt)", syn3.eksisting.repeatRevenueShare === 77, `dapat ${syn3.eksisting.repeatRevenueShare}`);
+  check("unit per transaksi 2 (6 unit / 3 transaksi)", syn3.eksisting.unitsPerTransaction === 2, `dapat ${syn3.eksisting.unitsPerTransaction}`);
   check("pembagian target: New 100% (5/5jt), Eksisting 23% (7/30jt), total 43% (15/35jt)", syn3.monthNewPct === 100 && syn3.monthExistingPct === 23 && syn3.monthPct === 43, `dapat ${syn3.monthNewPct}/${syn3.monthExistingPct}/${syn3.monthPct}`);
   check("memberBuyers 1 (C1)", syn3.eksisting.memberBuyers === 1, `dapat ${syn3.eksisting.memberBuyers}`);
   const posRetail = syn3.perSource.find((s) => s.source === "POS Retail");
   check("kanal POS Retail: 0 lead, 1 order, Rp3.000.000", posRetail?.leads === 0 && posRetail?.orders === 1 && posRetail?.orderValue === 3000000, JSON.stringify(posRetail));
 
-  console.log("5) Data kosong");
+  console.log("5) Kasus sintetis — F1: nilai & tanggal transaksi dari DO/faktur");
+  const synF1 = computeTujuhJurus({
+    ...empty,
+    customers: [
+      { id: "C1", name: "Satu", contact: "", phone: "", email: "", address: "", source: "WhatsApp", notes: "" },
+      { id: "C2", name: "Dua", contact: "", phone: "", email: "", address: "", source: "Instagram", notes: "" },
+    ],
+    salesOrders: [
+      // S1: DO saja (tanpa faktur) → nilai = total SO, tanggal = tanggal DO (6 Des, BUKAN tanggal rencana 5 Des).
+      { id: "S1", customerId: "C1", customerName: "Satu", quotationId: "", status: "selesai", total: 10000000, deliveryDate: "2026-12-05", createdAt: "2026-12-05", items: [{ productId: "P1", productName: "X", qty: 2, price: 5000000, subtotal: 10000000 }] },
+      // S2: faktur saja (tanpa DO) → nilai = faktur, tanggal = tanggal faktur terbit.
+      { id: "S2", customerId: "C1", customerName: "Satu", quotationId: "", status: "selesai", total: 20000000, deliveryDate: "2026-12-20", createdAt: "2026-12-20", items: [{ productId: "P1", productName: "X", qty: 4, price: 5000000, subtotal: 20000000 }] },
+      // S3: DO + faktur (faktur 4jt < total SO 5jt, mis. 1 unit belum dikirim) → nilai = faktur, tanggal = tanggal DO.
+      { id: "S3", customerId: "C2", customerName: "Dua", quotationId: "", status: "selesai", total: 5000000, deliveryDate: "2026-12-10", createdAt: "2026-12-10", items: [{ productId: "P1", productName: "X", qty: 1, price: 5000000, subtotal: 5000000 }] },
+      // S4: tanggal rencana saja, tanpa DO/faktur → bukan transaksi.
+      { id: "S4", customerId: "C2", customerName: "Dua", quotationId: "", status: "baru", total: 7000000, deliveryDate: "2026-12-25", createdAt: "2026-12-25", items: [{ productId: "P1", productName: "X", qty: 1, price: 7000000, subtotal: 7000000 }] },
+    ],
+    deliveries: [
+      { id: "D1", salesOrderId: "S1", customerName: "Satu", status: "diterima", deliveredAt: "2026-12-06", notes: "" },
+      { id: "D3", salesOrderId: "S3", customerName: "Dua", status: "diterima", deliveredAt: "2026-12-10", notes: "" },
+    ],
+    receivables: [
+      { id: "INV-A", customerId: "C1", customerName: "Satu", salesOrderId: "S2", amount: 20000000, paid: 0, dueDate: "2027-01-04", status: "belum_lunas", createdAt: "2026-12-21" },
+      { id: "INV-B", customerId: "C2", customerName: "Dua", salesOrderId: "S3", amount: 4000000, paid: 0, dueDate: "2026-12-24", status: "belum_lunas", createdAt: "2026-12-10" },
+    ],
+    targets: [{ id: 1, period: "2026-12", ownerName: "Agus", target: 40000000, targetNew: 15000000, targetExisting: 25000000 }],
+    period: "2026-12",
+  });
+  check("omzet Des Rp34.000.000 (10 + 20 + 4jt; S4 tidak terhitung)", synF1.monthActual === 34000000, `dapat Rp${synF1.monthActual}`);
+  check("New Des Rp14.000.000 (S1 + S3 transaksi pertama), Eksisting Rp20.000.000 (S2)", synF1.monthNewActual === 14000000 && synF1.monthExistingActual === 20000000, `dapat New ${synF1.monthNewActual} Eks ${synF1.monthExistingActual}`);
+  check("pencapaian total 85%, New 93%, Eksisting 80%", synF1.monthPct === 85 && synF1.monthNewPct === 93 && synF1.monthExistingPct === 80, `dapat ${synF1.monthPct}/${synF1.monthNewPct}/${synF1.monthExistingPct}`);
+  check("pembeli 2, repeat 1 (C1) = 50%, total 3 transaksi Rp34.000.000", synF1.eksisting.buyers === 2 && synF1.eksisting.repeatCustomers === 1 && synF1.eksisting.repeatRate === 50 && synF1.eksisting.totalOrders === 3 && synF1.eksisting.totalRevenue === 34000000, JSON.stringify(synF1.eksisting));
+  check("ATV Rp11.333.333, frekuensi 1,5x, per pelanggan Rp17.000.000", synF1.eksisting.avgTransactionValue === 11333333 && synF1.eksisting.frequency === 1.5 && synF1.eksisting.revenuePerCustomer === 17000000, `dapat ${synF1.eksisting.avgTransactionValue} / ${synF1.eksisting.frequency} / ${synF1.eksisting.revenuePerCustomer}`);
+  check("repeat revenue 88% (30jt / 34jt)", synF1.eksisting.repeatRevenueShare === 88, `dapat ${synF1.eksisting.repeatRevenueShare}`);
+  check("unit per transaksi 2,33 (7 unit / 3 transaksi)", synF1.eksisting.unitsPerTransaction === 2.33, `dapat ${synF1.eksisting.unitsPerTransaction}`);
+  const waF1 = synF1.perSource.find((s) => s.source === "WhatsApp");
+  check("WhatsApp: 2 order Rp30.000.000", waF1?.orders === 2 && waF1?.orderValue === 30000000, JSON.stringify(waF1));
+
+  console.log("6) Data kosong");
   const nol = computeTujuhJurus({ ...empty, period: "2026-12" });
   check(
     "semua nol/null tanpa crash",
