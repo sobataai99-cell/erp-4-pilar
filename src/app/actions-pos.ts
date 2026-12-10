@@ -20,7 +20,7 @@ import { getSetting, isPkp } from "@/lib/settings";
 import { requestApproval } from "@/lib/approvals";
 import { postJournal, nextJournalId, nextDocId } from "@/lib/journal";
 import { currentActor } from "@/lib/auth";
-import { todayStr } from "@/lib/data";
+import { todayStr, RETAIL_CUSTOMER_ID } from "@/lib/data";
 
 // ── Server Actions POS (Tahap 2, Paket 2 + Paket 4) ─────────────────────
 // Kasir toko: buka/tutup shift, jual (member + voucher + poin + PPn),
@@ -362,7 +362,9 @@ export async function createPosSale(input: PosSaleInput): Promise<PosSaleResult>
   const invRows = await db.select({ id: schema.receivables.id }).from(schema.receivables);
   const soId = await nextDocId("SO", soRows.map((r) => r.id));
   const invId = await nextDocId("INV", invRows.map((r) => r.id));
-  const customerId = input.customerId || null;
+  // Semua transaksi harus ada ID pelanggannya: kasir tanpa pelanggan
+  // tercatat atas "Pelanggan Retail" (ember, bukan orang).
+  const customerId = input.customerId || RETAIL_CUSTOMER_ID;
 
   // 5) Pastikan kode akun jurnal tersedia sebelum ada yang ditulis.
   const cashName = paymentMethod === "tunai" ? await getSetting("pos_cash_account") : await getSetting("pos_bank_account");
@@ -412,10 +414,12 @@ export async function createPosSale(input: PosSaleInput): Promise<PosSaleResult>
     if (!j.ok) return { ok: false, error: `Jurnal gagal: ${j.error}` };
   }
 
-  // 9) Sales Order + faktur lunas (hanya bila ada pelanggan — customerId wajib di SO).
+  // 9) Sales Order + faktur lunas (hanya bila ada pelanggan NYATA —
+  // customerId wajib di SO). Pelanggan Retail tidak dibuatkan SO/faktur:
+  // penjualan kasirnya tetap tercatat di pos_sales + jurnal + stok.
   let salesOrderId = "";
   let invoiceId = "";
-  if (customerId) {
+  if (customerId !== RETAIL_CUSTOMER_ID) {
     salesOrderId = soId;
     invoiceId = invId;
     await db.insert(schema.salesOrders).values({

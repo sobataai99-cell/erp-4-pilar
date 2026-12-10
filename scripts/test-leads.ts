@@ -2,8 +2,8 @@
  * Uji perbaikan Lead & Pipeline (lawan database asli).
  * Jalankan:  npx tsx --env-file=.env.local scripts/test-leads.ts
  * Membuat 2 lead uji + 1 customer uji, lalu membersihkannya di akhir.
- * Lead contoh (LD-001..LD-005) dan customer contoh (CUST-001..CUST-003)
- * tidak diubah.
+ * Lead contoh (LD-001..LD-005) dan customer contoh (CUST-001..CUST-003
+ * + CUST-RETAIL "Pelanggan Retail") tidak diubah.
  */
 import { config } from "dotenv";
 config({ path: ".env.local" });
@@ -49,7 +49,7 @@ async function main() {
   // ── 3) Buat lead baru lengkap (nilai yang sama seperti createLead) ───
   console.log("3) Buat lead baru dengan data lengkap");
   const customersBefore = await db.select().from(schema.customers);
-  check("3 customer contoh di awal", customersBefore.length === 3, `dapat ${customersBefore.length}`);
+  check("4 customer di awal (3 contoh + Pelanggan Retail)", customersBefore.length === 4 && customersBefore.some((c) => c.id === "CUST-RETAIL"), `dapat ${customersBefore.length}`);
   const [leadUji] = await db
     .insert(schema.leads)
     .values({
@@ -103,14 +103,14 @@ async function main() {
   check("customer baru dibuat", !!custBaru, `id=${leadSesudah.customerId}`);
   check("data customer sama dengan lead", custBaru.name === "Toko Uji Coba" && custBaru.phone === "081900000001" && custBaru.email === "uji@coba.id" && custBaru.address === "Jl. Uji Coba No. 9, Surabaya" && custBaru.source === "WhatsApp");
   const customersAfter1 = await db.select().from(schema.customers);
-  check("jumlah customer 3 → 4", customersAfter1.length === 4, `dapat ${customersAfter1.length}`);
+  check("jumlah customer 4 → 5", customersAfter1.length === customersBefore.length + 1, `dapat ${customersAfter1.length}`);
 
   // ── 6) Konversi kedua tidak menduplikat ─────────────────────────────
   console.log("6) Konversi kedua tidak menduplikat");
   const r2 = await convertLeadToCustomer("LD-900", "Uji");
   check("konversi kedua tetap ok", r2.ok === true, r2.message);
   const customersAfter2 = await db.select().from(schema.customers);
-  check("jumlah customer tetap 4", customersAfter2.length === 4, `dapat ${customersAfter2.length}`);
+  check("jumlah customer tetap 5", customersAfter2.length === customersBefore.length + 1, `dapat ${customersAfter2.length}`);
 
   // ── 7) Dedupe berdasar telepon ──────────────────────────────────────
   console.log("7) Dedupe berdasar nomor telepon");
@@ -121,7 +121,7 @@ async function main() {
   const [leadDup] = await db.select().from(schema.leads).where(eq(schema.leads.id, "LD-901"));
   check("lead duplikat tertaut ke CUST-001", leadDup.customerId === "CUST-001", `customerId=${leadDup.customerId}`);
   const customersAfter3 = await db.select().from(schema.customers);
-  check("jumlah customer tetap 4 (tidak ganda)", customersAfter3.length === 4, `dapat ${customersAfter3.length}`);
+  check("jumlah customer tetap 5 (tidak ganda)", customersAfter3.length === customersBefore.length + 1, `dapat ${customersAfter3.length}`);
 
   // ── 8) Audit log mencatat ───────────────────────────────────────────
   console.log("8) Audit log");
@@ -139,7 +139,7 @@ async function main() {
   const leadsAkhir = await db.select().from(schema.leads);
   const customersAkhir = await db.select().from(schema.customers);
   check("5 lead contoh tersisa", leadsAkhir.length === 5, `dapat ${leadsAkhir.length}`);
-  check("3 customer contoh tersisa", customersAkhir.length === 3, `dapat ${customersAkhir.length}`);
+  check("4 customer tersisa (3 contoh + Pelanggan Retail)", customersAkhir.length === customersBefore.length && customersAkhir.some((c) => c.id === "CUST-RETAIL"), `dapat ${customersAkhir.length}`);
 
   console.log(`\nHasil: ${passed} lolos, ${failed} gagal.`);
   if (failed > 0) process.exit(1);

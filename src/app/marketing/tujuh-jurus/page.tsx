@@ -1,17 +1,9 @@
 import { connection } from "next/server";
 import Link from "next/link";
-import { loadLeads, loadCustomers, loadSalesOrders, loadQuotations, loadCampaigns, loadTargets, rp } from "@/lib/data";
+import { loadLeads, loadCustomers, loadSalesOrders, loadPosSales, loadQuotations, loadCampaigns, loadTargets, rp } from "@/lib/data";
 import { getMemberData } from "@/app/actions-member";
 import { computeTujuhJurus } from "@/lib/tujuh-jurus";
 import { Card, CardHeader, PageHeader, Stat, Badge } from "@/components/ui";
-
-const STAGE_LABEL: Record<string, string> = {
-  baru: "Baru",
-  kualifikasi: "Kualifikasi",
-  penawaran: "Penawaran",
-  negosiasi: "Negosiasi",
-  menang: "Membeli (Menang)",
-};
 
 const MONTHS_ID = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
 
@@ -34,12 +26,13 @@ function FunnelRow({ name, big, sub, muted = false }: { name: string; big: strin
   );
 }
 
-export default async function TujuhJurusPage() {
+export default async function DistribusiTargetPage() {
   await connection();
-  const [leads, customers, salesOrders, quotations, campaigns, targets, memberData] = await Promise.all([
+  const [leads, customers, salesOrders, posSales, quotations, campaigns, targets, memberData] = await Promise.all([
     loadLeads(),
     loadCustomers(),
     loadSalesOrders(),
+    loadPosSales(),
     loadQuotations(),
     loadCampaigns(),
     loadTargets(),
@@ -49,6 +42,7 @@ export default async function TujuhJurusPage() {
     leads,
     customers,
     salesOrders,
+    posSales,
     quotations,
     campaigns,
     targets,
@@ -60,100 +54,138 @@ export default async function TujuhJurusPage() {
   return (
     <div>
       <PageHeader
-        title="7 Jurus Banjir Order"
-        sub="Corong ganda ala BRM 2.0: Jurus 1–4 mendatangkan pelanggan baru, Jurus 5–7 memaksimalkan pelanggan lama. Semua angka dihitung dari data yang sudah ada di aplikasi — yang belum ada datanya ditulis terus terang “Belum ada data”, bukan angka karangan."
+        title="Distribusi Target Omzet"
+        sub="Distribusi target omzet dari pelanggan baru (New Customer) dan pelanggan lama (Eksisting Customer) — kerangka 7 Jurus Banjir Order (BRM 2.0). Semua angka dihitung dari data yang sudah ada di aplikasi — yang belum ada datanya ditulis terus terang “Belum ada data”, bukan angka karangan."
       />
 
-      {/* ── Realita vs Target bulan berjalan ─────────────────────────── */}
-      <div className="mb-4 grid gap-3 sm:grid-cols-3">
-        <Stat label={`Omzet ${periodLabel(d.period)}`} value={rp(d.monthActual)} sub="Sales Order menurut tanggal kirim" variant="blue" />
+      {/* ── Realita vs Target bulan berjalan (dipecah New / Eksisting) ─── */}
+      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat
-          label={`Target ${periodLabel(d.period)}`}
-          value={d.monthTarget > 0 ? rp(d.monthTarget) : "Belum ada target"}
-          sub={d.monthTarget > 0 ? "Target penjualan bulan ini" : "Belum ada target penjualan bulan ini"}
+          label={`Omzet ${periodLabel(d.period)}`}
+          value={rp(d.monthActual)}
+          sub={`Sales Order + POS · New ${rp(d.monthNewActual)} · Eksisting ${rp(d.monthExistingActual)}${d.monthRetailActual > 0 ? ` · POS Retail ${rp(d.monthRetailActual)}` : ""}`}
+          variant="blue"
         />
         <Stat
-          label="Pencapaian"
+          label="Target New"
+          value={d.splitFilled ? rp(d.targetNew) : "Belum dipecah"}
+          sub={
+            d.splitFilled
+              ? `Realisasi ${rp(d.monthNewActual)}${d.monthNewPct === null ? "" : ` (${d.monthNewPct}%)`}`
+              : "Isi pembagiannya di Target & Laporan Penjualan"
+          }
+        />
+        <Stat
+          label="Target Eksisting"
+          value={d.splitFilled ? rp(d.targetExisting) : "Belum dipecah"}
+          sub={
+            d.splitFilled
+              ? `Realisasi ${rp(d.monthExistingActual)}${d.monthExistingPct === null ? "" : ` (${d.monthExistingPct}%)`}`
+              : "Isi pembagiannya di Target & Laporan Penjualan"
+          }
+        />
+        <Stat
+          label="Pencapaian total"
           value={d.monthPct === null ? "—" : `${d.monthPct}%`}
           sub={d.monthPct === null ? "Belum bisa dihitung tanpa target" : `Realisasi ${rp(d.monthActual)} dari target ${rp(d.monthTarget)}`}
           variant="green"
         />
       </div>
 
-      {/* ── Double Funnel ───────────────────────────────────────────── */}
+      {/* ── Double Funnel: New Customer / Eksisting Customer ──────────── */}
       <div className="grid gap-4 lg:grid-cols-2">
-        {/* Corong atas — akuisisi */}
+        {/* Corong atas — New Customer, ala pipeline */}
         <Card>
-          <CardHeader title="Corong atas — Pelanggan baru (Jurus 1–4)" sub="Dari orang yang tahu sampai yang membeli pertama kali." />
+          <CardHeader title="New Customer" sub="Dari lead masuk sampai menang — nilainya potensi, bukan uang masuk." />
           <div className="divide-y divide-slate-100">
             <FunnelRow
               name="Tahu — melihat iklan / konten"
               big="Belum ada data"
-              sub="Angka jangkauan iklan adanya di platform iklan (Meta, TikTok, Google), belum tercatat di aplikasi."
+              sub="Angka jangkauan iklan adanya di platform iklan (Meta, TikTok, Google), belum tercatat di aplikasi. Dibahas nanti di Marketing."
               muted
             />
             <FunnelRow
               name="Tertarik — klik / bertanya"
               big="Belum ada data"
-              sub="Klik dari iklan tidak tercatat; yang tercatat hanya orang yang sudah menghubungi (lead Baru di bawah)."
+              sub="Klik dari iklan tidak tercatat; yang tercatat hanya orang yang sudah menghubungi (lead di bawah). Dibahas nanti di Marketing."
               muted
             />
-            {d.akuisisi.map((step, i) => (
-              <div key={step.stage}>
-                {i > 0 && (
+            {d.newCustomer.steps.map((step) => (
+              <div key={step.key}>
+                {step.conversionFromPrev !== null && (
                   <div className="bg-blue-50/60 px-5 py-1.5 text-center text-xs font-semibold text-blue-900">
-                    ↓ {step.conversionFromPrev === null ? "—" : `${step.conversionFromPrev}% lolos`} · {step.conversionNote}
+                    ↓ {step.conversionFromPrev}% lolos · {step.conversionNote}
                   </div>
                 )}
-                <FunnelRow name={STAGE_LABEL[step.stage]} big={`${step.count} orang`} sub={`Total nilai ${rp(step.value)}`} />
+                <FunnelRow
+                  name={step.label}
+                  big={`${step.count} orang`}
+                  sub={
+                    `Total potensi nilai ${rp(step.value)}` +
+                    (step.breakdown ? ` · ${step.breakdown.map((b) => `${b.label}: ${b.count} orang ${rp(b.value)}`).join(" · ")}` : "")
+                  }
+                />
               </div>
             ))}
           </div>
           <p className="border-t border-slate-100 px-5 py-3 text-xs leading-relaxed text-slate-500">
-            Langkah “Datang” (kunjungan ke toko/website tanpa bertanya) tidak tercatat — yang tercatat hanya yang sudah menghubungi dan jadi lead.
+            Langkah “Datang” (kunjungan ke toko/website tanpa bertanya) tidak tercatat — dibahas nanti di Marketing. Warm = tahap Kualifikasi,
+            Hot = Penawaran + Negosiasi. Nilai di corong ini adalah potensi (nilai lead); uang masuk baru tercatat saat ada Sales Order.
           </p>
         </Card>
 
-        {/* Corong bawah — retensi */}
+        {/* Corong bawah — Eksisting Customer, per 3 strategi */}
         <Card>
-          <CardHeader title="Corong bawah — Pelanggan lama (Jurus 5–7)" sub="Dari pembeli pertama sampai yang merekomendasikan." />
+          <CardHeader title="Eksisting Customer" sub="Pelanggan lama — 3 strategi: Beli Lagi, Lebih Banyak, Referral." />
           <div className="divide-y divide-slate-100">
             <FunnelRow
-              name="Membeli — pembelian pertama"
-              big={`${d.retensi.buyers} pelanggan`}
-              sub={`Total pemasukan ${rp(d.retensi.totalRevenue)} dari ${d.retensi.totalOrders} Sales Order`}
+              name="Pembeli — seumur hidup"
+              big={`${d.eksisting.buyers} pelanggan`}
+              sub={`Total pemasukan ${rp(d.eksisting.totalRevenue)} dari ${d.eksisting.totalOrders} transaksi (SO ${rp(d.eksisting.soRevenue)} · POS ${rp(d.eksisting.posRevenue)})`}
             />
             <FunnelRow
-              name="Kembali — beli berulang"
-              big={d.retensi.repeatRate === null ? "—" : `${d.retensi.repeatRate}%`}
-              sub={`${d.retensi.repeatCustomers} dari ${d.retensi.buyers} pelanggan sudah beli 2 kali atau lebih`}
+              name="Strategi 1 — Beli Lagi"
+              big={d.eksisting.repeatRate === null ? "—" : `${d.eksisting.repeatRate}%`}
+              sub={`${d.eksisting.repeatCustomers} dari ${d.eksisting.buyers} pelanggan sudah beli 2 kali atau lebih · omzet repeat ${rp(d.eksisting.repeatRevenue)}${d.eksisting.repeatRevenueShare === null ? "" : ` (${d.eksisting.repeatRevenueShare}% dari pemasukan)`}`}
             />
             <FunnelRow
-              name="Beli Lebih Banyak — nilai & frekuensi naik"
-              big={d.retensi.avgTransactionValue === null ? "—" : rp(d.retensi.avgTransactionValue)}
-              sub={`Rata-rata per transaksi · frekuensi ${d.retensi.frequency === null ? "—" : `${d.retensi.frequency}×`} per pelanggan · pemasukan ${d.retensi.revenuePerCustomer === null ? "—" : rp(d.retensi.revenuePerCustomer)} per pelanggan · ${d.retensi.repeatRevenueShare === null ? "—" : `${d.retensi.repeatRevenueShare}%`} pemasukan dari pelanggan repeat`}
+              name="Strategi 2 — Lebih Banyak"
+              big={d.eksisting.avgTransactionValue === null ? "—" : rp(d.eksisting.avgTransactionValue)}
+              sub={`Rata-rata per transaksi · frekuensi ${d.eksisting.frequency === null ? "—" : `${d.eksisting.frequency}×`} per pelanggan · pemasukan ${d.eksisting.revenuePerCustomer === null ? "—" : rp(d.eksisting.revenuePerCustomer)} per pelanggan · ${d.eksisting.unitsPerTransaction === null ? "—" : `${d.eksisting.unitsPerTransaction} unit`} per transaksi`}
             />
             <FunnelRow
-              name="Merekomendasikan — lead dari referral"
+              name="Strategi 3 — Referral"
               big={`${d.referralLeads} lead`}
               sub={`Nilai ${rp(d.referralValue)} · ${d.referralShare === null ? "—" : `${d.referralShare}%`} dari semua lead`}
             />
+            <FunnelRow
+              name="Member — lapis pelanggan (bukan channel uang)"
+              big={`${d.eksisting.memberBuyers} dari ${d.eksisting.buyers} pembeli adalah member`}
+              sub={`Member terdaftar ${d.members.count} · ${d.members.totalPoints.toLocaleString("id-ID")} poin beredar · tier ${Object.entries(d.members.byTier).map(([t, n]) => `${t} ${n}`).join(" · ") || "—"}`}
+            />
+            <FunnelRow
+              name="POS — Pelanggan Retail"
+              big={rp(d.eksisting.retail.revenue)}
+              sub={`${d.eksisting.retail.count} struk · bukan pelanggan, tidak dihitung sebagai orang`}
+              muted
+            />
           </div>
           <p className="border-t border-slate-100 px-5 py-3 text-xs leading-relaxed text-slate-500">
-            “Siapa yang mereferensikan” belum tercatat — yang tercatat baru sumbernya (Referral). Program referral (kode + reward) belum ada.
+            New vs Eksisting ditentukan dari ID pelanggan seumur hidup: transaksi pertama seorang pelanggan = New, setelah itu Eksisting selamanya.
+            Periode bulan hanya jendela laporan target bulanan. “Siapa yang mereferensikan” belum tercatat — yang tercatat baru sumbernya (Referral).
           </p>
         </Card>
       </div>
 
-      {/* ── Tujuh kartu jurus ───────────────────────────────────────── */}
-      <h2 className="mt-6 mb-3 text-base font-bold tracking-tight text-slate-900">Tujuh Jurus — angka masing-masing</h2>
+      {/* ── Angka pendukung per jurus (BRM 2.0) ───────────────────────── */}
+      <h2 className="mt-6 mb-3 text-base font-bold tracking-tight text-slate-900">Angka pendukung per jurus (BRM 2.0)</h2>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {/* Jurus 1 — Distribution */}
         <Card>
           <CardHeader title="Jurus 1 · Distribution" sub="Produk mudah ditemukan & dibeli — di mana pelanggan menemukan kita?" />
           <div className="px-5 py-4">
             <p className="text-[clamp(1rem,5vw,1.875rem)] leading-tight font-bold break-words tracking-tight text-slate-900">{leads.length} lead</p>
-            <p className="mt-0.5 text-xs text-slate-500">dari {d.perSource.filter((s) => s.leads > 0).length} kanal · {d.retensi.totalOrders} order · {rp(d.retensi.totalRevenue)}</p>
+            <p className="mt-0.5 text-xs text-slate-500">dari {d.perSource.filter((s) => s.leads > 0).length} kanal · {d.eksisting.totalOrders} order · {rp(d.eksisting.totalRevenue)}</p>
             <ul className="mt-3 space-y-1.5 text-sm">
               {d.perSource.map((s) => (
                 <li key={s.source} className="flex items-center justify-between gap-2">
@@ -258,10 +290,10 @@ export default async function TujuhJurusPage() {
           <CardHeader title="Jurus 5 · Retention" sub="Pelanggan puas, repeat order jadi kebiasaan." />
           <div className="px-5 py-4">
             <p className="text-[clamp(1rem,5vw,1.875rem)] leading-tight font-bold break-words tracking-tight text-slate-900">
-              {d.retensi.repeatRate === null ? "—" : `${d.retensi.repeatRate}% pelanggan repeat`}
+              {d.eksisting.repeatRate === null ? "—" : `${d.eksisting.repeatRate}% pelanggan repeat`}
             </p>
             <p className="mt-0.5 text-xs text-slate-500">
-              {d.retensi.repeatCustomers} dari {d.retensi.buyers} pelanggan sudah beli 2 kali atau lebih
+              {d.eksisting.repeatCustomers} dari {d.eksisting.buyers} pelanggan sudah beli 2 kali atau lebih
             </p>
             <ul className="mt-3 space-y-1.5 text-sm">
               <li className="flex items-center justify-between gap-2">
@@ -290,21 +322,21 @@ export default async function TujuhJurusPage() {
           <CardHeader title="Jurus 6 · Increase Transaction" sub="Nilai transaksi naik, frekuensi transaksi naik." />
           <div className="px-5 py-4">
             <p className="text-[clamp(1rem,5vw,1.875rem)] leading-tight font-bold break-words tracking-tight text-slate-900">
-              {d.retensi.avgTransactionValue === null ? "—" : rp(d.retensi.avgTransactionValue)}
+              {d.eksisting.avgTransactionValue === null ? "—" : rp(d.eksisting.avgTransactionValue)}
             </p>
             <p className="mt-0.5 text-xs text-slate-500">rata-rata nilai per transaksi</p>
             <ul className="mt-3 space-y-1.5 text-sm">
               <li className="flex items-center justify-between gap-2">
                 <span className="text-slate-700">Frekuensi beli</span>
-                <span className="text-xs text-slate-500">{d.retensi.frequency === null ? "—" : `${d.retensi.frequency}×`} per pelanggan</span>
+                <span className="text-xs text-slate-500">{d.eksisting.frequency === null ? "—" : `${d.eksisting.frequency}×`} per pelanggan</span>
               </li>
               <li className="flex items-center justify-between gap-2">
                 <span className="text-slate-700">Pemasukan per pelanggan</span>
-                <span className="text-xs text-slate-500">{d.retensi.revenuePerCustomer === null ? "—" : rp(d.retensi.revenuePerCustomer)}</span>
+                <span className="text-xs text-slate-500">{d.eksisting.revenuePerCustomer === null ? "—" : rp(d.eksisting.revenuePerCustomer)}</span>
               </li>
               <li className="flex items-center justify-between gap-2">
                 <span className="text-slate-700">Unit per transaksi</span>
-                <span className="text-xs text-slate-500">{d.retensi.unitsPerTransaction === null ? "—" : `${d.retensi.unitsPerTransaction} unit`}</span>
+                <span className="text-xs text-slate-500">{d.eksisting.unitsPerTransaction === null ? "—" : `${d.eksisting.unitsPerTransaction} unit`}</span>
               </li>
               <li className="flex items-center justify-between gap-2">
                 <span className="text-slate-700">Voucher aktif</span>
@@ -336,9 +368,11 @@ export default async function TujuhJurusPage() {
       </div>
 
       <p className="mt-6 text-xs leading-relaxed text-slate-500">
-        Cara membaca: omzet dihitung dari Sales Order menurut tanggal kirim (sama seperti halaman Target &amp; Laporan Penjualan), jadi angka di sini cocok
-        dengan angka di sana. “Belum ada data” berarti datanya memang belum tercatat di aplikasi — bukan nol. Langkah Tahu/Tertarik baru terisi bila hasil
-        campaign (jangkauan, klik, biaya) dicatat atau disambungkan lewat API.
+        Cara membaca: omzet dihitung dari Sales Order (menurut tanggal kirim; SO tanpa tanggal kirim belum masuk bulan mana pun karena
+        belum dikirim) + penjualan POS (menurut tanggal dibuat); SO yang dibuat dari POS
+        dihitung sekali lewat POS, bukan dua kali. New vs Eksisting ditentukan dari ID pelanggan seumur hidup — transaksi pertama = New, setelah itu
+        Eksisting selamanya. “Belum ada data” berarti datanya memang belum tercatat di aplikasi — bukan nol. Langkah Tahu/Tertarik/Datang dibahas
+        nanti di Marketing.
       </p>
     </div>
   );

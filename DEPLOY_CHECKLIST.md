@@ -394,3 +394,64 @@ dijalankan dua kali.
   ada di kedua form); regresi `scripts/test-pengguna.ts` — **34/34
   lolos**. Pengguna uji dihapus sesudahnya; catatan audit tetap
   tersimpan.
+
+## Distribusi Target Omzet — bangun ulang halaman (2026-12-10)
+
+- Keputusan pemilik 2026-12-10: menu "7 Jurus Banjir Order" diganti
+  menjadi **"Distribusi Target Omzet"**; corong atas "New Customer",
+  corong bawah "Eksisting Customer". Klarifikasi pemilik (mengikat):
+  (A) angka "3" Eksisting = 3 STRATEGI — Beli Lagi, Lebih Banyak,
+  Referral (Jurus 5–7), BUKAN 3 channel; (B) semua transaksi harus ada
+  ID pelanggan — khusus POS dibuatkan pelanggan generik "Pelanggan
+  Retail" (ember, bukan orang); (C) New vs Eksisting dari ID unik
+  pelanggan SEUMUR HIDUP, periode bulan hanya jendela laporan target;
+  (D) Tahu/Tertarik/Datang DITUNDA, tetap "Belum ada data".
+- Pelanggan Retail: baris `CUST-RETAIL` di tabel customers (sumber
+  Walk-in, notes penanda ember) — dibuat lewat seed idempotent
+  `scripts/seed-retail-customer.ts` (ON CONFLICT DO NOTHING) + baris
+  yang sama di `src/db/seed.json`. Diterapkan ke Neon live: tepat
+  1 baris. Alur POS (`src/app/actions-pos.ts` `createPosSale`): kasir
+  tanpa pelanggan/member -> transaksi tercatat atas Pelanggan Retail;
+  TIDAK dibuatkan SO/faktur (seperti walk-in sebelumnya), tapi
+  penjualan + jurnal + stok tetap jalan.
+- Target dipecah: migrasi `drizzle/0004_target-new-eksisting.sql`
+  (kolom `target_new` + `target_existing` di `sales_targets`, default
+  0 = belum dipecah; diterapkan manual via
+  `scripts/apply-migration.ts`, jurnal idx 4). Pembagian diisi di
+  halaman Target & Laporan Penjualan (form `TargetSplitForm.tsx`,
+  server action `updateTargetSplit` di `src/app/actions-targets.ts`:
+  cek `canManage("Target & Laporan Penjualan")`, New + Eksisting
+  harus sama dengan Total, tercatat di audit log).
+- Hitungan baru (`src/lib/tujuh-jurus.ts` ditulis ulang): transaksi
+  didedup (SO dari POS dihitung lewat baris POS-nya); tanggal SO =
+  deliveryDate (SO tanpa tanggal kirim tidak masuk bulan mana pun,
+  tapi tetap dihitung di total seumur hidup), POS = createdAt; transaksi
+  pertama tiap pelanggan seumur hidup; realisasi bulanan New /
+  Eksisting / Retail; corong New (masuk/warm/hot + pecahan
+  Penawaran+Negosiasi/sukses/gagal + % lolos); corong Eksisting per
+  3 strategi + lapis member + bucket retail; kanal "POS Retail".
+- Halaman (`src/app/marketing/tujuh-jurus/page.tsx` ditulis ulang):
+  judul "Distribusi Target Omzet" (judul kecil "7 Jurus Banjir
+  Order" tetap di dalam halaman); baris Realita vs Target dipecah
+  New/Eksisting; 7 kartu jurus dipertahankan sebagai angka pendukung.
+  Nama menu diganti di `src/lib/menu.ts` +
+  `src/components/SidebarLoader.tsx` (hak akses tetap mengikuti
+  modul Lead & Pipeline). Konsep diperbarui:
+  `workspace/goals/erp-4-pilar-blueprint-and-operational-dashboard/files/konsep-distribusi-target-omzet.md`.
+- Angka data contoh (Des 2026): 5 lead semua Baru Rp67.500.000;
+  3 pelanggan, 5 SO Rp68.500.000; POS kosong -> retail Rp0; repeat
+  2 dari 3 = 67%; rata-rata transaksi Rp13.700.000; frekuensi 1,67x;
+  pemasukan per pelanggan Rp22.833.333; realisasi Des Rp4.500.000
+  dari target Rp25.000.000 = 18% (semuanya New — SO-002 transaksi
+  pertama Budi Santoso).
+- Uji: `scripts/test-tujuh-jurus.ts` (murni + sintetis: konversi,
+  dedup SO-dari-POS, Retail, New seumur hidup, pembagian target,
+  data kosong); `scripts/test-tujuh-jurus-http.ts` (route
+  terlindungi, judul/label baru, sidebar baru, HRD tidak melihat);
+  `scripts/test-pos-retail.ts` (penjualan POS nyata tanpa pelanggan
+  lewat action RSC: customerId=CUST-RETAIL, tanpa SO/faktur,
+  dashboard menghitung di bucket retail; SEMUA yang dibuat dibersihkan
+  — pos_sale + item, jurnal + baris jurnal, transaksi kas + saldo,
+  faktur pajak + nomor urut, stok + mutasi; audit log dibiarkan
+  karena append-only). Regresi: test-leads-merge-http 26/26,
+  test-leads-http 24/24, test-pengguna 34/34.

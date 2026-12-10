@@ -106,7 +106,7 @@ async function main() {
   check("semua jurnal seimbang", unbalanced.rows.length === 0, `${unbalanced.rows.length} jurnal tidak seimbang`);
   const counts = await db.execute(sql`SELECT (SELECT COUNT(*) FROM customers) c, (SELECT COUNT(*) FROM products) p, (SELECT COUNT(*) FROM sales_orders) so, (SELECT COUNT(*) FROM purchase_orders) po`);
   const r = counts.rows[0] as Record<string, string>;
-  check("seed utuh (3 customer, 8 produk, 3 SO, 2 PO)", r.c === "3" && r.p === "8" && r.so === "3" && r.po === "2", JSON.stringify(r));
+  check("seed utuh (4 customer, 8 produk, 5 SO, 2 PO)", r.c === "4" && r.p === "8" && r.so === "5" && r.po === "2", JSON.stringify(r));
 
   console.log(`\nSELESAI: ${pass} lolos, ${fail} gagal`);
   process.exit(fail > 0 ? 1 : 0);

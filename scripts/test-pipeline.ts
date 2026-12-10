@@ -55,6 +55,7 @@ const mkSo = (over: Partial<SalesOrder>): SalesOrder => ({
   status: "baru",
   total: 0,
   deliveryDate: "",
+  createdAt: "",
   items: [],
   ...over,
 });

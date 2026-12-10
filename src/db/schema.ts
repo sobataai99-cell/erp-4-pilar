@@ -257,6 +257,10 @@ export const salesTargets = pgTable("sales_targets", {
   period: text("period").notNull(), // mis. 2026-11
   ownerName: text("owner_name").notNull().default(""),
   target: integer("target").notNull().default(0),
+  /** Pembagian target bulanan: pelanggan baru (0 = belum dipecah). */
+  targetNew: integer("target_new").notNull().default(0),
+  /** Pembagian target bulanan: pelanggan lama (0 = belum dipecah). */
+  targetExisting: integer("target_existing").notNull().default(0),
 });
 
 export const quotations = pgTable("quotations", {

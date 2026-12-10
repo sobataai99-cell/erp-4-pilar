@@ -46,10 +46,15 @@ export type StockMove = { productId: string; type: "masuk" | "keluar"; qty: numb
 export type Employee = { id: string; name: string; position: string; department: string; roleName: string; joinDate: string; status: string; phone: string; email: string; salary: number; leaveBalance: number };
 export type Lead = { id: string; name: string; source: string; phone: string; email: string; address: string; notes: string; stage: string; value: number; campaignId: string; customerId: string };
 export type Campaign = { id: string; name: string; channel: string; budget: number; startDate: string; endDate: string; status: string };
-export type SalesTarget = { period: string; ownerName: string; target: number };
+export type SalesTarget = { id: number; period: string; ownerName: string; target: number; targetNew: number; targetExisting: number };
 export type DocItem = { productId: string; productName: string; qty: number; price: number; subtotal: number };
 export type Quotation = { id: string; customerId: string; customerName: string; leadId: string; status: string; validUntil: string; total: number; notes: string; items: DocItem[] };
-export type SalesOrder = { id: string; customerId: string; customerName: string; quotationId: string; status: string; total: number; deliveryDate: string; items: DocItem[] };
+export type SalesOrder = { id: string; customerId: string; customerName: string; quotationId: string; status: string; total: number; deliveryDate: string; createdAt: string; items: DocItem[] };
+/** Penjualan kasir (POS). customerId boleh kosong di baris lama — dihitung sebagai Pelanggan Retail. */
+export type PosSale = { id: string; customerId: string | null; memberId: string | null; total: number; createdAt: string; salesOrderId: string; units: number };
+
+/** Pelanggan generik penampung penjualan kasir tanpa nama pelanggan — ember, BUKAN orang. */
+export const RETAIL_CUSTOMER_ID = "CUST-RETAIL";
 export type PurchaseOrder = { id: string; supplierId: string; supplierName: string; status: string; total: number; dueDate: string; items: DocItem[] };
 export type ProductionPlan = { id: string; productId: string; productName: string; qty: number; week: string; status: string };
 export type WorkOrder = { id: string; salesOrderId: string; productId: string; productName: string; qtyTarget: number; qtyDone: number; status: string; dueDate: string };
@@ -268,10 +273,41 @@ export async function loadTargets(): Promise<SalesTarget[]> {
   if (db) {
     try {
       const rows = await db.select().from(schema.salesTargets);
-      if (rows.length > 0) return rows.map((r) => ({ period: r.period, ownerName: r.ownerName, target: r.target }));
+      if (rows.length > 0)
+        return rows.map((r) => ({ id: r.id, period: r.period, ownerName: r.ownerName, target: r.target, targetNew: r.targetNew, targetExisting: r.targetExisting }));
     } catch { /* seed */ }
   }
-  return S.salesTargets as SalesTarget[];
+  return (S.salesTargets as (Omit<SalesTarget, "id" | "targetNew" | "targetExisting"> & { targetNew?: number; targetExisting?: number })[]).map((t, i) => ({
+    id: i + 1,
+    period: t.period,
+    ownerName: t.ownerName,
+    target: t.target,
+    targetNew: t.targetNew ?? 0,
+    targetExisting: t.targetExisting ?? 0,
+  }));
+}
+
+/** Penjualan kasir. Mode seed: belum ada penjualan POS contoh → []. */
+export async function loadPosSales(): Promise<PosSale[]> {
+  if (db) {
+    try {
+      const [sales, items] = await Promise.all([db.select().from(schema.posSales), db.select().from(schema.posSaleItems)]);
+      if (sales.length > 0) {
+        const unitsBySale = new Map<string, number>();
+        for (const it of items) unitsBySale.set(it.posSaleId, (unitsBySale.get(it.posSaleId) ?? 0) + it.qty);
+        return sales.map((s) => ({
+          id: s.id,
+          customerId: s.customerId,
+          memberId: s.memberId,
+          total: s.total,
+          createdAt: s.createdAt instanceof Date ? s.createdAt.toISOString().slice(0, 10) : String(s.createdAt).slice(0, 10),
+          salesOrderId: s.salesOrderId,
+          units: unitsBySale.get(s.id) ?? 0,
+        }));
+      }
+    } catch { /* seed */ }
+  }
+  return [];
 }
 
 export async function loadQuotations(): Promise<Quotation[]> {
@@ -311,12 +347,13 @@ export async function loadSalesOrders(): Promise<SalesOrder[]> {
           status: so.status,
           total: so.total,
           deliveryDate: so.deliveryDate,
+          createdAt: so.createdAt instanceof Date ? so.createdAt.toISOString().slice(0, 10) : String(so.createdAt).slice(0, 10),
           items: items.filter((i) => i.salesOrderId === so.id).map((i) => ({ productId: i.productId, productName: productName(i.productId), qty: i.qty, price: i.price, subtotal: i.subtotal })),
         }));
       }
     } catch { /* seed */ }
   }
-  return S.salesOrders.map((so) => ({ id: so.id, customerId: so.customerId, customerName: customerName(so.customerId), quotationId: so.quotationId, status: so.status, total: so.total, deliveryDate: so.deliveryDate, items: docItems(so.items) }));
+  return S.salesOrders.map((so) => ({ id: so.id, customerId: so.customerId, customerName: customerName(so.customerId), quotationId: so.quotationId, status: so.status, total: so.total, deliveryDate: so.deliveryDate, createdAt: "", items: docItems(so.items) }));
 }
 
 export async function loadPurchaseOrders(): Promise<PurchaseOrder[]> {

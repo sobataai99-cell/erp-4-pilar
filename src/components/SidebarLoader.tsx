@@ -36,15 +36,16 @@ export default async function SidebarLoader() {
       href: MODULE_ROUTES[m.name] ?? "/",
       level: m.level,
     }));
-  // Dashboard "7 Jurus Banjir Order" bukan modul di database (Lapis 1:
-  // tanpa migrasi, tanpa ubah matriks hak akses) — entri sidebarnya
-  // ditambahkan di sini, mengikuti hak akses modul "Lead & Pipeline":
-  // hanya muncul bila role boleh melihat Lead & Pipeline.
+  // Dashboard "Distribusi Target Omzet" (dulu "7 Jurus Banjir Order")
+  // bukan modul di database (Lapis 1: tanpa migrasi, tanpa ubah matriks
+  // hak akses) — entri sidebarnya ditambahkan di sini, mengikuti hak akses
+  // modul "Lead & Pipeline": hanya muncul bila role boleh melihat
+  // Lead & Pipeline.
   const leadsIdx = modules.findIndex((m) => m.name === "Lead & Pipeline");
   if (leadsIdx >= 0) {
     modules.splice(leadsIdx + 1, 0, {
       pillar: "marketing" as const,
-      name: "7 Jurus Banjir Order",
+      name: "Distribusi Target Omzet",
       href: "/marketing/tujuh-jurus",
       level: modules[leadsIdx].level,
     });

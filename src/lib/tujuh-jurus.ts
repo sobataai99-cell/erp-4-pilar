@@ -1,20 +1,38 @@
 import { LEAD_STAGES, LEAD_SOURCES } from "./catalog";
-import type { Campaign, Customer, Lead, Quotation, SalesOrder, SalesTarget } from "./data";
+import type { Campaign, Customer, Lead, PosSale, Quotation, SalesOrder, SalesTarget } from "./data";
+import { RETAIL_CUSTOMER_ID } from "./data";
 import { computePipeline, type StageKey } from "./pipeline";
 
 /**
- * Hitungan Dashboard 7 Jurus Banjir Order (Lapis 1 — BRM 2.0).
- * Murni fungsi (tanpa database) supaya bisa diuji langsung, mengikuti
- * pola src/lib/pipeline.ts. Semua angka dihitung dari data yang sudah
- * hidup; yang tidak ada datanya dikembalikan sebagai null dan halaman
- * menampilkannya sebagai "Belum ada data" — bukan angka karangan.
+ * Hitungan Dashboard "Distribusi Target Omzet" (dulu "7 Jurus Banjir
+ * Order", Lapis 1 — BRM 2.0). Murni fungsi (tanpa database) supaya bisa
+ * diuji langsung, mengikuti pola src/lib/pipeline.ts. Semua angka dihitung
+ * dari data yang sudah hidup; yang tidak ada datanya dikembalikan sebagai
+ * null dan halaman menampilkannya sebagai "Belum ada data" — bukan angka
+ * karangan.
  *
  * Konvensi yang dipakai (supaya angkanya sama dengan halaman lain):
- * - Omzet per periode dihitung dari Sales Order berdasarkan tanggal
- *   kirim (deliveryDate), sama seperti halaman Target & Laporan
- *   Penjualan. SO tanpa tanggal kirim tidak masuk periode mana pun.
+ * - Transaksi = Sales Order + penjualan POS, DIDEDUP: SO yang dibuat dari
+ *   POS (pos_sales.salesOrderId terisi) dihitung lewat baris POS-nya,
+ *   bukan lewat SO-nya — satu penjualan nyata dihitung sekali.
+ * - Tanggal transaksi: SO pakai tanggal kirim (deliveryDate); SO tanpa
+ *   tanggal kirim TIDAK masuk bulan mana pun (tanggal realisasinya belum
+ *   diketahui — ordernya belum dikirim) dan tidak bisa menjadi transaksi
+ *   pertama siapa pun; ia tetap dihitung di total seumur hidup. POS
+ *   pakai tanggal dibuat (createdAt).
+ * - New vs Eksisting berdasarkan ID UNIK pelanggan SEUMUR HIDUP (bukan
+ *   periode): transaksi pertama seorang pelanggan = New, transaksi
+ *   berikutnya = Eksisting selamanya. Periode (bulan) hanya jendela
+ *   laporan target bulanan: realisasi New bulan itu = transaksi di bulan
+ *   itu yang merupakan transaksi pertama pelanggan tersebut.
+ * - "Pelanggan Retail" (CUST-RETAIL) adalah ember penampung penjualan
+ *   kasir tanpa nama pelanggan — BUKAN orang: tidak dihitung sebagai
+ *   pelanggan di jumlah pembeli/repeat, ditampilkan sebagai baris
+ *   tersendiri. Baris POS lama yang customerId-nya kosong juga dihitung
+ *   sebagai Retail.
  * - Order per kanal ditelusur lewat customer.source (sumber tercatat
- *   saat lead dijadikan customer).
+ *   saat lead dijadikan customer). Transaksi Retail ditampilkan di kanal
+ *   "POS Retail", bukan disembunyikan di Walk-in.
  * - Sumber "Referensi" (ejaan lama di data contoh) dihitung sebagai
  *   referral, sama seperti "Referral".
  */
@@ -22,6 +40,7 @@ import { computePipeline, type StageKey } from "./pipeline";
 export const REFERRAL_SOURCES = ["Referral", "Referensi"];
 
 export interface MemberLike {
+  customerId: string;
   tier: string;
   pointsBalance: number;
   totalSpent: number;
@@ -31,14 +50,35 @@ export interface VoucherLike {
   active: boolean;
 }
 
-export interface StageStep {
-  stage: StageKey;
+/**
+ * Satu transaksi penjualan yang sudah didedup (satu penjualan nyata =
+ * satu baris). SO yang dibuat dari POS tidak muncul di sini — yang muncul
+ * adalah baris POS-nya.
+ */
+export interface Txn {
+  id: string;
+  customerId: string;
+  total: number;
+  /** Tanggal efektif "YYYY-MM-DD" (SO: tanggal kirim, kosong bila belum ada tanggal kirim; POS: tanggal dibuat). */
+  date: string;
+  source: "so" | "pos";
+  units: number;
+  /** Tanggal dibuat "YYYY-MM-DD" (penentu urutan bila tanggal efektif sama). */
+  createdAt: string;
+}
+
+export interface NewStep {
+  key: "masuk" | "warm" | "hot" | "sukses" | "gagal";
+  label: string;
   count: number;
+  /** Total potensi nilai (field value lead) — BUKAN uang masuk. */
   value: number;
-  /** % lead yang lolos dari tahap sebelumnya ke tahap ini (null bila belum ada lead di kedua tahap). */
+  /** % yang lolos dari langkah sebelumnya ke langkah ini (null bila belum ada lead di kedua langkah). */
   conversionFromPrev: number | null;
   /** Penjelasan jujur di bawah % (mis. "0 dari 5 lead pindah tahap"). */
   conversionNote: string;
+  /** Hot dipecah: berapa di Penawaran, berapa di Negosiasi. */
+  breakdown?: { label: string; count: number; value: number }[];
 }
 
 export interface SourceStat {
@@ -63,39 +103,67 @@ export interface CampaignStat {
   costPerLead: number | null;
 }
 
-export interface TujuhJurusData {
+export interface DistribusiData {
   /** Periode berjalan "YYYY-MM" (dipakai untuk omzet vs target). */
   period: string;
-  /** Omzet bulan berjalan vs target bulan itu. */
+  /** Omzet bulan berjalan vs target bulan itu (semua transaksi, termasuk POS Retail). */
   monthTarget: number;
   monthActual: number;
   /** Pencapaian % (null bila tidak ada target bulan ini). */
   monthPct: number | null;
+  /** Pembagian target bulan itu (0 = belum dipecah di halaman Target). */
+  targetNew: number;
+  targetExisting: number;
+  /** true bila pembagian sudah diisi (new + eksisting > 0). */
+  splitFilled: boolean;
+  /** Realisasi bulan berjalan: transaksi pertama pelanggan. */
+  monthNewActual: number;
+  /** Realisasi bulan berjalan: transaksi pelanggan lama. */
+  monthExistingActual: number;
+  /** Realisasi bulan berjalan: POS — Pelanggan Retail. */
+  monthRetailActual: number;
+  monthNewPct: number | null;
+  monthExistingPct: number | null;
   /** Ringkasan pipeline (pakai ulang computePipeline). */
   pipeline: ReturnType<typeof computePipeline>;
-  /** Corong akuisisi: 5 tahap + % lolos tiap langkah. */
-  akuisisi: StageStep[];
-  /** Corong retensi. */
-  retensi: {
-    /** Pelanggan yang pernah membeli (≥1 SO). */
+  /** Corong atas — New Customer, ala pipeline, dari lead. */
+  newCustomer: {
+    steps: NewStep[];
+    totalLeads: number;
+    totalValue: number;
+  };
+  /** Corong bawah — Eksisting Customer, per 3 strategi (Beli Lagi, Lebih Banyak, Referral). */
+  eksisting: {
+    /** Pelanggan bernama yang pernah membeli (≥1 transaksi, seumur hidup; Retail tidak dihitung). */
     buyers: number;
-    /** Pelanggan yang beli berulang (≥2 SO). */
+    /** Pelanggan yang beli berulang (≥2 transaksi, seumur hidup). */
     repeatCustomers: number;
     /** % pembeli yang kembali (null bila belum ada pembeli). */
     repeatRate: number | null;
-    /** Rata-rata nilai per SO (null bila belum ada SO). */
+    /** Omzet dari pelanggan repeat (semua transaksi mereka). */
+    repeatRevenue: number;
+    /** % pemasukan dari pelanggan repeat (null bila belum ada pemasukan). */
+    repeatRevenueShare: number | null;
+    /** Rata-rata nilai per transaksi pelanggan bernama (null bila belum ada transaksi). */
     avgTransactionValue: number | null;
-    /** Rata-rata jumlah SO per pembeli (null bila belum ada pembeli). */
+    /** Rata-rata jumlah transaksi per pembeli (null bila belum ada pembeli). */
     frequency: number | null;
     /** Pemasukan per pelanggan (null bila belum ada pembeli). */
     revenuePerCustomer: number | null;
-    /** Rata-rata unit per SO (null bila belum ada SO). */
+    /** Rata-rata unit per transaksi (null bila belum ada transaksi). */
     unitsPerTransaction: number | null;
-    /** % pemasukan dari pelanggan repeat (null bila belum ada pemasukan). */
-    repeatRevenueShare: number | null;
-    /** Total nilai semua SO. */
+    /** Total pemasukan pelanggan bernama (SO + POS, tanpa Retail). */
     totalRevenue: number;
+    /** Jumlah transaksi pelanggan bernama. */
     totalOrders: number;
+    /** Pemasukan lewat Sales Order (pelanggan bernama). */
+    soRevenue: number;
+    /** Pemasukan lewat POS (pelanggan bernama). */
+    posRevenue: number;
+    /** Ember Pelanggan Retail: penjualan kasir tanpa nama pelanggan. */
+    retail: { count: number; revenue: number };
+    /** Pelanggan eksisting yang terdaftar sebagai member. */
+    memberBuyers: number;
   };
   perSource: SourceStat[];
   campaigns: CampaignStat[];
@@ -119,10 +187,22 @@ function pctOrNull(part: number, whole: number): number | null {
   return Math.round((part / whole) * 100);
 }
 
+function toDateStr(v: string): string {
+  return (v || "").slice(0, 10);
+}
+
+/** Urutan transaksi: tanggal efektif, lalu tanggal dibuat, lalu id (stabil). */
+function txnOrder(a: Txn, b: Txn): number {
+  if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+  if (a.createdAt !== b.createdAt) return a.createdAt < b.createdAt ? -1 : 1;
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
 export function computeTujuhJurus(input: {
   leads: Lead[];
   customers: Customer[];
   salesOrders: SalesOrder[];
+  posSales: PosSale[];
   quotations: Quotation[];
   campaigns: Campaign[];
   targets: SalesTarget[];
@@ -130,75 +210,155 @@ export function computeTujuhJurus(input: {
   vouchers: VoucherLike[];
   /** Periode "YYYY-MM"; default bulan berjalan. */
   period?: string;
-}): TujuhJurusData {
-  const { leads, customers, salesOrders, quotations, campaigns, targets, members, vouchers } = input;
+}): DistribusiData {
+  const { leads, customers, salesOrders, posSales, quotations, campaigns, targets, members, vouchers } = input;
   const now = new Date();
   const period = input.period ?? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 
   const pipeline = computePipeline(leads, quotations, salesOrders);
 
-  // ── Omzet bulan berjalan vs target (konvensi halaman Target) ───────
-  const monthActual = salesOrders
-    .filter((so) => (so.deliveryDate || "").startsWith(period))
-    .reduce((s, so) => s + so.total, 0);
-  const monthTarget = targets.filter((t) => t.period === period).reduce((s, t) => s + t.target, 0);
-  const monthPct = monthTarget > 0 ? Math.round((monthActual / monthTarget) * 100) : null;
-
-  // ── Corong akuisisi: % lolos antar tahap ───────────────────────────
-  // Lolos dari tahap A ke B = lead yang sudah sampai di B atau sesudahnya
-  // dibagi semua lead yang pernah di A (yang masih di A + yang sudah lanjut).
-  // Lead kalah tidak dihitung sebagai "lanjut" maupun "masih di A".
-  const stageCounts = LEAD_STAGES.map((st) => pipeline.stages[st].count);
-  const akuisisi: StageStep[] = LEAD_STAGES.slice(0, 5).map((stage, i) => {
-    if (i === 0) {
-      return { stage, count: stageCounts[0], value: pipeline.stages[stage].value, conversionFromPrev: null, conversionNote: "Langkah pertama corong" };
-    }
-    const advanced = stageCounts.slice(i, 5).reduce((s, c) => s + c, 0);
-    const staying = stageCounts[i - 1];
-    const denom = advanced + staying;
-    if (denom === 0) {
-      return { stage, count: stageCounts[i], value: pipeline.stages[stage].value, conversionFromPrev: null, conversionNote: "Belum ada lead" };
-    }
-    const pct = Math.round((advanced / denom) * 100);
-    return {
-      stage,
-      count: stageCounts[i],
-      value: pipeline.stages[stage].value,
-      conversionFromPrev: pct,
-      conversionNote: `${advanced} dari ${denom} lead pindah tahap`,
-    };
-  });
-
-  // ── Corong retensi ──────────────────────────────────────────────────
-  const ordersByCustomer = new Map<string, { count: number; revenue: number }>();
+  // ── Transaksi yang sudah didedup (SO dari POS dihitung lewat POS) ───
+  const posLinkedSoIds = new Set(posSales.map((p) => p.salesOrderId).filter((id) => id !== ""));
+  const txns: Txn[] = [];
   for (const so of salesOrders) {
-    const cur = ordersByCustomer.get(so.customerId) ?? { count: 0, revenue: 0 };
-    cur.count += 1;
-    cur.revenue += so.total;
-    ordersByCustomer.set(so.customerId, cur);
+    if (posLinkedSoIds.has(so.id)) continue; // sudah dihitung lewat baris POS
+    // SO tanpa tanggal kirim: tanggalnya kosong — tidak masuk bulan mana
+    // pun (lihat konvensi di atas), tapi tetap dihitung di total seumur hidup.
+    const date = toDateStr(so.deliveryDate);
+    txns.push({
+      id: so.id,
+      customerId: so.customerId,
+      total: so.total,
+      date,
+      source: "so",
+      units: so.items.reduce((s, i) => s + i.qty, 0),
+      createdAt: toDateStr(so.createdAt),
+    });
   }
-  const buyers = ordersByCustomer.size;
+  for (const p of posSales) {
+    txns.push({
+      id: p.id,
+      // Baris POS lama yang customerId-nya kosong = Pelanggan Retail.
+      customerId: p.customerId || RETAIL_CUSTOMER_ID,
+      total: p.total,
+      date: toDateStr(p.createdAt),
+      source: "pos",
+      units: p.units,
+      createdAt: toDateStr(p.createdAt),
+    });
+  }
+  const namedTxns = txns.filter((t) => t.customerId !== RETAIL_CUSTOMER_ID);
+  const retailTxns = txns.filter((t) => t.customerId === RETAIL_CUSTOMER_ID);
+
+  // ── Transaksi pertama tiap pelanggan (seumur hidup) ─────────────────
+  const txnsByCustomer = new Map<string, Txn[]>();
+  for (const t of namedTxns) {
+    const list = txnsByCustomer.get(t.customerId) ?? [];
+    list.push(t);
+    txnsByCustomer.set(t.customerId, list);
+  }
+  const firstTxnId = new Map<string, string>();
+  // Hanya transaksi BERTANGGAL yang bisa menjadi transaksi pertama:
+  // SO tanpa tanggal kirim tidak diketahui kapan terjadinya.
+  const datedByCustomer = new Map<string, Txn[]>();
+  for (const t of namedTxns) {
+    if (!t.date) continue;
+    const list = datedByCustomer.get(t.customerId) ?? [];
+    list.push(t);
+    datedByCustomer.set(t.customerId, list);
+  }
+  for (const [cust, list] of datedByCustomer) {
+    firstTxnId.set(cust, [...list].sort(txnOrder)[0].id);
+  }
+  const isFirstTxn = (t: Txn) => firstTxnId.get(t.customerId) === t.id;
+
+  // ── Omzet bulan berjalan vs target (termasuk POS Retail) ────────────
+  const monthTxns = txns.filter((t) => t.date.startsWith(period));
+  const monthNewActual = monthTxns.filter((t) => t.customerId !== RETAIL_CUSTOMER_ID && isFirstTxn(t)).reduce((s, t) => s + t.total, 0);
+  const monthExistingActual = monthTxns.filter((t) => t.customerId !== RETAIL_CUSTOMER_ID && !isFirstTxn(t)).reduce((s, t) => s + t.total, 0);
+  const monthRetailActual = monthTxns.filter((t) => t.customerId === RETAIL_CUSTOMER_ID).reduce((s, t) => s + t.total, 0);
+  const monthActual = monthNewActual + monthExistingActual + monthRetailActual;
+  const periodTargets = targets.filter((t) => t.period === period);
+  const monthTarget = periodTargets.reduce((s, t) => s + t.target, 0);
+  const targetNew = periodTargets.reduce((s, t) => s + (t.targetNew ?? 0), 0);
+  const targetExisting = periodTargets.reduce((s, t) => s + (t.targetExisting ?? 0), 0);
+  const splitFilled = targetNew + targetExisting > 0;
+  const monthPct = monthTarget > 0 ? Math.round((monthActual / monthTarget) * 100) : null;
+  const monthNewPct = targetNew > 0 ? Math.round((monthNewActual / targetNew) * 100) : null;
+  const monthExistingPct = targetExisting > 0 ? Math.round((monthExistingActual / targetExisting) * 100) : null;
+
+  // ── Corong atas — New Customer, ala pipeline ────────────────────────
+  // Lolos dari langkah A ke B = lead yang sudah sampai di B atau
+  // sesudahnya dibagi semua lead yang pernah di A. Lead kalah tidak
+  // dihitung sebagai "lanjut" maupun "masih di A".
+  const st = pipeline.stages;
+  const hotCount = st.penawaran.count + st.negosiasi.count;
+  const hotValue = st.penawaran.value + st.negosiasi.value;
+  const conv = (advanced: number, staying: number): { pct: number | null; note: string } => {
+    const denom = advanced + staying;
+    if (denom === 0) return { pct: null, note: "Belum ada lead" };
+    return { pct: Math.round((advanced / denom) * 100), note: `${advanced} dari ${denom} lead pindah tahap` };
+  };
+  const toWarm = conv(st.kualifikasi.count + hotCount + st.menang.count, st.baru.count);
+  const toHot = conv(hotCount + st.menang.count, st.kualifikasi.count);
+  const toWon = conv(st.menang.count, hotCount);
+  const newCustomer: DistribusiData["newCustomer"] = {
+    steps: [
+      { key: "masuk", label: "Lead masuk", count: st.baru.count, value: st.baru.value, conversionFromPrev: null, conversionNote: "Langkah pertama corong" },
+      { key: "warm", label: "Warm customer", count: st.kualifikasi.count, value: st.kualifikasi.value, conversionFromPrev: toWarm.pct, conversionNote: toWarm.note },
+      {
+        key: "hot",
+        label: "Hot customer",
+        count: hotCount,
+        value: hotValue,
+        conversionFromPrev: toHot.pct,
+        conversionNote: toHot.note,
+        breakdown: [
+          { label: "Penawaran", count: st.penawaran.count, value: st.penawaran.value },
+          { label: "Negosiasi", count: st.negosiasi.count, value: st.negosiasi.value },
+        ],
+      },
+      { key: "sukses", label: "Sukses", count: st.menang.count, value: st.menang.value, conversionFromPrev: toWon.pct, conversionNote: toWon.note },
+      { key: "gagal", label: "Gagal", count: st.kalah.count, value: st.kalah.value, conversionFromPrev: null, conversionNote: "Tahap akhir — tidak lanjut" },
+    ],
+    totalLeads: leads.length,
+    totalValue: leads.reduce((s, l) => s + l.value, 0),
+  };
+
+  // ── Corong bawah — Eksisting Customer, per 3 strategi ───────────────
+  const buyers = txnsByCustomer.size;
   let repeatCustomers = 0;
   let repeatRevenue = 0;
-  for (const { count, revenue } of ordersByCustomer.values()) {
-    if (count >= 2) {
+  for (const list of txnsByCustomer.values()) {
+    if (list.length >= 2) {
       repeatCustomers += 1;
-      repeatRevenue += revenue;
+      repeatRevenue += list.reduce((s, t) => s + t.total, 0);
     }
   }
-  const totalRevenue = salesOrders.reduce((s, so) => s + so.total, 0);
-  const totalUnits = salesOrders.reduce((s, so) => s + so.items.reduce((a, i) => a + i.qty, 0), 0);
-  const retensi: TujuhJurusData["retensi"] = {
+  const namedRevenue = namedTxns.reduce((s, t) => s + t.total, 0);
+  const namedUnits = namedTxns.reduce((s, t) => s + t.units, 0);
+  const memberCustomerIds = new Set(members.map((m) => m.customerId));
+  let memberBuyers = 0;
+  for (const cust of txnsByCustomer.keys()) if (memberCustomerIds.has(cust)) memberBuyers += 1;
+  const eksisting: DistribusiData["eksisting"] = {
     buyers,
     repeatCustomers,
     repeatRate: pctOrNull(repeatCustomers, buyers),
-    avgTransactionValue: salesOrders.length > 0 ? Math.round(totalRevenue / salesOrders.length) : null,
-    frequency: buyers > 0 ? Math.round((salesOrders.length / buyers) * 100) / 100 : null,
-    revenuePerCustomer: buyers > 0 ? Math.round(totalRevenue / buyers) : null,
-    unitsPerTransaction: salesOrders.length > 0 ? Math.round((totalUnits / salesOrders.length) * 100) / 100 : null,
-    repeatRevenueShare: pctOrNull(repeatRevenue, totalRevenue),
-    totalRevenue,
-    totalOrders: salesOrders.length,
+    repeatRevenue,
+    repeatRevenueShare: pctOrNull(repeatRevenue, namedRevenue),
+    avgTransactionValue: namedTxns.length > 0 ? Math.round(namedRevenue / namedTxns.length) : null,
+    frequency: buyers > 0 ? Math.round((namedTxns.length / buyers) * 100) / 100 : null,
+    revenuePerCustomer: buyers > 0 ? Math.round(namedRevenue / buyers) : null,
+    unitsPerTransaction: namedTxns.length > 0 ? Math.round((namedUnits / namedTxns.length) * 100) / 100 : null,
+    totalRevenue: namedRevenue,
+    totalOrders: namedTxns.length,
+    soRevenue: namedTxns.filter((t) => t.source === "so").reduce((s, t) => s + t.total, 0),
+    posRevenue: namedTxns.filter((t) => t.source === "pos").reduce((s, t) => s + t.total, 0),
+    retail: {
+      count: retailTxns.length,
+      revenue: retailTxns.reduce((s, t) => s + t.total, 0),
+    },
+    memberBuyers,
   };
 
   // ── Lead & order per kanal/sumber ───────────────────────────────────
@@ -214,13 +374,15 @@ export function computeTujuhJurus(input: {
     s.leads += 1;
     s.leadValue += l.value;
   }
-  for (const so of salesOrders) {
-    const s = ensure(sourceByCustomer.get(so.customerId) ?? "Lainnya");
+  for (const t of txns) {
+    // Transaksi Retail tampil di kanal "POS Retail", bukan Walk-in.
+    const s = ensure(t.customerId === RETAIL_CUSTOMER_ID ? "POS Retail" : (sourceByCustomer.get(t.customerId) ?? "Lainnya"));
     s.orders += 1;
-    s.orderValue += so.total;
+    s.orderValue += t.total;
   }
+  const totalOrderValue = txns.reduce((s, t) => s + t.total, 0);
   const perSource = [...perSourceMap.values()]
-    .map((s) => ({ ...s, orderShare: pctOrNull(s.orderValue, totalRevenue) }))
+    .map((s) => ({ ...s, orderShare: pctOrNull(s.orderValue, totalOrderValue) }))
     .sort((a, b) => b.orderValue - a.orderValue || b.leads - a.leads);
   // Sumber yang belum pernah muncul tetap ditampilkan (0 lead, 0 order)
   // supaya daftar kanal lengkap seperti di form lead.
@@ -261,9 +423,17 @@ export function computeTujuhJurus(input: {
     monthTarget,
     monthActual,
     monthPct,
+    targetNew,
+    targetExisting,
+    splitFilled,
+    monthNewActual,
+    monthExistingActual,
+    monthRetailActual,
+    monthNewPct,
+    monthExistingPct,
     pipeline,
-    akuisisi,
-    retensi,
+    newCustomer,
+    eksisting,
     perSource,
     campaigns: campaignsStat,
     activeCampaigns,
