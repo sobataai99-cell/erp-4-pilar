@@ -22,7 +22,7 @@ import { computeTujuhJurus } from "../src/lib/tujuh-jurus";
 import { loadLeads, loadCustomers, loadSalesOrders, loadPosSales, loadQuotations, loadCampaigns, loadTargets, loadDeliveries, loadReceivables } from "../src/lib/data";
 import { getMemberData } from "../src/app/actions-member";
 
-const BASE = "http://localhost:3100";
+const BASE = process.env.BASE_URL ?? "http://localhost:3100";
 const sql = neon(process.env.DATABASE_URL!);
 const PRODUCT_ID = "PRD-KURSI-01"; // Kursi Kayu, jual Rp450.000, stok 16 di batch B-AWAL-2026
 const QTY = 1;

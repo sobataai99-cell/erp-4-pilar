@@ -5,8 +5,9 @@ import { loadLeads, loadQuotations, loadSalesOrders, dateInJakarta, fmtDate, typ
 import { hasDb } from "@/db";
 import { canManage } from "@/lib/rbac";
 import { LEAD_STAGES, LEAD_SOURCES } from "@/lib/catalog";
-import { createLead, updateLeadStage, convertLeadToCustomer, updateLeadContact } from "@/app/actions";
-import { contactButtons } from "@/lib/kontak";
+import { createLead, updateLeadStage, convertLeadToCustomer } from "@/app/actions";
+import { waLink, handleLink, cleanHandle, channelOfSource } from "@/lib/kontak";
+import StageSelect from "./StageSelect";
 import PipelineView from "./PipelineView";
 import { Card, CardHeader, PageHeader, TableWrap, Th, Td, StatusBadge, Money, Empty, Field, inputCls, SubmitButton, NoDbNote, RowButton } from "@/components/ui";
 
@@ -65,6 +66,65 @@ function SortTh({ label, k, sort, dir, href }: { label: string; k: LeadSortKey; 
         </span>
       </Link>
     </Th>
+  );
+}
+
+/** Info kontak di bawah nama — BISA DIKLIK (aturan pemilik 2026-12-11):
+ * nomor HP → tautan WhatsApp, email → mailto:, username IG/FB/TikTok →
+ * tautan profil; nama akun marketplace + nomor rumah/kantor tampil sebagai
+ * teks (tidak ada tautan baku). Tidak ada kolom Kontak sendiri. */
+function ContactLines({ lead }: { lead: { source: string; phone: string; contactHandle: string; email: string; address: string; customerId: string } }) {
+  const wa = waLink(lead.phone);
+  const handle = cleanHandle(lead.contactHandle);
+  const hl = handleLink(lead.source, handle);
+  const linkCls = "text-blue-800 hover:underline";
+  return (
+    <>
+      {(lead.phone || lead.email) && (
+        <>
+          <br />
+          <span className="font-normal text-xs text-slate-500">
+            {wa ? (
+              <a href={wa} target="_blank" rel="noopener noreferrer" title={`Chat WhatsApp ${lead.phone}`} className={linkCls}>{lead.phone}</a>
+            ) : lead.phone ? (
+              lead.phone
+            ) : null}
+            {lead.phone && lead.email ? " · " : ""}
+            {lead.email ? (
+              <a href={`mailto:${lead.email}`} title={`Kirim email ke ${lead.email}`} className={linkCls}>{lead.email}</a>
+            ) : null}
+          </span>
+        </>
+      )}
+      {handle && (
+        <>
+          <br />
+          <span className="font-normal text-xs text-slate-500">
+            {hl ? (
+              <a href={hl} target="_blank" rel="noopener noreferrer" title={`Buka ${lead.source} ${handle}`} className={linkCls}>
+                {channelOfSource(lead.source) === "tiktok" ? `@${handle}` : handle}
+              </a>
+            ) : (
+              handle
+            )}
+          </span>
+        </>
+      )}
+      {lead.address ? (
+        <>
+          <br />
+          <span className="font-normal text-xs text-slate-500">{lead.address}</span>
+        </>
+      ) : null}
+      {lead.customerId ? (
+        <>
+          <br />
+          <span className="mt-1 inline-block rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">
+            Customer {lead.customerId}
+          </span>
+        </>
+      ) : null}
+    </>
   );
 }
 
@@ -238,7 +298,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
           </div>
         </form>
         <TableWrap>
-          <table className="w-full min-w-[1020px] border-collapse">
+          <table className="w-full min-w-[900px] border-collapse">
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50/60">
                 <SortTh label="ID" k="id" sort={sort} dir={dir} href={sortHref("id")} />
@@ -248,7 +308,6 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                 <SortTh label="Tahap" k="tahap" sort={sort} dir={dir} href={sortHref("tahap")} />
                 <SortTh label="Nilai" k="nilai" sort={sort} dir={dir} href={sortHref("nilai")} />
                 <Th>Catatan</Th>
-                <Th>Kontak</Th>
                 {canEdit && <Th>Aksi</Th>}
               </tr>
             </thead>
@@ -258,60 +317,17 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                   <Td className="font-mono text-xs">{l.id}</Td>
                   <Td className="font-semibold text-slate-900">
                     {l.name}
-                    <br /><span className="font-normal text-xs text-slate-500">{l.phone}{l.email ? ` · ${l.email}` : ""}</span>
-                    {l.address ? <><br /><span className="font-normal text-xs text-slate-500">{l.address}</span></> : null}
-                    {l.customerId ? <><br /><span className="mt-1 inline-block rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">Customer {l.customerId}</span></> : null}
+                    <ContactLines lead={l} />
                   </Td>
                   <Td className="whitespace-nowrap">{l.createdAt ? fmtDate(dateInJakarta(l.createdAt)) : "—"}</Td>
                   <Td>{l.source}</Td>
                   <Td><StatusBadge status={l.stage} /></Td>
                   <Td><Money value={l.value} /></Td>
                   <Td className="max-w-[220px] text-xs leading-relaxed">{l.notes}</Td>
-                  <Td>
-                    <div className="flex flex-wrap gap-1.5">
-                      {contactButtons(l).map((b) =>
-                        b.href ? (
-                          <a key={b.key} href={b.href} target="_blank" rel="noopener noreferrer" title={`${b.label}: ${b.text}`} className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap text-emerald-700 ring-1 ring-inset ring-emerald-200 hover:bg-emerald-100">
-                            {b.label}
-                          </a>
-                        ) : (
-                          <span key={b.key} title={b.text} className="rounded-full bg-slate-50 px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap text-slate-600 ring-1 ring-inset ring-slate-200">
-                            {b.label}: {b.text}
-                          </span>
-                        ),
-                      )}
-                      {contactButtons(l).length === 0 && <span className="text-xs text-slate-400">—</span>}
-                    </div>
-                  </Td>
                   {canEdit && (
                     <Td>
                       <div className="flex flex-col items-start gap-2">
-                        <form action={changeStage} className="flex gap-2">
-                          <input type="hidden" name="leadId" value={l.id} />
-                          <select name="stage" defaultValue={l.stage} className="rounded-lg border border-slate-200 px-2 py-1.5 text-xs" aria-label="Ubah tahap">
-                            {LEAD_STAGES.map((s) => (
-                              <option key={s} value={s}>{s}</option>
-                            ))}
-                          </select>
-                          <RowButton label="Simpan" />
-                        </form>
-                        <details className="w-full min-w-[190px] rounded-lg border border-slate-200 px-2 py-1.5">
-                          <summary className="cursor-pointer text-xs font-semibold text-blue-800">Lengkapi kontak</summary>
-                          <form action={updateLeadContact} className="mt-2 flex flex-col gap-1.5">
-                            <input type="hidden" name="leadId" value={l.id} />
-                            <input type="hidden" name="returnTo" value={href(page)} />
-                            <label className="text-[11px] font-semibold text-slate-500">
-                              No. WA / Telepon
-                              <input name="phone" defaultValue={l.phone} className="mt-0.5 w-full rounded-lg border border-slate-200 px-2 py-1.5 text-xs font-normal" placeholder="08xxxxxxxxxx" />
-                            </label>
-                            <label className="text-[11px] font-semibold text-slate-500">
-                              Nama akun / username
-                              <input name="contactHandle" defaultValue={l.contactHandle} className="mt-0.5 w-full rounded-lg border border-slate-200 px-2 py-1.5 text-xs font-normal" placeholder="username / nama akun" />
-                            </label>
-                            <p className="text-[11px] leading-snug text-slate-400">Minimal satu terisi — tidak boleh dikosongkan semua.</p>
-                            <div><RowButton label="Simpan kontak" /></div>
-                          </form>
-                        </details>
+                        <StageSelect leadId={l.id} stage={l.stage} stages={LEAD_STAGES} onChangeStage={changeStage} />
                         {l.stage === "menang" && !l.customerId && (
                           <form action={convertLead}>
                             <input type="hidden" name="leadId" value={l.id} />

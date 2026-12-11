@@ -56,12 +56,34 @@ async function sessionFor(username: string): Promise<{ token: string; cookie: st
   return { token, cookie: `erp-session=${token}` };
 }
 
+async function sessionForOwner(): Promise<{ token: string; cookie: string }> {
+  // Owner dulu bernama "hartono"; sejak 2026-12-10 username-nya "amirur"
+  // (diganti sendiri lewat fitur ubah username). Cari lewat role, bukan nama.
+  if (!db) throw new Error("DATABASE_URL belum diisi di .env.local");
+  const [user] = await db.select().from(schema.users).where(eq(schema.users.role, "Owner"));
+  if (!user) throw new Error("pengguna Owner tidak ditemukan");
+  const token = randomBytes(32).toString("hex");
+  await db.insert(schema.sessions).values({
+    id: token,
+    companyId: 1,
+    userId: user.id,
+    expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+  });
+  return { token, cookie: `erp-session=${token}` };
+}
+
 async function main() {
   if (!db) throw new Error("DATABASE_URL belum diisi di .env.local");
 
+  // Jumlah lead contoh dibaca dari database (kini 6, bukan 5).
+  const baseLeads = await db.select().from(schema.leads);
+  const baseCount = baseLeads.length;
+  const baseBaru = baseLeads.filter((l) => l.stage === "baru").length;
+  const baseValue = baseLeads.reduce((s, l) => s + (l.value ?? 0), 0);
+
   const agus = await sessionFor("agus");
   const rina = await sessionFor("rina");
-  const hartono = await sessionFor("hartono");
+  const hartono = await sessionForOwner();
 
   try {
     // ── 0) Tanpa login ────────────────────────────────────────────────
@@ -76,9 +98,9 @@ async function main() {
     check("tidak ada lagi teks 'Leads & CRM' di halaman", noOldName(daftar));
     check("tab Daftar + Pipeline tetap ada", daftar.includes(">Daftar<") && daftar.includes(">Pipeline<"));
     check("form Tambah lead baru tetap di atas", daftar.indexOf("Tambah lead baru") > -1 && daftar.indexOf("Tambah lead baru") < daftar.indexOf("Daftar lead"));
-    check("5 lead contoh tetap tampil", daftar.includes("Ibu Sari") && daftar.includes("Dedi Kurniawan"));
+    check("lead contoh tetap tampil", daftar.includes("Ibu Sari") && daftar.includes("Dedi Kurniawan"));
     const pipe = (await get("/marketing/leads?view=pipeline", agus.cookie)).replace(/<!-- -->/g, "");
-    check("tab Pipeline: kartu makro tetap tampil", pipe.includes("Lead aktif") && pipe.includes("5 orang") && pipe.includes("67.500.000"));
+    check("tab Pipeline: kartu makro tetap tampil", pipe.includes("Lead aktif") && pipe.includes(`${baseBaru} orang`) && pipe.includes(baseValue.toLocaleString("id-ID")));
     check("tab Pipeline: tidak ada teks lama", noOldName(pipe));
 
     // ── 2) Sidebar + halaman Marketing ───────────────────────────────
@@ -113,7 +135,7 @@ async function main() {
       await db.delete(schema.sessions).where(eq(schema.sessions.id, s.token));
     }
     const sisa = await db.select().from(schema.leads);
-    check("5 lead contoh utuh", sisa.length === 5, `dapat ${sisa.length}`);
+    check("lead contoh utuh", sisa.length === baseCount, `dapat ${sisa.length}`);
     const mods = await db.select().from(schema.modules);
     check("tidak ada baris modul bernama lama", mods.filter((m) => m.name === "Leads & CRM").length === 0);
     check("dua baris modul bernama baru", mods.filter((m) => m.name === "Lead & Pipeline").length === 2, `dapat ${mods.filter((m) => m.name === "Lead & Pipeline").length}`);

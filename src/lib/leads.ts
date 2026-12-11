@@ -56,6 +56,7 @@ export async function convertLeadToCustomer(
     name: lead.name,
     contact: lead.name,
     phone: lead.phone,
+    contactHandle: lead.contactHandle,
     email: lead.email,
     address: lead.address,
     source: lead.source,

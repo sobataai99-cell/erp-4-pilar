@@ -1,5 +1,5 @@
 /**
- * Uji HTTP OmniChat + tombol klik-kontak + form tambah/lengkapi kontak
+ * Uji HTTP OmniChat + tombol klik-kontak + form tambah lead
  * (lawan server lokal + database asli).
  * Server harus sudah jalan:  npm run build && npx next start -p 3100
  * Jalankan:  BASE_URL=http://localhost:3100 npx tsx --env-file=.env.local scripts/test-omnichat-http.ts
@@ -160,7 +160,8 @@ async function main() {
     const detail = await get("/marketing/omnichat?channel=instagram&lead=LD-O01", cookieAgus);
     check("panel detail menampilkan nama + sumber + nilai", detail.text.includes("Uji Omni IG") && detail.text.includes("Instagram") && detail.text.includes("150.000"));
     check("panel detail menampilkan catatan tindak lanjut", detail.text.includes("DM tanya katalog"));
-    check("panel detail ada form Lengkapi kontak", detail.text.includes("Lengkapi kontak") || detail.text.includes("LENGKAPI KONTAK"));
+    check("panel detail TIDAK ada form Lengkapi kontak (lengkapi data hanya di Data Customer)", !detail.text.includes("Lengkapi kontak") && !detail.text.includes("LENGKAPI KONTAK"));
+    check("panel detail mengarahkan lengkapi data ke Data Customer", detail.text.includes("/marketing/customers"));
     check("panel detail ada tautan Lihat di Lead", detail.text.includes("Lihat di Lead"));
     check("panel detail menyebut jalur pemanasan (kumpulkan nomor WA)", detail.text.includes("nomor WA"));
 
@@ -169,10 +170,11 @@ async function main() {
     const leads = await get("/marketing/leads?perPage=100", cookieAgus);
     check("form tambah lead punya field Nama akun / username", leads.text.includes('name="contactHandle"'));
     check("input telepon TIDAK lagi required", !/name="phone"[^>]*required/.test(leads.text));
-    check("kolom Kontak tampil", leads.text.includes(">Kontak<"));
-    check("tombol WhatsApp (wa.me) tampil di daftar", leads.text.includes("https://wa.me/6281944400005"));
-    check("tombol Instagram tampil di daftar", leads.text.includes("https://instagram.com/uji.omni.ig"));
-    check("aksi Lengkapi kontak ada di tiap baris", leads.text.includes("Lengkapi kontak"));
+    check("kolom Kontak TIDAK ada (info kontak di bawah nama)", !leads.text.includes(">Kontak<"));
+    check("tautan WhatsApp (wa.me) tampil di bawah nama", leads.text.includes("https://wa.me/6281944400005"));
+    check("tautan Instagram tampil di bawah nama", leads.text.includes("https://instagram.com/uji.omni.ig"));
+    check("aksi Lengkapi kontak TIDAK ada di tiap baris", !leads.text.includes("Lengkapi kontak"));
+    check("tidak ada tombol Simpan tahap (dropdown auto-simpan)", !leads.text.includes(">Simpan<") && leads.text.includes('aria-label="Ubah tahap"'));
     check("dropdown sumber kini ada Facebook", leads.text.includes('value="Facebook"'));
 
     // ── 5) Sidebar: OmniChat setelah Distribusi, ikut hak akses ──────

@@ -3,9 +3,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { loadLeads, dateInJakarta, fmtDate, rp, type Lead } from "@/lib/data";
 import { hasDb } from "@/db";
-import { updateLeadContact } from "@/app/actions";
 import { CHANNEL_LABEL, CHANNEL_TABS, channelOfSource, contactButtons, type Channel } from "@/lib/kontak";
-import { Card, CardHeader, PageHeader, Stat, StatusBadge, Money, Empty, NoDbNote, RowButton } from "@/components/ui";
+import { Card, CardHeader, PageHeader, Stat, StatusBadge, Money, Empty, NoDbNote } from "@/components/ui";
 
 type SearchParams = { channel?: string; lead?: string; pesan?: string; detail?: string };
 
@@ -42,7 +41,6 @@ export default async function OmniChatPage({ searchParams }: { searchParams: Pro
   const selected = list.find((l) => l.id === params.lead) ?? list[0] ?? null;
   const baru = allLeads.filter((l) => l.stage === "baru").length;
   const menang = allLeads.filter((l) => l.stage === "menang").length;
-  const returnTo = selected ? channelHref(channel, selected.id) : channelHref(channel);
 
   return (
     <div>
@@ -173,26 +171,17 @@ export default async function OmniChatPage({ searchParams }: { searchParams: Pro
                 </p>
               </div>
 
-              {/* Lengkapi kontak — bisa diisi belakangan */}
+              {/* Lengkapi data HANYA di halaman Data Customer (aturan
+                  pemilik 2026-12-11) — panel ini tidak lagi punya form
+                  Lengkapi kontak. */}
               <div className="px-5 py-3">
-                <p className="mb-2 text-xs font-semibold text-slate-500">LENGKAPI KONTAK</p>
-                <details className="rounded-lg border border-slate-200 px-3 py-2">
-                  <summary className="cursor-pointer text-sm font-semibold text-blue-800">Ubah / lengkapi kontak lead ini</summary>
-                  <form action={updateLeadContact} className="mt-3 grid gap-3 sm:grid-cols-2">
-                    <input type="hidden" name="leadId" value={selected.id} />
-                    <input type="hidden" name="returnTo" value={returnTo} />
-                    <label className="text-xs font-semibold text-slate-500">
-                      No. WA / Telepon
-                      <input name="phone" defaultValue={selected.phone} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-normal" placeholder="08xxxxxxxxxx" />
-                    </label>
-                    <label className="text-xs font-semibold text-slate-500">
-                      Nama akun / username
-                      <input name="contactHandle" defaultValue={selected.contactHandle} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-normal" placeholder="username / nama akun" />
-                    </label>
-                    <p className="text-xs leading-snug text-slate-400 sm:col-span-2">Minimal satu terisi — tidak boleh dikosongkan semua. Perubahan tercatat di audit log.</p>
-                    <div className="sm:col-span-2"><RowButton label="Simpan kontak" /></div>
-                  </form>
-                </details>
+                <p className="text-xs leading-relaxed text-slate-500">
+                  Lengkapi data lead ini di{" "}
+                  <Link href="/marketing/customers" className="font-semibold text-blue-800 hover:underline">
+                    Data Customer
+                  </Link>{" "}
+                  (setelah dijadikan customer).
+                </p>
                 <div className="mt-3">
                   <Link href={`/marketing/leads?q=${encodeURIComponent(selected.name)}`} className="text-sm font-semibold text-blue-800 hover:underline">
                     Lihat di Lead &amp; Pipeline →

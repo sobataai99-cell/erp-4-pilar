@@ -134,6 +134,7 @@ async function main() {
     const custs = await db.select().from(schema.customers).where(eq(schema.customers.id, k03.customerId));
     check("lead handle saja bisa dijadikan customer", rc.ok && k03.customerId !== "" && custs.length === 1, rc.message);
     check("customer hasil konversi telepon kosong + catatan ada handle", custs[0]?.phone === "" && (custs[0]?.notes ?? "").includes("uji.tiktok"), custs[0]?.notes ?? "");
+    check("customer hasil konversi menyimpan handle di kolomnya", (custs[0] as any)?.contactHandle === "uji.tiktok", String((custs[0] as any)?.contactHandle));
     const rc2 = await convertLeadToCustomer("LD-K03", "uji");
     check("konversi kedua tidak menduplikat customer", rc2.ok && (await db.select().from(schema.customers)).length === baseCustomers + 1, rc2.message);
   } finally {

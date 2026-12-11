@@ -93,6 +93,8 @@ export const customers = pgTable("customers", {
   name: text("name").notNull(),
   contact: text("contact").notNull().default(""),
   phone: text("phone").notNull().default(""),
+  /** Nama akun / username di channel asal (IG/FB/TikTok/marketplace) — jalur kontak bila tidak ada nomor WA. */
+  contactHandle: text("contact_handle").notNull().default(""),
   email: text("email").notNull().default(""),
   address: text("address").notNull().default(""),
   source: text("source").notNull().default(""),

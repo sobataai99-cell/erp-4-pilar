@@ -119,8 +119,8 @@ async function main() {
   const syn2 = computeTujuhJurus({
     ...empty,
     customers: [
-      { id: "C1", name: "Satu", contact: "", phone: "", email: "", address: "", source: "WhatsApp", notes: "" },
-      { id: "C2", name: "Dua", contact: "", phone: "", email: "", address: "", source: "Instagram", notes: "" },
+      { id: "C1", name: "Satu", contact: "", phone: "", email: "", address: "", source: "WhatsApp", notes: "", contactHandle: "" },
+      { id: "C2", name: "Dua", contact: "", phone: "", email: "", address: "", source: "Instagram", notes: "", contactHandle: "" },
     ],
     salesOrders: [
       { id: "S1", customerId: "C1", customerName: "Satu", quotationId: "", status: "selesai", total: 10000000, deliveryDate: "2026-12-05", createdAt: "2026-12-05", items: [{ productId: "P1", productName: "X", qty: 2, price: 5000000, subtotal: 10000000 }] },
@@ -154,8 +154,8 @@ async function main() {
   const syn3 = computeTujuhJurus({
     ...empty,
     customers: [
-      { id: "C1", name: "Satu", contact: "", phone: "", email: "", address: "", source: "WhatsApp", notes: "" },
-      { id: "C2", name: "Dua", contact: "", phone: "", email: "", address: "", source: "Instagram", notes: "" },
+      { id: "C1", name: "Satu", contact: "", phone: "", email: "", address: "", source: "WhatsApp", notes: "", contactHandle: "" },
+      { id: "C2", name: "Dua", contact: "", phone: "", email: "", address: "", source: "Instagram", notes: "", contactHandle: "" },
     ],
     salesOrders: [
       { id: "S1", customerId: "C1", customerName: "Satu", quotationId: "", status: "selesai", total: 10000000, deliveryDate: "2026-11-05", createdAt: "2026-11-05", items: [{ productId: "P1", productName: "X", qty: 2, price: 5000000, subtotal: 10000000 }] },
@@ -196,8 +196,8 @@ async function main() {
   const synF1 = computeTujuhJurus({
     ...empty,
     customers: [
-      { id: "C1", name: "Satu", contact: "", phone: "", email: "", address: "", source: "WhatsApp", notes: "" },
-      { id: "C2", name: "Dua", contact: "", phone: "", email: "", address: "", source: "Instagram", notes: "" },
+      { id: "C1", name: "Satu", contact: "", phone: "", email: "", address: "", source: "WhatsApp", notes: "", contactHandle: "" },
+      { id: "C2", name: "Dua", contact: "", phone: "", email: "", address: "", source: "Instagram", notes: "", contactHandle: "" },
     ],
     salesOrders: [
       // S1: DO saja (tanpa faktur) → nilai = total SO, tanggal = tanggal DO (6 Des, BUKAN tanggal rencana 5 Des).

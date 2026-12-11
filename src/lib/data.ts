@@ -45,7 +45,7 @@ export type Company = { id: number; name: string; industry: string; stage: strin
 export type ModuleRow = { id: number; pillar: PillarId; name: string; description: string; workflow: string[]; outputs: string; isStandard: boolean; enabled: boolean; sortOrder: number };
 export type RoleRow = { id: number; name: string; description: string; isStandard: boolean; sortOrder: number };
 export type PermissionRow = { roleName: string; moduleName: string; level: Level };
-export type Customer = { id: string; name: string; contact: string; phone: string; email: string; address: string; source: string; notes: string };
+export type Customer = { id: string; name: string; contact: string; phone: string; contactHandle: string; email: string; address: string; source: string; notes: string };
 export type Supplier = { id: string; name: string; contact: string; phone: string; email: string; address: string; leadTimeDays: number; notes: string };
 export type Product = { id: string; name: string; type: "barang_jadi" | "bahan" | "jasa"; unit: string; salePrice: number; costPrice: number; minStock: number; notes: string };
 export type BomRow = { productId: string; materialId: string; qty: number };
@@ -186,10 +186,11 @@ export async function loadCustomers(): Promise<Customer[]> {
   if (db) {
     try {
       const rows = await db.select().from(schema.customers);
-      if (rows.length > 0) return rows as Customer[];
+      if (rows.length > 0)
+        return rows.map((r) => ({ ...r, contactHandle: (r as { contactHandle?: string }).contactHandle ?? "" }));
     } catch { /* seed */ }
   }
-  return S.customers as Customer[];
+  return (S.customers as Customer[]).map((c) => ({ ...c, contactHandle: (c as { contactHandle?: string }).contactHandle ?? "" }));
 }
 
 export async function loadSuppliers(): Promise<Supplier[]> {

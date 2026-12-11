@@ -12,10 +12,11 @@ import { currentActor } from "@/lib/auth";
 import { getSetting, isPkp } from "@/lib/settings";
 import { getPrice, findMemberByCustomer, redeemPoints, pointsFor, awardPoints, refreshMemberAfterSale, type MemberTier } from "@/lib/pricing";
 import { convertLeadToCustomer as convertLeadToCustomerLib, updateLeadContact as updateLeadContactLib } from "@/lib/leads";
+import { updateCustomer as updateCustomerLib } from "@/lib/customers";
 import { calcPpn, issueTaxInvoice } from "@/lib/tax";
 import { requestApproval, hasApproved } from "@/lib/approvals";
 import { COA_GROUPS } from "@/lib/coa";
-import { LEAD_SOURCES } from "@/lib/catalog";
+import { LEAD_SOURCES, LEAD_STAGES } from "@/lib/catalog";
 import { todayStr } from "@/lib/data";
 
 
@@ -140,6 +141,13 @@ export async function convertLeadToCustomer(leadId: string): Promise<{ ok: boole
 
 export async function updateLeadStage(leadId: string, stage: string): Promise<void> {
   if (!db) return;
+  // Kolom stage di database bertipe text tanpa CHECK — validasi di sini
+  // supaya tahap di luar katalog (mis. dari pemanggilan action yang salah)
+  // ditolak, bukan tersimpan. Client auto-simpan mengandalkan ini untuk
+  // mengembalikan pilihan semula saat simpan gagal.
+  if (!(LEAD_STAGES as readonly string[]).includes(stage)) {
+    throw new Error(`Tahap tidak dikenal: ${stage}.`);
+  }
   await db
     .update(schema.leads)
     .set({ stage: stage as "baru" | "kualifikasi" | "penawaran" | "negosiasi" | "menang" | "kalah" })
@@ -169,6 +177,30 @@ export async function createCustomer(formData: FormData): Promise<void> {
   await logAudit(await currentActor(), `Customer ${id} dibuat`, `${str(formData.get("name"))}.`);
   revalidatePath("/marketing/customers");
   return;
+}
+
+/**
+ * Ubah data customer (logika + validasi di src/lib/customers.ts).
+ * Ini SATU-SATUNYA tempat melengkapi data — daftar lead dan panel
+ * OmniChat tidak lagi punya tombol "Lengkapi kontak" (aturan pemilik
+ * 2026-12-11: tabel lengkap hanya ada di Data Customer).
+ */
+export async function updateCustomer(formData: FormData): Promise<void> {
+  if (!db) return;
+  const r = await updateCustomerLib(str(formData.get("customerId")), await currentActor(), {
+    name: str(formData.get("name")),
+    contact: str(formData.get("contact")),
+    phone: str(formData.get("phone")),
+    contactHandle: str(formData.get("contactHandle")),
+    email: str(formData.get("email")),
+    address: str(formData.get("address")),
+    source: str(formData.get("source")),
+  });
+  revalidatePath("/marketing/customers");
+  const params = new URLSearchParams();
+  params.set("pesan", r.ok ? "ok" : "gagal");
+  params.set("detail", r.message);
+  redirect(`/marketing/customers?${params.toString()}`);
 }
 
 type ItemInput = { productId: string; qty: number; price: number };

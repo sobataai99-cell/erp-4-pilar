@@ -1,0 +1,1 @@
+ALTER TABLE "customers" ADD COLUMN "contact_handle" text DEFAULT '' NOT NULL;

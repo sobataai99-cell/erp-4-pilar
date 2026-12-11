@@ -23,7 +23,7 @@ import { computeTujuhJurus } from "../src/lib/tujuh-jurus";
 import { executeSalesReturn } from "../src/lib/returns";
 import { pointsFor } from "../src/lib/pricing";
 
-const BASE = "http://localhost:3100";
+const BASE = process.env.BASE_URL ?? "http://localhost:3100";
 const sql = neon(process.env.DATABASE_URL!);
 const PRODUCT_ID = "PRD-KURSI-01"; // Kursi Kayu, jual Rp450.000
 const CUST_ID = "CUST-UJI-F4";

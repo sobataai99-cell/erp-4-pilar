@@ -14,7 +14,7 @@
 import { neon } from "@neondatabase/serverless";
 import crypto from "node:crypto";
 
-const BASE = "http://localhost:3100";
+const BASE = process.env.BASE_URL ?? "http://localhost:3100";
 const sql = neon(process.env.DATABASE_URL!);
 const strip = (s: string) => s.replace(/<!-- -->/g, "");
 
