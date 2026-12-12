@@ -3,6 +3,7 @@ import { asc, desc } from "drizzle-orm";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { CATALOG_MODULES, CATALOG_ROLES, defaultLevel, type Level, type PillarId } from "./catalog";
+import { moduleMenuIndex } from "./menu";
 import { COA_SEED } from "./coa";
 
 /**
@@ -133,29 +134,56 @@ export async function loadModules(): Promise<ModuleRow[]> {
   if (db) {
     try {
       const rows = await db.select().from(schema.modules);
-      if (rows.length > 0)
-        return rows.map((r) => ({
-          id: r.id,
-          pillar: r.pillar as PillarId,
-          name: r.name,
-          description: r.description,
-          workflow: (r.workflow as string[]) ?? [],
-          outputs: r.outputs,
-          isStandard: r.isStandard,
-          enabled: r.enabled,
-          sortOrder: r.sortOrder,
-        }));
+      if (rows.length > 0) {
+        // Database lama menyimpan sebagian modul standar dua kali (insiden
+        // seed ganda). Identitas RBAC tetap per id/nama dan tidak diubah di
+        // sini; tampilan hanya memakai satu baris per nama, terurut mengikuti
+        // menu. Pengelompokan modul standar mengikuti katalog terbaru supaya
+        // halaman arahan/matriks konsisten sebelum/sesudah baris DB diperbarui.
+        const catalogByName = new Map(CATALOG_MODULES.map((m) => [m.name, m]));
+        const seen = new Set<string>();
+        return [...rows]
+          .sort((a, b) => moduleMenuIndex(a.name) - moduleMenuIndex(b.name) || a.sortOrder - b.sortOrder || a.id - b.id)
+          .filter((r) => {
+            if (seen.has(r.name)) return false;
+            seen.add(r.name);
+            return true;
+          })
+          .map((r) => {
+            const catalog = catalogByName.get(r.name);
+            return {
+              id: r.id,
+              pillar: catalog?.pillar ?? (r.pillar as PillarId),
+              name: r.name,
+              description: r.description,
+              workflow: (r.workflow as string[]) ?? [],
+              outputs: r.outputs,
+              isStandard: r.isStandard,
+              enabled: r.enabled,
+              sortOrder: moduleMenuIndex(r.name),
+            };
+          });
+      }
     } catch { /* seed */ }
   }
-  return CATALOG_MODULES.map((m, i) => ({ id: i + 1, pillar: m.pillar, name: m.name, description: m.description, workflow: m.workflow, outputs: m.outputs, isStandard: true, enabled: true, sortOrder: i }));
+  return CATALOG_MODULES.map((m) => ({ id: moduleMenuIndex(m.name) + 1, pillar: m.pillar, name: m.name, description: m.description, workflow: m.workflow, outputs: m.outputs, isStandard: true, enabled: true, sortOrder: moduleMenuIndex(m.name) }));
 }
 
 export async function loadRoles(): Promise<RoleRow[]> {
   if (db) {
     try {
       const rows = await db.select().from(schema.roles);
-      if (rows.length > 0)
-        return rows.map((r) => ({ id: r.id, name: r.name, description: r.description, isStandard: r.isStandard, sortOrder: r.sortOrder }));
+      if (rows.length > 0) {
+        const seen = new Set<string>();
+        return [...rows]
+          .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id)
+          .filter((r) => {
+            if (seen.has(r.name)) return false;
+            seen.add(r.name);
+            return true;
+          })
+          .map((r) => ({ id: r.id, name: r.name, description: r.description, isStandard: r.isStandard, sortOrder: r.sortOrder }));
+      }
     } catch { /* seed */ }
   }
   return CATALOG_ROLES.map((r, i) => ({ id: i + 1, name: r.name, description: r.description, isStandard: true, sortOrder: i }));
@@ -168,11 +196,19 @@ export async function loadPermissions(): Promise<PermissionRow[]> {
       const modules = await db.select().from(schema.modules);
       const perms = await db.select().from(schema.permissions);
       if (perms.length > 0) {
-        return perms.map((p) => ({
-          roleName: roles.find((r) => r.id === p.roleId)?.name ?? "?",
-          moduleName: modules.find((m) => m.id === p.moduleId)?.name ?? "?",
-          level: p.level as Level,
-        }));
+        const seen = new Set<string>();
+        return perms
+          .map((p) => ({
+            roleName: roles.find((r) => r.id === p.roleId)?.name ?? "?",
+            moduleName: modules.find((m) => m.id === p.moduleId)?.name ?? "?",
+            level: p.level as Level,
+          }))
+          .filter((p) => {
+            const key = `${p.roleName}\u0000${p.moduleName}`;
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          });
       }
     } catch { /* seed */ }
   }

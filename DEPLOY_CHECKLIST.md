@@ -554,3 +554,60 @@ dijalankan dua kali.
   TIDAK ada tombol Simpan di kolom Aksi — pilih di dropdown tahap
   langsung tersimpan otomatis. Tabel lengkap dan berurutan hanya ada di
   submenu Data Customer.
+
+## Restrukturisasi menu Marketing / Sales / Purchasing (2026-12-13)
+
+- Keputusan pemilik: menu Marketing dipecah menjadi **Marketing**
+  (Lead & Pipeline, OmniChat, Campaign & Promosi, Distribusi Target
+  Omzet), **Sales** (Quotation & Penawaran, Sales Order & Kontrak,
+  Kasir POS, Customer & After-Sales, Member & Voucher, Retur Penjualan,
+  Target & Laporan Penjualan), dan **Purchasing** (Supplier &
+  Purchasing, Retur Pembelian — dipindah dari Produksi). Produksi
+  tersisa Master Produk & BOM, Inventory & Gudang, Perencanaan
+  Produksi, Work Order / SPK, Quality Control, Pengiriman &
+  Distribusi. Finansial dan HR tidak berubah. Urutan sidebar:
+  Marketing, Sales, Purchasing, Produksi, Finansial, HR, Pengaturan.
+  Brand produk tetap **ERP 4 Pilar**.
+- Route/URL modul TIDAK berubah (Sales tetap `/marketing/*`, Purchasing
+  tetap `/produksi/suppliers` dan `/produksi/retur-pembelian`).
+  Halaman arahan baru `/sales` dan `/purchasing`; `/marketing` dan
+  `/produksi` disesuaikan. Kartu Dashboard menjadi enam menu.
+  Sales memakai aksen sky, Purchasing oranye.
+- RBAC tidak berubah: hak akses mengikuti modul, bukan menu. Bagian
+  sidebar hanya tampil bila role punya akses ke minimal satu
+  sub-menu. Pipeline Penjualan tetap tersembunyi. OmniChat dan
+  Distribusi Target Omzet tetap entri sidebar saja (bukan modul DB)
+  mengikuti akses Lead & Pipeline, dengan urutan Lead & Pipeline →
+  OmniChat → Campaign & Promosi → Distribusi Target Omzet.
+- Database: `scripts/update-menu-sections.ts` memperbarui
+  `modules.pillar` + `modules.sort_order` semua baris modul standar
+  (termasuk duplikat lama) mengikuti katalog; 60 baris berubah pada
+  jalan pertama, jalan kedua tidak mengubah apa pun (idempotent).
+  Perubahan tercatat satu kali di audit log ("Menu sidebar
+  direstrukturisasi"). ID modul, `enabled`, dan seluruh baris
+  `permissions` tidak diubah; matriks tetap 280 pasangan role-modul
+  unik (35 modul unik termasuk Pengguna × 8 role). Loader
+  `loadModules`/`loadRoles`/`loadPermissions` kini menampilkan baris
+  unik terurut menu (duplikat lama tetap di DB, tidak dihapus).
+- Menu berpanah (aturan tetap pemilik 2026-12-13): seluruh baris menu
+  adalah tombol toggle `▸`/`▾`; klik menu aktif yang terbuka
+  menutupnya (klik manual menang atas pathname), pindah halaman
+  me-reset ke default menu aktif terbuka. Item pertama sub-menu tiap
+  pilar adalah **Ringkasan** ke halaman arahan pilar itu.
+- Uji lokal lawan database asli + server `next start -p 3101`:
+  `test-menu-sections` 33/33 (katalog, RBAC default, toggle, DB,
+  matriks, loader); `test-menu-sections-http` (sidebar Owner persis,
+  visibilitas agus/joko/rina, kartu Dashboard, enam halaman arahan,
+  Ringkasan + default toggle, matriks 35 modul, route lama);
+  regresi test-leads 24/24, test-leads-http 25/25,
+  test-leads-kontak 30/30, test-leads-merge-http 26/26,
+  test-leads-sort-http 36/36, test-leads-tabel-rapi 8/8,
+  test-leads-tabel-rapi-http 24/24, test-omnichat-http 39/39,
+  test-pipeline 24/24, test-pipeline-http 24/24,
+  test-tujuh-jurus 67/67, test-tujuh-jurus-http 31/31,
+  test-f1-f4 32/32, test-pengguna 34/34 (CLEANUP=1).
+- Push/deploy: satu snapshot push GitHub (file teks UTF-8 saja, tiga
+  PNG logo/icon yang sudah ada di remote dikecualikan, sync record
+  tidak ikut); SHA hasil push dicatat di sync record lokal, lalu
+  Vercel auto-deploy diverifikasi READY dan route terlindungi live
+  tanpa login harus redirect ke `/login`.

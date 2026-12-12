@@ -177,12 +177,19 @@ async function main() {
     check("tidak ada tombol Simpan tahap (dropdown auto-simpan)", !leads.text.includes(">Simpan<") && leads.text.includes('aria-label="Ubah tahap"'));
     check("dropdown sumber kini ada Facebook", leads.text.includes('value="Facebook"'));
 
-    // ── 5) Sidebar: OmniChat setelah Distribusi, ikut hak akses ──────
+    // ── 5) Sidebar: urutan Marketing baru, ikut hak akses ────────────
     console.log("5) Sidebar");
     check("sidebar Marketing menampilkan OmniChat", leads.text.includes("OmniChat"));
-    const idxD = leads.text.indexOf("Distribusi Target Omzet");
-    const idxO = leads.text.indexOf("OmniChat");
-    check("OmniChat setelah Distribusi Target Omzet", idxD >= 0 && idxO > idxD, `idx ${idxD} vs ${idxO}`);
+    const sidebarText = leads.text.replace(/&amp;/g, "&").replace(/\\u0026/g, "&");
+    const idxLead = sidebarText.indexOf("Lead & Pipeline");
+    const idxO = sidebarText.indexOf("OmniChat");
+    const idxCampaign = sidebarText.indexOf("Campaign & Promosi");
+    const idxD = sidebarText.indexOf("Distribusi Target Omzet");
+    check(
+      "urutan Marketing: Lead & Pipeline → OmniChat → Campaign & Promosi → Distribusi Target Omzet",
+      idxLead >= 0 && idxO > idxLead && idxCampaign > idxO && idxD > idxCampaign,
+      `idx ${idxLead}/${idxO}/${idxCampaign}/${idxD}`,
+    );
     const leadsRina = await get("/marketing/leads", cookieRina);
     check("HRD tidak melihat entri OmniChat", !leadsRina.text.includes("OmniChat"));
 

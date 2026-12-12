@@ -1,7 +1,7 @@
 import { connection } from "next/server";
-import Link from "next/link";
 import { loadEmployees, loadAttendance, loadLeave, loadPayrollRuns, loadOpenings, loadModules, rp } from "@/lib/data";
 import { MODULE_ROUTES } from "@/lib/menu";
+import ModuleCards from "@/components/ModuleCards";
 import { Card, CardHeader, PageHeader, Stat } from "@/components/ui";
 
 export default async function HrPage() {
@@ -17,7 +17,7 @@ export default async function HrPage() {
   const latestDate = attendance.map((a) => a.date).sort().at(-1) ?? "";
   const hadir = attendance.filter((a) => a.date === latestDate && (a.status === "hadir" || a.status === "terlambat"));
   const latestPayroll = payroll[0];
-  const modules = modulesAll.filter((m) => m.pillar === "hr" && m.enabled);
+  const modules = modulesAll.filter((m) => m.pillar === "hr" && m.enabled && m.name !== "Pengguna");
 
   return (
     <div>
@@ -28,18 +28,10 @@ export default async function HrPage() {
         <Stat label="Cuti menunggu" value={String(leave.filter((l) => l.status === "menunggu").length)} sub={`${leave.length} pengajuan total`} variant="orange" />
         <Stat label="Gaji terakhir" value={latestPayroll ? rp(latestPayroll.totalNet) : "—"} sub={latestPayroll ? `Periode ${latestPayroll.period} — ${latestPayroll.status}` : "Belum ada payroll"} variant="green" />
       </div>
-      <Card className="mt-4">
-        <CardHeader title="Modul HR" sub="Klik modul untuk membuka halaman kerjanya." />
-        <div className="grid gap-3 p-5 sm:grid-cols-2">
-          {modules.map((m) => (
-            <Link key={m.id} href={MODULE_ROUTES[m.name] ?? "/hr"} className="rounded-xl border border-slate-200 p-4 transition hover:border-blue-500 hover:shadow-[0_2px_10px_rgba(30,64,175,0.12)]">
-              <p className="text-sm font-bold text-slate-900">{m.name}</p>
-              <p className="mt-1 text-xs leading-relaxed text-slate-500">{m.description}</p>
-              <p className="mt-2 text-xs font-semibold text-blue-800">Buka modul →</p>
-            </Link>
-          ))}
-        </div>
-      </Card>
+      <ModuleCards
+        title="Modul HR"
+        modules={modules.map((m) => ({ id: m.id, name: m.name, description: m.description, href: MODULE_ROUTES[m.name] ?? "/hr" }))}
+      />
       <Card className="mt-4">
         <CardHeader title="Lowongan terbuka" sub={`${jobs.filter((j) => j.status === "buka").length} lowongan sedang dibuka.`} />
         <ul className="space-y-2 px-5 py-4 text-sm">

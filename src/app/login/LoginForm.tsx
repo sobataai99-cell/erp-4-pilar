@@ -67,7 +67,7 @@ export default function LoginForm() {
             <img src="/logo.png" alt="Logo ERP 4 Pilar" className="h-auto w-full rounded-xl object-cover" />
           </div>
           <h1 className="mt-4 text-2xl font-bold tracking-tight text-white">ERP 4 Pilar</h1>
-          <p className="mt-1 text-sm text-blue-200/80">Marketing, Produksi, Finansial &amp; HR — dalam satu sistem.</p>
+          <p className="mt-1 text-sm text-blue-200/80">Marketing, Sales, Purchasing, Produksi, Finansial &amp; HR — dalam satu sistem.</p>
         </div>
 
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xl sm:p-6">

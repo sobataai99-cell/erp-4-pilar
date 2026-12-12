@@ -1,21 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { PillarId } from "@/lib/catalog";
-import { PILLAR_ROUTES } from "@/lib/menu";
+import { PILLAR_ROUTES, resolveOpenPillar, toggleOpenPillar, type PillarToggleState } from "@/lib/menu";
 import { logoutAction } from "@/app/actions-auth";
 
 export type NavModule = { pillar: PillarId; name: string; href: string; level: string };
 export type NavPillar = { id: PillarId; name: string; short: string; dot: string };
 export type NavUser = { name: string; role: string };
 
-const PILLAR_ORDER: PillarId[] = ["marketing", "produksi", "finansial", "hr"];
+const PILLAR_ORDER: PillarId[] = ["marketing", "sales", "purchasing", "produksi", "finansial", "hr"];
 
 const PILLAR_ICONS: Record<PillarId, string> = {
   marketing: "M",
-  produksi: "P",
+  sales: "S",
+  purchasing: "Pu",
+  produksi: "Pr",
   finansial: "F",
   hr: "H",
 };
@@ -40,16 +42,34 @@ export default function Sidebar({
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [openPillar, setOpenPillar] = useState<PillarId | null>(null);
+  // undefined = ikuti default pathname; null = ditutup manual; PillarId = dibuka manual.
+  const [pillarToggle, setPillarToggle] = useState<PillarToggleState>(undefined);
+
+  // Pindah halaman: reset ke default (menu halaman aktif terbuka), lalu
+  // klik manual pada halaman baru tetap menang.
+  useEffect(() => {
+    setPillarToggle(undefined);
+  }, [pathname]);
 
   const pillarOf = (href: string): PillarId | null => {
+    // Route modul lama tidak berubah (mis. Sales tetap di /marketing/* dan
+    // Purchasing tetap di /produksi/*), jadi bagian aktif ditentukan dari
+    // modul yang cocok, bukan sekadar awalan URL.
+    const landing = PILLAR_ORDER.find((pid) => PILLAR_ROUTES[pid] === href);
+    if (landing) return landing;
+    const matched = [...modules]
+      .sort((a, b) => b.href.length - a.href.length)
+      .find((m) => href === m.href || href.startsWith(`${m.href}/`));
+    if (matched) return matched.pillar;
+    if (href.startsWith("/marketing/pipeline")) return "marketing";
     if (href.startsWith("/marketing")) return "marketing";
     if (href.startsWith("/produksi")) return "produksi";
     if (href.startsWith("/finansial")) return "finansial";
     if (href.startsWith("/hr")) return "hr";
     return null;
   };
-  const activePillar = pillarOf(pathname) ?? openPillar;
+  const activePillar = pillarOf(pathname);
+  const openPillar = resolveOpenPillar(pillarToggle, activePillar);
 
   const nav = (
     <div className="flex h-full flex-col">
@@ -90,35 +110,52 @@ export default function Sidebar({
           if (!pillar) return null;
           const subs = modules.filter((m) => m.pillar === pid);
           if (subs.length === 0) return null;
-          const isOpen = activePillar === pid;
+          const isOpen = openPillar === pid;
           return (
             <div key={pid} className="mt-1">
-              <div className="flex items-center gap-1">
-                <Link
-                  href={PILLAR_ROUTES[pid]}
-                  onClick={() => setMobileOpen(false)}
-                  className={`flex flex-1 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
-                    pathname === PILLAR_ROUTES[pid] ? "bg-blue-800 text-white shadow-md" : "text-blue-200 hover:bg-white/10 hover:text-white"
-                  }`}
-                >
-                  <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-white ${pillar.dot}`}>
-                    {PILLAR_ICONS[pid]}
-                  </span>
-                  {!collapsed && <span className="min-w-0 flex-1 truncate">{pillar.short}</span>}
-                </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  if (collapsed) {
+                    setCollapsed(false);
+                    setPillarToggle(pid);
+                  } else {
+                    setPillarToggle(toggleOpenPillar(openPillar, pid));
+                  }
+                }}
+                aria-expanded={isOpen}
+                aria-label={`${isOpen ? "Tutup" : "Buka"} sub-menu ${pillar.short}`}
+                className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition ${
+                  pathname === PILLAR_ROUTES[pid]
+                    ? "bg-blue-800 text-white shadow-md"
+                    : activePillar === pid
+                      ? "text-white hover:bg-white/10"
+                      : "text-blue-200 hover:bg-white/10 hover:text-white"
+                }`}
+              >
+                <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[10px] font-bold text-white ${pillar.dot}`}>
+                  {PILLAR_ICONS[pid]}
+                </span>
                 {!collapsed && (
-                  <button
-                    type="button"
-                    onClick={() => setOpenPillar(isOpen ? null : pid)}
-                    aria-label={isOpen ? "Tutup sub-menu" : "Buka sub-menu"}
-                    className="rounded-lg px-2 py-2 text-xs text-blue-300/80 hover:bg-white/10 hover:text-white"
-                  >
-                    {isOpen ? "▾" : "▸"}
-                  </button>
+                  <>
+                    <span className="min-w-0 flex-1 truncate">{pillar.short}</span>
+                    <span aria-hidden="true" className="shrink-0 text-xs text-blue-300/80">
+                      {isOpen ? "▾" : "▸"}
+                    </span>
+                  </>
                 )}
-              </div>
+              </button>
               {!collapsed && isOpen && (
                 <div className="mt-0.5 ml-4 border-l border-white/15 pl-3">
+                  <Link
+                    href={PILLAR_ROUTES[pid]}
+                    onClick={() => setMobileOpen(false)}
+                    className={`block rounded-lg px-3 py-2 text-[13px] leading-snug transition ${
+                      pathname === PILLAR_ROUTES[pid] ? "bg-white/15 font-semibold text-white" : "text-blue-300/80 hover:bg-white/10 hover:text-white"
+                    }`}
+                  >
+                    Ringkasan
+                  </Link>
                   {subs.map((m) => (
                     <Link
                       key={m.href}
@@ -242,19 +279,20 @@ export default function Sidebar({
       )}
 
       {/* Navigasi bawah (HP) */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 flex border-t border-slate-200 bg-white/95 backdrop-blur lg:hidden" aria-label="Navigasi cepat">
+      <nav className="fixed inset-x-0 bottom-0 z-40 flex overflow-x-auto border-t border-slate-200 bg-white/95 backdrop-blur lg:hidden" aria-label="Navigasi cepat">
         {[
-          { href: "/", label: "Dashboard" },
-          { href: "/marketing", label: "Marketing" },
-          { href: "/produksi", label: "Produksi" },
-          { href: "/finansial", label: "Finansial" },
-          { href: "/hr", label: "HR" },
+          { href: "/", label: "Dashboard", pillar: null as PillarId | null },
+          ...PILLAR_ORDER.filter((pid) => modules.some((m) => m.pillar === pid)).map((pid) => ({
+            href: PILLAR_ROUTES[pid],
+            label: pillars.find((p) => p.id === pid)?.short ?? pid,
+            pillar: pid as PillarId | null,
+          })),
         ].map((n) => (
           <Link
             key={n.href}
             href={n.href}
-            className={`flex-1 px-1 py-2.5 text-center text-[11px] font-semibold ${
-              pathname === n.href || (n.href !== "/" && pathname.startsWith(n.href)) ? "text-blue-800" : "text-slate-400"
+            className={`min-w-[4.75rem] flex-1 px-1 py-2.5 text-center text-[11px] font-semibold ${
+              (n.pillar === null && pathname === "/") || (n.pillar !== null && pillarOf(pathname) === n.pillar) ? "text-blue-800" : "text-slate-400"
             }`}
           >
             {n.label}

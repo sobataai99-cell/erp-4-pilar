@@ -9,9 +9,9 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "ERP 4 Pilar — Marketing, Produksi, Finansial, HR",
+  title: "ERP 4 Pilar — Marketing, Sales, Purchasing, Produksi, Finansial, HR",
   description:
-    "ERP 4 Pilar: satu sistem untuk Marketing, Produksi, Finansial & Akuntansi, dan HR — dengan hak akses per role.",
+    "ERP 4 Pilar: satu sistem untuk Marketing, Sales, Purchasing, Produksi, Finansial & Akuntansi, dan HR — dengan hak akses per role.",
 };
 
 /**

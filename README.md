@@ -1,6 +1,6 @@
 # ERP 4 Pilar
 
-Satu sistem operasional untuk **Marketing, Produksi, Finansial & Akuntansi, dan HR** —
+Satu sistem operasional untuk **Marketing, Sales, Purchasing, Produksi, Finansial & Akuntansi, dan HR** —
 dengan hak akses per role. Dibangun dengan cara Zettbos: **Next.js 16 + TypeScript +
 Tailwind 4 + Drizzle ORM + Neon Postgres (Singapore)**, deploy di Vercel.
 
@@ -26,7 +26,7 @@ npm run build
 
 ## Struktur
 
-- `src/app/` — Dashboard + 4 halaman pilar + 28 halaman modul + Hak Akses.
+- `src/app/` — Dashboard + 6 halaman arahan menu (Marketing, Sales, Purchasing, Produksi, Finansial, HR) + halaman modul + Hak Akses. Route modul lama tetap dipakai (mis. Sales di `/marketing/*`, Purchasing di `/produksi/*`).
 - `src/app/actions.ts` — semua Server Action (tulis ke database, jurnal otomatis).
 - `src/db/schema.ts` — 41 tabel Postgres (companies, modules, roles, permissions,
   customers, leads, quotations, sales_orders, products, bom, stock, work_orders,

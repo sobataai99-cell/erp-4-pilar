@@ -1,8 +1,8 @@
 import { connection } from "next/server";
-import Link from "next/link";
 import { loadCashAccounts, loadReceivables, loadPayables, loadJournals, loadCoa, profitLoss, balanceSheet, loadModules } from "@/lib/data";
 import { MODULE_ROUTES } from "@/lib/menu";
 import { CLOSING_CHECKLIST } from "@/lib/catalog";
+import ModuleCards from "@/components/ModuleCards";
 import { Card, CardHeader, PageHeader, Stat } from "@/components/ui";
 
 export default async function FinansialPage() {
@@ -30,18 +30,10 @@ export default async function FinansialPage() {
         <Stat label="Piutang belum lunas" value={piutang.toLocaleString("id-ID")} sub="Uang pelanggan yang belum masuk" variant="orange" />
         <Stat label="Hutang belum lunas" value={hutang.toLocaleString("id-ID")} sub="Kewajiban ke supplier" variant="red" />
       </div>
-      <Card className="mt-4">
-        <CardHeader title="Modul Finansial" sub="Klik modul untuk membuka halaman kerjanya." />
-        <div className="grid gap-3 p-5 sm:grid-cols-2">
-          {modules.map((m) => (
-            <Link key={m.id} href={MODULE_ROUTES[m.name] ?? "/finansial"} className="rounded-xl border border-slate-200 p-4 transition hover:border-blue-500 hover:shadow-[0_2px_10px_rgba(30,64,175,0.12)]">
-              <p className="text-sm font-bold text-slate-900">{m.name}</p>
-              <p className="mt-1 text-xs leading-relaxed text-slate-500">{m.description}</p>
-              <p className="mt-2 text-xs font-semibold text-blue-800">Buka modul →</p>
-            </Link>
-          ))}
-        </div>
-      </Card>
+      <ModuleCards
+        title="Modul Finansial"
+        modules={modules.map((m) => ({ id: m.id, name: m.name, description: m.description, href: MODULE_ROUTES[m.name] ?? "/finansial" }))}
+      />
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader title="Neraca singkat" sub={`Total aset ${bs.aset.toLocaleString("id-ID")} — harus sama dengan kewajiban + modal.`} />

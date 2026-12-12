@@ -36,7 +36,7 @@ export const modules = pgTable("modules", {
     .notNull()
     .references(() => companies.id),
   pillar: text("pillar", {
-    enum: ["marketing", "produksi", "finansial", "hr"],
+    enum: ["marketing", "sales", "purchasing", "produksi", "finansial", "hr"],
   }).notNull(),
   name: text("name").notNull(),
   description: text("description").notNull().default(""),

@@ -1,27 +1,27 @@
 import type { PillarId } from "./catalog";
 
-/** Peta modul → route. Satu modul = satu halaman kerja. */
+/** Peta modul → route. Satu modul = satu halaman kerja. Route lama dipertahankan. */
 export const MODULE_ROUTES: Record<string, string> = {
   "Lead & Pipeline": "/marketing/leads",
-  "Distribusi Target Omzet": "/marketing/tujuh-jurus",
   "OmniChat": "/marketing/omnichat",
+  "Campaign & Promosi": "/marketing/campaigns",
+  "Distribusi Target Omzet": "/marketing/tujuh-jurus",
   "Pipeline Penjualan": "/marketing/pipeline",
   "Quotation & Penawaran": "/marketing/quotations",
   "Sales Order & Kontrak": "/marketing/sales-orders",
-  "Campaign & Promosi": "/marketing/campaigns",
-  "Customer & After-Sales": "/marketing/customers",
-  "Target & Laporan Penjualan": "/marketing/targets",
   "Kasir POS": "/marketing/pos",
-  "Retur Penjualan": "/marketing/retur",
+  "Customer & After-Sales": "/marketing/customers",
   "Member & Voucher": "/marketing/member",
+  "Retur Penjualan": "/marketing/retur",
+  "Target & Laporan Penjualan": "/marketing/targets",
+  "Supplier & Purchasing": "/produksi/suppliers",
+  "Retur Pembelian": "/produksi/retur-pembelian",
   "Master Produk & BOM": "/produksi/products",
   "Inventory & Gudang": "/produksi/stock",
-  "Supplier & Purchasing": "/produksi/suppliers",
   "Perencanaan Produksi": "/produksi/plans",
   "Work Order / SPK": "/produksi/work-orders",
   "Quality Control": "/produksi/qc",
   "Pengiriman & Distribusi": "/produksi/deliveries",
-  "Retur Pembelian": "/produksi/retur-pembelian",
   "Chart of Accounts (COA)": "/finansial/coa",
   "Jurnal Umum & Double-Entry": "/finansial/journals",
   "Kas & Bank": "/finansial/cash",
@@ -40,17 +40,86 @@ export const MODULE_ROUTES: Record<string, string> = {
   "Kontrak, SOP & Administrasi HR": "/hr/contracts",
 };
 
+/** Urutan sub-menu yang tampil, termasuk dua entri sidebar bukan modul DB. */
+export const MODULE_MENU_ORDER = [
+  "Lead & Pipeline",
+  "Pipeline Penjualan",
+  "OmniChat",
+  "Campaign & Promosi",
+  "Distribusi Target Omzet",
+  "Quotation & Penawaran",
+  "Sales Order & Kontrak",
+  "Kasir POS",
+  "Customer & After-Sales",
+  "Member & Voucher",
+  "Retur Penjualan",
+  "Target & Laporan Penjualan",
+  "Supplier & Purchasing",
+  "Retur Pembelian",
+  "Master Produk & BOM",
+  "Inventory & Gudang",
+  "Perencanaan Produksi",
+  "Work Order / SPK",
+  "Quality Control",
+  "Pengiriman & Distribusi",
+  "Chart of Accounts (COA)",
+  "Jurnal Umum & Double-Entry",
+  "Kas & Bank",
+  "Piutang Usaha (AR)",
+  "Hutang Usaha (AP)",
+  "Budgeting & Kontrol Biaya",
+  "Aset Tetap & Penyusutan",
+  "Laporan Keuangan",
+  "Pajak & Faktur Pajak",
+  "Data Karyawan & Struktur Organisasi",
+  "Rekrutmen & Onboarding",
+  "Absensi, Shift & Cuti",
+  "Payroll & Kompensasi",
+  "KPI & Penilaian Kinerja",
+  "Training & Pengembangan",
+  "Kontrak, SOP & Administrasi HR",
+  "Pengguna",
+] as const;
+
+export function moduleMenuIndex(name: string): number {
+  const index = MODULE_MENU_ORDER.indexOf(name as (typeof MODULE_MENU_ORDER)[number]);
+  return index >= 0 ? index : MODULE_MENU_ORDER.length;
+}
+
 export const PILLAR_ROUTES: Record<PillarId, string> = {
   marketing: "/marketing",
+  sales: "/sales",
+  purchasing: "/purchasing",
   produksi: "/produksi",
   finansial: "/finansial",
   hr: "/hr",
 };
 
-/** Warna aksen tiap pilar (dipakai di sidebar & kartu). */
+/** Warna aksen tiap menu (dipakai di sidebar & kartu). */
 export const PILLAR_STYLE: Record<PillarId, { dot: string; chip: string; bar: string }> = {
   marketing: { dot: "bg-rose-500", chip: "bg-rose-50 text-rose-700", bar: "bg-rose-500" },
+  sales: { dot: "bg-sky-500", chip: "bg-sky-50 text-sky-700", bar: "bg-sky-500" },
+  purchasing: { dot: "bg-orange-600", chip: "bg-orange-50 text-orange-700", bar: "bg-orange-600" },
   produksi: { dot: "bg-amber-500", chip: "bg-amber-50 text-amber-700", bar: "bg-amber-500" },
   finansial: { dot: "bg-emerald-500", chip: "bg-emerald-50 text-emerald-700", bar: "bg-emerald-500" },
   hr: { dot: "bg-violet-500", chip: "bg-violet-50 text-violet-700", bar: "bg-violet-500" },
 };
+
+/**
+ * Status buka/tutup menu berpanah (aturan tetap 2026-12-13):
+ * - `undefined` = belum ada klik manual pada halaman ini → ikuti default
+ *   pathname (menu yang memuat halaman aktif terbuka).
+ * - `null` = pengguna menutup semua menu secara manual.
+ * - PillarId = pengguna membuka menu itu secara manual.
+ * Klik manual selalu menang atas turunan pathname; Sidebar me-reset status
+ * ke `undefined` setiap pathname berubah.
+ */
+export type PillarToggleState = PillarId | null | undefined;
+
+export function resolveOpenPillar(toggle: PillarToggleState, activePillar: PillarId | null): PillarId | null {
+  return toggle === undefined ? activePillar : toggle;
+}
+
+export function toggleOpenPillar(currentOpen: PillarId | null, pillar: PillarId): PillarId | null {
+  return currentOpen === pillar ? null : pillar;
+}

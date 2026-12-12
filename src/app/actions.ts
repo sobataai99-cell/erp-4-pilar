@@ -16,7 +16,7 @@ import { updateCustomer as updateCustomerLib } from "@/lib/customers";
 import { calcPpn, issueTaxInvoice } from "@/lib/tax";
 import { requestApproval, hasApproved } from "@/lib/approvals";
 import { COA_GROUPS } from "@/lib/coa";
-import { LEAD_SOURCES, LEAD_STAGES } from "@/lib/catalog";
+import { LEAD_SOURCES, LEAD_STAGES, type PillarId } from "@/lib/catalog";
 import { todayStr } from "@/lib/data";
 
 
@@ -1215,9 +1215,11 @@ export async function toggleModule(moduleId: number, enabled: boolean): Promise<
 export async function addModule(formData: FormData): Promise<void> {
   if (!db) return;
   const modules = await db.select().from(schema.modules);
+  const pillarInput = str(formData.get("pillar"));
+  const pillar = (["marketing", "sales", "purchasing", "produksi", "finansial", "hr"].includes(pillarInput) ? pillarInput : "marketing") as PillarId;
   await db.insert(schema.modules).values({
     companyId: 1,
-    pillar: (str(formData.get("pillar")) || "marketing") as "marketing" | "produksi" | "finansial" | "hr",
+    pillar,
     name: str(formData.get("name")),
     description: str(formData.get("description")),
     workflow: [],
@@ -1226,7 +1228,7 @@ export async function addModule(formData: FormData): Promise<void> {
     enabled: true,
     sortOrder: modules.length,
   });
-  await logAudit(await currentActor(), `Modul ${str(formData.get("name"))} ditambah`, `Pilar ${str(formData.get("pillar")) || "marketing"}.`);
+  await logAudit(await currentActor(), `Modul ${str(formData.get("name"))} ditambah`, `Menu ${pillar}.`);
   revalidatePath("/", "layout");
   return;
 }

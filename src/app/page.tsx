@@ -145,13 +145,13 @@ export default async function DashboardPage() {
         </Card>
       </div>
 
-      {/* 4 pilar */}
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Enam menu utama */}
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {PILLARS.map((p) => (
           <Link key={p.id} href={PILLAR_ROUTES[p.id]} className="group rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.08)] transition hover:border-blue-500">
             <div className={`h-1.5 w-10 rounded-full ${PILLAR_STYLE[p.id].bar}`} />
             <p className="mt-3 text-xs font-semibold tracking-wide text-slate-500 uppercase">
-              Pilar {p.no}
+              Menu {p.no}
             </p>
             <p className="mt-0.5 text-base font-bold tracking-tight text-slate-900 group-hover:underline">{p.name}</p>
             <p className="mt-1 text-xs leading-relaxed text-slate-500">{p.tagline}</p>
@@ -161,7 +161,7 @@ export default async function DashboardPage() {
 
       {/* Alur integrasi */}
       <Card className="mt-4">
-        <CardHeader title="4 alur integrasi antar-pilar" sub="Satu transaksi dicatat satu kali di sumbernya, lalu mengalir otomatis ke pilar lain." />
+        <CardHeader title="4 alur integrasi antar-menu" sub="Satu transaksi dicatat satu kali di sumbernya, lalu mengalir otomatis ke menu lain." />
         <div className="grid gap-4 px-5 py-4 md:grid-cols-2">
           {INTEGRATION_FLOWS.map((f) => (
             <div key={f.title} className="rounded-xl bg-blue-100/70 p-4">

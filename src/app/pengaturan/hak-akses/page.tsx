@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { loadModules, loadRoles, loadPermissions } from "@/lib/data";
 import { hasDb } from "@/db";
 import { getActiveRole, canManageAccess } from "@/lib/rbac";
-import { LEVEL_META, type Level } from "@/lib/catalog";
+import { LEVEL_META, PILLARS, type Level } from "@/lib/catalog";
 import { setPermission, toggleModule, addModule } from "@/app/actions";
 import { Card, CardHeader, PageHeader, TableWrap, Th, Td, Field, inputCls, SubmitButton, NoDbNote, RowButton } from "@/components/ui";
 
@@ -62,7 +62,7 @@ export default async function HakAksesPage() {
                     {m.name}
                     <br />
                     <span className="font-normal text-xs text-slate-500">
-                      {m.pillar === "marketing" ? "Marketing" : m.pillar === "produksi" ? "Produksi" : m.pillar === "finansial" ? "Finansial" : "HR"}
+                      {PILLARS.find((pillar) => pillar.id === m.pillar)?.short ?? m.pillar}
                       {m.enabled ? "" : " — nonaktif"}
                     </span>
                   </Td>
@@ -123,14 +123,15 @@ export default async function HakAksesPage() {
             </div>
           </Card>
           <Card className="mt-4">
-            <CardHeader title="Tambah modul baru" sub="Modul tambahan muncul di sidebar pilar yang dipilih." />
+            <CardHeader title="Tambah modul baru" sub="Modul tambahan muncul di sidebar menu yang dipilih." />
             <form action={addModule} className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
-              <Field label="Pilar">
+              <Field label="Menu">
                 <select name="pillar" className={inputCls}>
-                  <option value="marketing">Marketing</option>
-                  <option value="produksi">Produksi</option>
-                  <option value="finansial">Finansial</option>
-                  <option value="hr">HR</option>
+                  {PILLARS.map((pillar) => (
+                    <option key={pillar.id} value={pillar.id}>
+                      {pillar.short}
+                    </option>
+                  ))}
                 </select>
               </Field>
               <Field label="Nama modul"><input name="name" required className={inputCls} placeholder="Mis. Layanan Purna Jual" /></Field>

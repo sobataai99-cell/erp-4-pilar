@@ -3,7 +3,7 @@ import { getSessionUser } from "@/lib/auth";
 import { visibleModules, canManageAccess } from "@/lib/rbac";
 import { pendingCountFor } from "@/lib/approvals";
 import { PILLARS } from "@/lib/catalog";
-import { MODULE_ROUTES, PILLAR_STYLE } from "@/lib/menu";
+import { MODULE_ROUTES, PILLAR_STYLE, moduleMenuIndex } from "@/lib/menu";
 import Sidebar from "@/components/Sidebar";
 
 /**
@@ -36,28 +36,31 @@ export default async function SidebarLoader() {
       href: MODULE_ROUTES[m.name] ?? "/",
       level: m.level,
     }));
-  // Dashboard "Distribusi Target Omzet" (dulu "7 Jurus Banjir Order")
-  // bukan modul di database (Lapis 1: tanpa migrasi, tanpa ubah matriks
-  // hak akses) — entri sidebarnya ditambahkan di sini, mengikuti hak akses
-  // modul "Lead & Pipeline": hanya muncul bila role boleh melihat
-  // Lead & Pipeline.
-  const leadsIdx = modules.findIndex((m) => m.name === "Lead & Pipeline");
-  if (leadsIdx >= 0) {
-    modules.splice(leadsIdx + 1, 0, {
-      pillar: "marketing" as const,
-      name: "Distribusi Target Omzet",
-      href: "/marketing/tujuh-jurus",
-      level: modules[leadsIdx].level,
-    });
-    // OmniChat — satu halaman multi-chat (WA, IG, FB, TikTok, Marketplace),
-    // juga mengikuti hak akses modul "Lead & Pipeline" (bukan modul baru).
-    modules.splice(leadsIdx + 2, 0, {
-      pillar: "marketing" as const,
-      name: "OmniChat",
-      href: "/marketing/omnichat",
-      level: modules[leadsIdx].level,
-    });
+  // "OmniChat" dan dashboard "Distribusi Target Omzet" (dulu
+  // "7 Jurus Banjir Order") bukan modul di database — entri sidebarnya
+  // ditambahkan di sini, mengikuti hak akses modul "Lead & Pipeline":
+  // hanya muncul bila role boleh melihat Lead & Pipeline.
+  const leadModule = modules.find((m) => m.name === "Lead & Pipeline");
+  if (leadModule) {
+    modules.push(
+      {
+        pillar: "marketing" as const,
+        name: "OmniChat",
+        href: "/marketing/omnichat",
+        level: leadModule.level,
+      },
+      {
+        pillar: "marketing" as const,
+        name: "Distribusi Target Omzet",
+        href: "/marketing/tujuh-jurus",
+        level: leadModule.level,
+      },
+    );
   }
+  // Urutan sub-menu mengikuti keputusan pemilik, bukan urutan baris database:
+  // Marketing = Lead & Pipeline, OmniChat, Campaign & Promosi,
+  // Distribusi Target Omzet; lalu Sales, Purchasing, Produksi, dst.
+  modules.sort((a, b) => moduleMenuIndex(a.name) - moduleMenuIndex(b.name));
 
   return (
     <Sidebar
