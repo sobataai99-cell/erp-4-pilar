@@ -611,3 +611,20 @@ dijalankan dua kali.
   tidak ikut); SHA hasil push dicatat di sync record lokal, lalu
   Vercel auto-deploy diverifikasi READY dan route terlindungi live
   tanpa login harus redirect ke `/login`.
+
+## Tombol Keluar di pojok kanan atas kartu pengguna (2026-12-13)
+
+- Tindak lanjut kecil: tombol **Keluar** di kartu pengguna sidebar
+  (`src/components/Sidebar.tsx`) digeser dari bawah role ke **pojok
+  kanan atas kartu yang sama, di sebelah nama** (kartu menjadi
+  `flex items-start`: nama + role di kiri, tombol Keluar `shrink-0`
+  di kanan). Fungsi logout (`logoutAction`) tidak berubah sama
+  sekali. Kartu yang sama dipakai sidebar desktop dan drawer HP,
+  jadi berlaku di kedua tampilan. Struktur menu
+  Marketing/Sales/Purchasing tidak disentuh.
+- Uji lokal lawan database asli + server `next start -p 3101`:
+  `test-keluar-posisi-http` 7/7 (baru: kartu flex items-start, nama +
+  role tampil, tombol Keluar di dalam kartu setelah blok nama/role,
+  form server action tetap, form lama `mt-2` sudah tidak ada);
+  regresi `test-menu-sections-http` 51/51, `test-pengguna` 34/34
+  (CLEANUP=1). tsc + build bersih.

@@ -87,10 +87,12 @@ export default function Sidebar({
       {/* Pengguna yang masuk */}
       {!collapsed && (
         <div className="px-4 pb-3">
-          <div className="rounded-xl border border-white/20 bg-white/10 px-3 py-2.5">
-            <p className="truncate text-sm font-semibold text-white">{user.name}</p>
-            <p className="truncate text-xs text-blue-300/80">{user.role}</p>
-            <form action={logoutAction} className="mt-2">
+          <div className="flex items-start gap-2 rounded-xl border border-white/20 bg-white/10 px-3 py-2.5">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold text-white">{user.name}</p>
+              <p className="truncate text-xs text-blue-300/80">{user.role}</p>
+            </div>
+            <form action={logoutAction} className="shrink-0">
               <button
                 type="submit"
                 className="rounded-lg bg-white/10 px-2.5 py-1 text-xs font-semibold text-blue-100 ring-1 ring-inset ring-white/20 hover:bg-white/20 hover:text-white"
