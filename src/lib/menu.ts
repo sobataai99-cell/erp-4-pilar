@@ -110,16 +110,19 @@ export const PILLAR_STYLE: Record<PillarId, { dot: string; chip: string; bar: st
  * - `undefined` = belum ada klik manual pada halaman ini → ikuti default
  *   pathname (menu yang memuat halaman aktif terbuka).
  * - `null` = pengguna menutup semua menu secara manual.
- * - PillarId = pengguna membuka menu itu secara manual.
+ * - MenuSectionId = pengguna membuka menu itu secara manual.
  * Klik manual selalu menang atas turunan pathname; Sidebar me-reset status
  * ke `undefined` setiap pathname berubah.
+ * "pengaturan" adalah menu berpanah seperti pilar lain (aturan 2026-12-14),
+ * bukan label bagian yang selalu terbuka.
  */
-export type PillarToggleState = PillarId | null | undefined;
+export type MenuSectionId = PillarId | "pengaturan";
+export type PillarToggleState = MenuSectionId | null | undefined;
 
-export function resolveOpenPillar(toggle: PillarToggleState, activePillar: PillarId | null): PillarId | null {
+export function resolveOpenPillar(toggle: PillarToggleState, activePillar: MenuSectionId | null): MenuSectionId | null {
   return toggle === undefined ? activePillar : toggle;
 }
 
-export function toggleOpenPillar(currentOpen: PillarId | null, pillar: PillarId): PillarId | null {
+export function toggleOpenPillar(currentOpen: MenuSectionId | null, pillar: MenuSectionId): MenuSectionId | null {
   return currentOpen === pillar ? null : pillar;
 }

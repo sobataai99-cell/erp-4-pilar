@@ -204,7 +204,8 @@ async function main() {
     console.log("4b) Toggle default + Ringkasan");
     check(
       "dashboard: semua menu tertutup sebagai default (tidak ada menu aktif)",
-      (dashboardText.match(/aria-expanded="false"/g) ?? []).length === 6 &&
+      // 6 menu pilar + menu Pengaturan (berpanah sejak 2026-12-14).
+      (dashboardText.match(/aria-expanded="false"/g) ?? []).length === 7 &&
         !(dashboardText.match(/aria-expanded="true"/g) ?? []).length &&
         !dashboardText.includes(">Ringkasan</a>"),
     );

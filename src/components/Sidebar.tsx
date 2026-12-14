@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { PillarId } from "@/lib/catalog";
-import { PILLAR_ROUTES, resolveOpenPillar, toggleOpenPillar, type PillarToggleState } from "@/lib/menu";
+import { PILLAR_ROUTES, resolveOpenPillar, toggleOpenPillar, type MenuSectionId, type PillarToggleState } from "@/lib/menu";
 import { logoutAction } from "@/app/actions-auth";
 
 export type NavModule = { pillar: PillarId; name: string; href: string; level: string };
@@ -13,13 +13,40 @@ export type NavUser = { name: string; role: string };
 
 const PILLAR_ORDER: PillarId[] = ["marketing", "sales", "purchasing", "produksi", "finansial", "hr"];
 
-const PILLAR_ICONS: Record<PillarId, string> = {
-  marketing: "M",
-  sales: "S",
-  purchasing: "Pu",
-  produksi: "Pr",
-  finansial: "F",
-  hr: "H",
+type IconName =
+  | "dashboard"
+  | "megaphone"
+  | "trending-up"
+  | "package"
+  | "factory"
+  | "wallet"
+  | "users"
+  | "settings"
+  | "shield"
+  | "building"
+  | "check-circle"
+  | "scroll"
+  | "user"
+  | "key";
+
+/** Simbol tiap menu utama (aturan 2026-12-14: simbol, bukan singkatan huruf). */
+const PILLAR_ICONS: Record<PillarId, IconName> = {
+  marketing: "megaphone",
+  sales: "trending-up",
+  purchasing: "package",
+  produksi: "factory",
+  finansial: "wallet",
+  hr: "users",
+};
+
+/** Simbol kecil sub-menu Pengaturan. */
+const PENGATURAN_ICONS: Record<string, IconName> = {
+  "/pengaturan/keamanan": "shield",
+  "/pengaturan/perusahaan": "building",
+  "/pengaturan/approval": "check-circle",
+  "/pengaturan/audit-log": "scroll",
+  "/pengaturan/pengguna": "user",
+  "/pengaturan/hak-akses": "key",
 };
 
 export default function Sidebar({
@@ -42,7 +69,7 @@ export default function Sidebar({
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  // undefined = ikuti default pathname; null = ditutup manual; PillarId = dibuka manual.
+  // undefined = ikuti default pathname; null = ditutup manual; MenuSectionId = dibuka manual.
   const [pillarToggle, setPillarToggle] = useState<PillarToggleState>(undefined);
 
   // Pindah halaman: reset ke default (menu halaman aktif terbuka), lalu
@@ -51,7 +78,7 @@ export default function Sidebar({
     setPillarToggle(undefined);
   }, [pathname]);
 
-  const pillarOf = (href: string): PillarId | null => {
+  const pillarOf = (href: string): MenuSectionId | null => {
     // Route modul lama tidak berubah (mis. Sales tetap di /marketing/* dan
     // Purchasing tetap di /produksi/*), jadi bagian aktif ditentukan dari
     // modul yang cocok, bukan sekadar awalan URL.
@@ -66,10 +93,24 @@ export default function Sidebar({
     if (href.startsWith("/produksi")) return "produksi";
     if (href.startsWith("/finansial")) return "finansial";
     if (href.startsWith("/hr")) return "hr";
+    if (href.startsWith("/pengaturan")) return "pengaturan";
     return null;
   };
   const activePillar = pillarOf(pathname);
   const openPillar = resolveOpenPillar(pillarToggle, activePillar);
+
+  // Pengaturan = satu menu berpanah dengan sub-menu (aturan 2026-12-14),
+  // bukan label bagian yang selalu terbuka. Visibilitas tiap item sama
+  // seperti sebelumnya; menu tampil bila ada minimal satu sub-item.
+  const pengaturanItems: { href: string; label: string; badge?: number }[] = [
+    { href: "/pengaturan/keamanan", label: "Keamanan" },
+    { href: "/pengaturan/perusahaan", label: "Perusahaan" },
+    { href: "/pengaturan/approval", label: "Approval", badge: pendingApprovals },
+    { href: "/pengaturan/audit-log", label: "Audit Log" },
+    ...(canManageUsers ? [{ href: "/pengaturan/pengguna", label: "Pengguna" }] : []),
+    ...(canManageAccess ? [{ href: "/pengaturan/hak-akses", label: "Hak Akses" }] : []),
+  ];
+  const pengaturanOpen = openPillar === "pengaturan";
 
   const nav = (
     <div className="flex h-full flex-col">
@@ -106,7 +147,7 @@ export default function Sidebar({
 
       {/* Navigasi */}
       <nav className="flex-1 overflow-y-auto px-3 pb-4" aria-label="Menu utama">
-        <NavLink href="/" label="Dashboard" active={pathname === "/"} collapsed={collapsed} icon="▦" />
+        <NavLink href="/" label="Dashboard" active={pathname === "/"} collapsed={collapsed} icon="dashboard" />
         {PILLAR_ORDER.map((pid) => {
           const pillar = pillars.find((p) => p.id === pid);
           if (!pillar) return null;
@@ -127,7 +168,8 @@ export default function Sidebar({
                 }}
                 aria-expanded={isOpen}
                 aria-label={`${isOpen ? "Tutup" : "Buka"} sub-menu ${pillar.short}`}
-                className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition ${
+                title={collapsed ? pillar.short : undefined}
+                className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition ${collapsed ? "justify-center" : ""} ${
                   pathname === PILLAR_ROUTES[pid]
                     ? "bg-blue-800 text-white shadow-md"
                     : activePillar === pid
@@ -135,8 +177,8 @@ export default function Sidebar({
                       : "text-blue-200 hover:bg-white/10 hover:text-white"
                 }`}
               >
-                <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[10px] font-bold text-white ${pillar.dot}`}>
-                  {PILLAR_ICONS[pid]}
+                <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-white ${pillar.dot}`}>
+                  <MenuIcon name={PILLAR_ICONS[pid]} />
                 </span>
                 {!collapsed && (
                   <>
@@ -175,40 +217,67 @@ export default function Sidebar({
             </div>
           );
         })}
-        {/* Pengaturan */}
-        <div className="mt-4 border-t border-white/15 pt-3">
-          {!collapsed && (
-            <p className="px-3 pb-1 text-[11px] font-semibold tracking-wider text-blue-300/70 uppercase">Pengaturan</p>
-          )}
-          <NavLink href="/pengaturan/keamanan" label="Keamanan" active={pathname === "/pengaturan/keamanan"} collapsed={collapsed} icon="⚿" />
-          <NavLink href="/pengaturan/perusahaan" label="Perusahaan" active={pathname === "/pengaturan/perusahaan"} collapsed={collapsed} icon="⚙" />
-          <Link
-            href="/pengaturan/approval"
-            onClick={() => setMobileOpen(false)}
-            className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
-              pathname === "/pengaturan/approval" ? "bg-blue-800 text-white shadow-md" : "text-blue-200 hover:bg-white/10 hover:text-white"
-            }`}
-          >
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center text-base">✓</span>
-            {!collapsed && (
-              <>
-                <span className="min-w-0 flex-1 truncate">Approval</span>
-                {pendingApprovals > 0 && (
-                  <span className="shrink-0 rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-bold text-[#0a0f38]">
-                    {pendingApprovals}
+        {/* Pengaturan: menu berpanah + sub-menu, sama seperti pilar */}
+        {pengaturanItems.length > 0 && (
+          <div className="mt-1">
+            <button
+              type="button"
+              onClick={() => {
+                if (collapsed) {
+                  setCollapsed(false);
+                  setPillarToggle("pengaturan");
+                } else {
+                  setPillarToggle(toggleOpenPillar(openPillar, "pengaturan"));
+                }
+              }}
+              aria-expanded={pengaturanOpen}
+              aria-label={`${pengaturanOpen ? "Tutup" : "Buka"} sub-menu Pengaturan`}
+              title={collapsed ? "Pengaturan" : undefined}
+              className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition ${collapsed ? "justify-center" : ""} ${
+                activePillar === "pengaturan" ? "text-white hover:bg-white/10" : "text-blue-200 hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-slate-500 text-white">
+                <MenuIcon name="settings" />
+              </span>
+              {!collapsed && (
+                <>
+                  <span className="min-w-0 flex-1 truncate">Pengaturan</span>
+                  {pendingApprovals > 0 && (
+                    <span className="shrink-0 rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-bold text-[#0a0f38]">
+                      {pendingApprovals}
+                    </span>
+                  )}
+                  <span aria-hidden="true" className="shrink-0 text-xs text-blue-300/80">
+                    {pengaturanOpen ? "▾" : "▸"}
                   </span>
-                )}
-              </>
+                </>
+              )}
+            </button>
+            {!collapsed && pengaturanOpen && (
+              <div className="mt-0.5 ml-4 border-l border-white/15 pl-3">
+                {pengaturanItems.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMobileOpen(false)}
+                    className={`flex items-center gap-2 rounded-lg px-3 py-2 text-[13px] leading-snug transition ${
+                      pathname === item.href ? "bg-white/15 font-semibold text-white" : "text-blue-300/80 hover:bg-white/10 hover:text-white"
+                    }`}
+                  >
+                    <span className="shrink-0 opacity-80">
+                      <MenuIcon name={PENGATURAN_ICONS[item.href] ?? "settings"} small />
+                    </span>
+                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                    {item.badge !== undefined && item.badge > 0 && (
+                      <span className="shrink-0 rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-bold text-[#0a0f38]">
+                        {item.badge}
+                      </span>
+                    )}
+                  </Link>
+                ))}
+              </div>
             )}
-          </Link>
-          <NavLink href="/pengaturan/audit-log" label="Audit Log" active={pathname === "/pengaturan/audit-log"} collapsed={collapsed} icon="≣" />
-          {canManageUsers && (
-            <NavLink href="/pengaturan/pengguna" label="Pengguna" active={pathname === "/pengaturan/pengguna"} collapsed={collapsed} icon="👤" />
-          )}
-        </div>
-        {canManageAccess && (
-          <div className="mt-4 border-t border-white/15 pt-3">
-            <NavLink href="/pengaturan/hak-akses" label="Hak Akses" active={pathname === "/pengaturan/hak-akses"} collapsed={collapsed} icon="⚿" />
           </div>
         )}
       </nav>
@@ -305,16 +374,159 @@ export default function Sidebar({
   );
 }
 
-function NavLink({ href, label, active, collapsed, icon }: { href: string; label: string; active: boolean; collapsed: boolean; icon: string }) {
+function NavLink({ href, label, active, collapsed, icon }: { href: string; label: string; active: boolean; collapsed: boolean; icon: IconName }) {
   return (
     <Link
       href={href}
-      className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
+      title={collapsed ? label : undefined}
+      className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${collapsed ? "justify-center" : ""} ${
         active ? "bg-blue-800 text-white shadow-md" : "text-blue-200 hover:bg-white/10 hover:text-white"
       }`}
     >
-      <span className="flex h-6 w-6 shrink-0 items-center justify-center text-base">{icon}</span>
+      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-white/10 text-white">
+        <MenuIcon name={icon} />
+      </span>
       {!collapsed && <span className="min-w-0 flex-1 truncate">{label}</span>}
     </Link>
   );
+}
+
+/**
+ * Ikon garis satu set (gaya Lucide, SVG inline tanpa dependency tambahan):
+ * viewBox 24, stroke currentColor, ketebalan seragam. Simbol mewakili makna
+ * menu supaya tetap dikenali saat sidebar diciutkan.
+ */
+function MenuIcon({ name, small = false }: { name: IconName; small?: boolean }) {
+  const size = small ? 14 : 15;
+  const common = {
+    width: size,
+    height: size,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 2,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true,
+    "data-menu-icon": name,
+  };
+  switch (name) {
+    case "dashboard":
+      return (
+        <svg {...common}>
+          <rect x="3" y="3" width="7" height="9" rx="1" />
+          <rect x="14" y="3" width="7" height="5" rx="1" />
+          <rect x="14" y="12" width="7" height="9" rx="1" />
+          <rect x="3" y="16" width="7" height="5" rx="1" />
+        </svg>
+      );
+    case "megaphone":
+      return (
+        <svg {...common}>
+          <path d="m3 11 18-5v12L3 14v-3z" />
+          <path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" />
+        </svg>
+      );
+    case "trending-up":
+      return (
+        <svg {...common}>
+          <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
+          <polyline points="16 7 22 7 22 13" />
+        </svg>
+      );
+    case "package":
+      return (
+        <svg {...common}>
+          <path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z" />
+          <path d="M12 22V12" />
+          <path d="m3.3 7 8.7 5 8.7-5" />
+        </svg>
+      );
+    case "factory":
+      return (
+        <svg {...common}>
+          <path d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
+          <path d="M17 18h1" />
+          <path d="M12 18h1" />
+          <path d="M7 18h1" />
+        </svg>
+      );
+    case "wallet":
+      return (
+        <svg {...common}>
+          <path d="M21 12V7H5a2 2 0 0 1 0-4h14v4" />
+          <path d="M3 5v14a2 2 0 0 0 2 2h16v-5" />
+          <path d="M18 12a2 2 0 0 0 0 4h4v-4Z" />
+        </svg>
+      );
+    case "users":
+      return (
+        <svg {...common}>
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+        </svg>
+      );
+    case "settings":
+      return (
+        <svg {...common}>
+          <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
+      );
+    case "shield":
+      return (
+        <svg {...common}>
+          <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+        </svg>
+      );
+    case "building":
+      return (
+        <svg {...common}>
+          <rect x="4" y="2" width="16" height="20" rx="2" />
+          <path d="M9 22v-4h6v4" />
+          <path d="M8 6h.01" />
+          <path d="M16 6h.01" />
+          <path d="M12 6h.01" />
+          <path d="M12 10h.01" />
+          <path d="M12 14h.01" />
+          <path d="M16 10h.01" />
+          <path d="M16 14h.01" />
+          <path d="M8 10h.01" />
+          <path d="M8 14h.01" />
+        </svg>
+      );
+    case "check-circle":
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="10" />
+          <path d="m9 12 2 2 4-4" />
+        </svg>
+      );
+    case "scroll":
+      return (
+        <svg {...common}>
+          <path d="M15 12h-5" />
+          <path d="M15 8h-5" />
+          <path d="M19 17V5a2 2 0 0 0-2-2H4" />
+          <path d="M8 21h12a2 2 0 0 0 2-2v-2a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2z" />
+        </svg>
+      );
+    case "user":
+      return (
+        <svg {...common}>
+          <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+          <circle cx="12" cy="7" r="4" />
+        </svg>
+      );
+    case "key":
+      return (
+        <svg {...common}>
+          <circle cx="7.5" cy="15.5" r="5.5" />
+          <path d="m21 2-9.6 9.6" />
+          <path d="m15.5 7.5 3 3L22 7l-3-3" />
+        </svg>
+      );
+  }
 }

@@ -628,3 +628,33 @@ dijalankan dua kali.
   form server action tetap, form lama `mt-2` sudah tidak ada);
   regresi `test-menu-sections-http` 51/51, `test-pengguna` 34/34
   (CLEANUP=1). tsc + build bersih.
+
+## Pengaturan = menu berpanah + simbol menu (2026-12-14)
+
+- Bagian **PENGATURAN** di sidebar tidak lagi label bagian tersendiri
+  yang selalu terbuka: kini satu menu berpanah **Pengaturan** (▸/▾,
+  seluruh baris tombol toggle, klik saat terbuka menutup termasuk saat
+  halaman aktif di dalamnya, pindah halaman me-reset ke default) dengan
+  sub-menu Keamanan, Perusahaan, Approval (lencana jumlah menunggu juga
+  tampil di baris menu saat tertutup), Audit Log, Pengguna
+  (Owner/HRD), dan Hak Akses (Owner/Direktur — sebelumnya blok
+  terpisah, sekalian masuk sub-menu). Tidak ada halaman landing
+  `/pengaturan`, jadi tidak ada item Ringkasan. Visibilitas per role
+  tidak berubah; menu tampil bila ada minimal satu sub-item.
+  Berlaku sidebar desktop + drawer HP (komponen sama).
+- **Simbol menu, bukan singkatan huruf**: Marketing megafon, Sales
+  grafik naik, Purchasing paket, Produksi pabrik, Finansial dompet,
+  HR orang-orang, Pengaturan roda gigi, Dashboard grid — ikon garis
+  satu set gaya Lucide sebagai SVG inline di `Sidebar.tsx` (tanpa
+  dependency baru), simbol putih di ubin warna aksen menu. Sub-menu
+  Pengaturan berikon kecil sejenis (perisai, gedung, centang, gulungan,
+  orang, kunci); sub-menu pilar tetap teks saja supaya tidak ramai.
+  Keadaan diciutkan: simbol di tengah + `title` nama menu.
+- Uji lokal lawan database asli + server `next start -p 3101`:
+  `test-pengaturan-menu-http` 40/40 (baru: toggle Pengaturan, default
+  tertutup di Dashboard, terbuka di halaman pengaturan, sub-menu +
+  simbol lengkap, visibilitas Owner/HRD/Marketing & Sales, collapsed
+  title + justify-center, ubin huruf lama hilang); regresi
+  `test-menu-sections` 33/33, `test-menu-sections-http` 51/51 (angka
+  menu tertutup di Dashboard diperbarui 6 → 7), `test-pengguna` 34/34
+  (CLEANUP=1), `test-keluar-posisi-http` 7/7. tsc + build bersih.
