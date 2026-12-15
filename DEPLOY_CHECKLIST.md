@@ -658,3 +658,89 @@ dijalankan dua kali.
   `test-menu-sections` 33/33, `test-menu-sections-http` 51/51 (angka
   menu tertutup di Dashboard diperbarui 6 → 7), `test-pengguna` 34/34
   (CLEANUP=1), `test-keluar-posisi-http` 7/7. tsc + build bersih.
+
+## Target Omzet Tahunan + Bulanan Berjalan + Tutup Buku (2026-12-15)
+
+Konsep terkunci pemilik (`konsep-target-omzet-tahunan-bulanan.md` di
+workspace goal ERP) dibangun + live dalam satu push, sekalian ganti
+nama tahap lead "kualifikasi" → **Prospek** (keputusan pemilik hari
+yang sama).
+
+- **Input target setahun**: halaman Target & Laporan Penjualan kini
+  grid 12 bulan untuk tahun terpilih (`?tahun=`), tiap bulan New +
+  Eksisting diisi manual, total per bulan + total tahunan sementara
+  (New/Eksisting/total) terhitung saat mengisi. Simpan ke
+  `sales_targets` per bulan (`saveYearTargets`), audit log mencatat
+  total tahunan + bulan berubah, hanya role pengelola modul Target.
+  Bulan lama yang totalnya tercatat tapi pembagian belum diisi
+  (November 2026 Rp20jt, 0/0) TIDAK terhapus saat grid disimpan
+  kosong — total lama dipertahankan sampai pembagiannya diisi.
+  Desember 2026 tetap New Rp5.000.000 + Eksisting Rp20.000.000.
+  Tabel target vs realisasi 12 bulan di halaman yang sama memakai
+  hitungan Distribusi.
+- **Dashboard Distribusi** (`/marketing/tujuh-jurus`): filter
+  **Bulan ini | Tahun ini | Pilih bulan**. Awal: kartu bulan ini
+  (target, realisasi, %, ritme pro-rata hari berjalan) + ringkasan
+  tahun berjalan (target tahunan, realisasi kumulatif, %, sisa
+  target, rata-rata sisa beban per sisa bulan). Tahun ini: tabel
+  12 bulan target vs realisasi + hutang terbawa + status periode.
+  Corong New/Eksisting mengikuti periode terpilih. Kartu statistik
+  tetap lentur di HP (aturan clamp).
+- **Hutang target per kantong** (New dan Eksisting terpisah):
+  hutang = target kumulatif s.d. bulan lalu − realisasi kumulatif
+  s.d. bulan lalu dalam tahun berjalan; negatif tampil sebagai
+  tabungan/kelebihan. Beban bulan = target bulan + hutang. Reset
+  tiap Januari. Bulan lama yang pembagiannya belum diisi masuk
+  hutang total, tetapi hutang per kantong diberi catatan belum
+  termasuk bulan itu. Contoh dokumen terverifikasi di uji:
+  Jan–Mar target Rp75jt realisasi Rp63jt → hutang Rp12jt; April
+  target Rp25jt realisasi Rp30jt → sisa hutang Rp7jt.
+- **Realisasi berdasarkan TANGGAL FAKTUR** (menggantikan aturan F1
+  lama "terkirim dan/atau tertagih"): SO dihitung saat faktur terbit
+  (`receivables.invoice_date`, migrasi 0007 + backfill dari tanggal
+  kirim DO: INV-001 2026-11-25, INV-002 2026-11-28), nilai = jumlah
+  faktur; terkirim belum difakturkan TIDAK dihitung. POS dari
+  tanggal struk, faktur POS didedup. Retur selesai mengurangi bulan
+  retur terjadi (tanggal retur dibuat — belum ada `executed_at`).
+  New vs Eksisting dari transaksi pertama seumur hidup (faktur/POS
+  pertama). Pelanggan Retail baris tersendiri. Angka contoh tetap:
+  November 2026 Rp41.650.000, Desember 2026 Rp0.
+- **Tutup Buku** (cut-off MANUAL, tidak ada kunci otomatis): modul
+  baru Finansial → **Tutup Buku** (`/finansial/tutup-buku`, sub-menu
+  bersimbol gembok), tabel `period_closings` (migrasi manual
+  `drizzle/0007_tutup-bulan.sql`, terverifikasi di Neon). Daftar
+  12 bulan + status + siapa menutup/kapan + alasan buka kembali.
+  Tutup Bulan hanya Owner/Finance & Akuntansi, dengan layar
+  konfirmasi angka final; buka kembali hanya Owner + wajib alasan;
+  keduanya audit log. Bulan terkunci menolak di server: faktur dari
+  pengiriman (`confirmDelivery`), penjualan POS, jurnal manual,
+  retur penjualan/pembelian, dan semua jurnal lewat `postJournal` —
+  dengan pesan jelas yang tampil di halaman Pengiriman/Jurnal.
+  Pengingat "bulan lalu belum ditutup" di dashboard + Distribusi;
+  status bulan + tautan Tutup Buku di Distribusi.
+  RBAC modul Tutup Buku: Owner penuh, Direktur approve, Manajer
+  lihat, Finance & Akuntansi kelola, HRD/Marketing & Sales/
+  Produksi & Gudang/Staff none (matriks 36 modul × 8 role = 288).
+  Role none tidak melihat menu; halaman langsung tetap bisa dibuka
+  untuk melihat status tanpa tombol (pola lama aplikasi).
+- **Nama tahap Prospek**: nilai tersimpan tetap `kualifikasi`
+  (tanpa migrasi data, tidak ada lead kehilangan tahap), tampilan
+  dipetakan lewat `STAGE_LABELS` di `catalog.ts` — dropdown tahap,
+  filter, badge, tab Pipeline, OmniChat, catatan corong Distribusi
+  ("Warm = tahap Prospek"), audit log. Label kapital rapi:
+  Baru, Prospek, Penawaran, Negosiasi, Menang, Kalah. Corong Warm
+  tetap menghitung tahap yang sama.
+- Uji lokal lawan database asli + server `next start -p 3101`,
+  tsc + build bersih: `test-target-omzet` 32/32 (baru: contoh
+  hutang dokumen, tanggal faktur, retur, tutup/buka + pagar jurnal
+  + role ditolak), `test-target-omzet-http` 27/27 (baru: tiga
+  filter, grid + Desember utuh, visibilitas Tutup Buku per role,
+  tutup/buka lewat action, banner, label Prospek). Regresi:
+  `test-tujuh-jurus` 67/67 (ekspektasi disesuaikan aturan tanggal
+  faktur), `test-f1-f4` 32/32, `test-menu-sections` 33/33,
+  `test-menu-sections-http` 51/51 (sub-menu Finansial +Tutup Buku;
+  pola HTML sub-menu disesuaikan bungkus span ikon),
+  `test-pengguna` 34/34, `test-pos-retail` 33/33,
+  `test-tujuh-jurus-http` 31/31, `test-pengaturan-menu-http` 40/40,
+  `test-pipeline-http` 24/24. Cleanup terverifikasi: target
+  Nov/Des utuh, tidak ada target 2099, `period_closings` kosong.

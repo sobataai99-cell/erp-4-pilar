@@ -4,7 +4,7 @@ import Link from "next/link";
 import { loadLeads, loadQuotations, loadSalesOrders, dateInJakarta, fmtDate, type LeadSortKey, type SortDir } from "@/lib/data";
 import { hasDb } from "@/db";
 import { canManage } from "@/lib/rbac";
-import { LEAD_STAGES, LEAD_SOURCES } from "@/lib/catalog";
+import { LEAD_STAGES, LEAD_SOURCES, stageLabel } from "@/lib/catalog";
 import { createLead, updateLeadStage, convertLeadToCustomer } from "@/app/actions";
 import { waLink, handleLink, cleanHandle, channelOfSource } from "@/lib/kontak";
 import StageSelect from "./StageSelect";
@@ -276,7 +276,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
             <select name="tahap" defaultValue={tahap} className={inputCls}>
               <option value="semua">Semua tahap</option>
               {LEAD_STAGES.map((s) => (
-                <option key={s} value={s}>{s}</option>
+                <option key={s} value={s}>{stageLabel(s)}</option>
               ))}
             </select>
           </Field>

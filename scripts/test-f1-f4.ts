@@ -3,8 +3,8 @@
  * Server harus sudah jalan:  npm run build && npx next start -p 3100
  * Jalankan:  npx tsx --env-file=.env.local scripts/test-f1-f4.ts
  *
- * F1 — realisasi hanya dari yang sudah terkirim dan/atau sudah tertagih
- *   (data hidup Des 2026 = Rp0, Nov 2026 = Rp41.650.000).
+ * F1 (disesuaikan 2026-12-15) — realisasi dari TANGGAL FAKTUR terbit
+ *   (data hidup Des 2026 = Rp0, Nov 2026 = Rp41.650.000 dari invoice_date).
  * F4 — poin member dari faktur SO yang terbit (bukan dari SO "baru"):
  *   data hidup MBR-001/002/003 cocok dengan faktur; ujung-ke-ujung:
  *   SO uji + DO dikonfirmasi lewat action confirmDelivery (RSC) →
@@ -17,7 +17,7 @@
 import { neon } from "@neondatabase/serverless";
 import crypto from "node:crypto";
 import { readFileSync, existsSync } from "node:fs";
-import { loadLeads, loadCustomers, loadSalesOrders, loadPosSales, loadQuotations, loadCampaigns, loadTargets, loadDeliveries, loadReceivables } from "../src/lib/data";
+import { loadLeads, loadCustomers, loadSalesOrders, loadPosSales, loadQuotations, loadCampaigns, loadTargets, loadReceivables, loadSalesReturns } from "../src/lib/data";
 import { getMemberData } from "../src/app/actions-member";
 import { computeTujuhJurus } from "../src/lib/tujuh-jurus";
 import { executeSalesReturn } from "../src/lib/returns";
@@ -65,17 +65,17 @@ function findActionId(): string {
 
 async function main() {
   // ── 1) F1 — data hidup ───────────────────────────────────────────────
-  console.log("1) F1 — realisasi dari data hidup");
-  const [leads, customers, salesOrders, posSales, quotations, campaigns, targets, memberData, deliveries, receivables] = await Promise.all([
-    loadLeads(), loadCustomers(), loadSalesOrders(), loadPosSales(), loadQuotations(), loadCampaigns(), loadTargets(), getMemberData(), loadDeliveries(), loadReceivables(),
+  console.log("1) Realisasi tanggal faktur — data hidup");
+  const [leads, customers, salesOrders, posSales, quotations, campaigns, targets, memberData, receivables, salesReturns] = await Promise.all([
+    loadLeads(), loadCustomers(), loadSalesOrders(), loadPosSales(), loadQuotations(), loadCampaigns(), loadTargets(), getMemberData(), loadReceivables(), loadSalesReturns(),
   ]);
-  const dDes = computeTujuhJurus({ leads, customers, salesOrders, posSales, quotations, campaigns, targets, members: memberData.members, vouchers: memberData.vouchers, deliveries, receivables, period: "2026-12" });
-  check("realisasi Des 2026 Rp0 (SO-002 belum terkirim/ditagih)", dDes.monthActual === 0 && dDes.monthNewActual === 0 && dDes.monthExistingActual === 0, `dapat ${dDes.monthActual} / New ${dDes.monthNewActual} / Eks ${dDes.monthExistingActual}`);
+  const dDes = computeTujuhJurus({ leads, customers, salesOrders, posSales, quotations, campaigns, targets, members: memberData.members, vouchers: memberData.vouchers, receivables, salesReturns, period: "2026-12" });
+  check("realisasi Des 2026 Rp0 (belum ada faktur Desember)", dDes.monthActual === 0 && dDes.monthNewActual === 0 && dDes.monthExistingActual === 0, `dapat ${dDes.monthActual} / New ${dDes.monthNewActual} / Eks ${dDes.monthExistingActual}`);
   check("pencapaian Des 0% dari target Rp25.000.000", dDes.monthTarget === 25000000 && dDes.monthPct === 0, `dapat ${dDes.monthPct}%`);
-  const dNov = computeTujuhJurus({ leads, customers, salesOrders, posSales, quotations, campaigns, targets, members: memberData.members, vouchers: memberData.vouchers, deliveries, receivables, period: "2026-11" });
+  const dNov = computeTujuhJurus({ leads, customers, salesOrders, posSales, quotations, campaigns, targets, members: memberData.members, vouchers: memberData.vouchers, receivables, salesReturns, period: "2026-11" });
   check("realisasi Nov 2026 Rp41.650.000 (SO-001 19 meja + SO-003)", dNov.monthActual === 41650000, `dapat Rp${dNov.monthActual}`);
   check("realisasi New Nov Rp41.650.000, Eksisting Rp0", dNov.monthNewActual === 41650000 && dNov.monthExistingActual === 0, `dapat New ${dNov.monthNewActual} Eks ${dNov.monthExistingActual}`);
-  check("pembeli 2 (hanya yang sudah terkirim/ditagih)", dDes.eksisting.buyers === 2, `dapat ${dDes.eksisting.buyers}`);
+  check("pembeli 2 (hanya yang sudah difakturkan)", dDes.eksisting.buyers === 2, `dapat ${dDes.eksisting.buyers}`);
 
   // ── 2) F4 — member data hidup cocok dengan faktur ─────────────────────
   console.log("2) F4 — member contoh cocok dengan faktur yang terbit");

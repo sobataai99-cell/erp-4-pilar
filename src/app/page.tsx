@@ -17,12 +17,14 @@ import {
 } from "@/lib/data";
 import { INTEGRATION_FLOWS, PILLARS } from "@/lib/catalog";
 import { PILLAR_ROUTES, PILLAR_STYLE } from "@/lib/menu";
+import { loadPeriodClosings, periodLabel, addMonths } from "@/lib/periods";
+import { dateInJakarta } from "@/lib/data";
 import { hasDb } from "@/db";
 import { Card, CardHeader, PageHeader, Stat, StatusBadge, NoDbNote } from "@/components/ui";
 
 export default async function DashboardPage() {
   await connection();
-  const [leads, sos, stock, ar, ap, cash, leave, attendance, wos, journals, deliveries] = await Promise.all([
+  const [leads, sos, stock, ar, ap, cash, leave, attendance, wos, journals, deliveries, closings] = await Promise.all([
     loadLeads(),
     loadSalesOrders(),
     loadStock(),
@@ -34,7 +36,10 @@ export default async function DashboardPage() {
     loadWorkOrders(),
     loadJournals(),
     loadDeliveries(),
+    loadPeriodClosings(),
   ]);
+  const prevPeriod = addMonths(dateInJakarta(new Date()).slice(0, 7), -1);
+  const prevNotClosed = closings.find((c) => c.period === prevPeriod)?.status !== "terkunci";
   const pl = profitLoss(journals);
 
   const omzet = sos.reduce((s, so) => s + so.total, 0);
@@ -71,6 +76,16 @@ export default async function DashboardPage() {
         sub="Ringkasan keadaan perusahaan hari ini. Setiap angka dihitung dari data transaksi — klik angkanya untuk melihat rinciannya."
       />
       {!hasDb && <NoDbNote />}
+      {prevNotClosed && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3">
+          <p className="text-sm font-semibold text-amber-900">
+            {periodLabel(prevPeriod)} belum ditutup — angka bulan lalu masih bisa berubah bila ada input terlambat.
+          </p>
+          <Link href="/finansial/tutup-buku" className="text-sm font-bold text-amber-900 underline">
+            Tutup buku →
+          </Link>
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Total penjualan (SO)" value={rp(omzet)} sub={`${sos.length} sales order`} variant="blue" />

@@ -19,7 +19,7 @@ import { neon } from "@neondatabase/serverless";
 import crypto from "node:crypto";
 import { readFileSync, existsSync } from "node:fs";
 import { computeTujuhJurus } from "../src/lib/tujuh-jurus";
-import { loadLeads, loadCustomers, loadSalesOrders, loadPosSales, loadQuotations, loadCampaigns, loadTargets, loadDeliveries, loadReceivables } from "../src/lib/data";
+import { loadLeads, loadCustomers, loadSalesOrders, loadPosSales, loadQuotations, loadCampaigns, loadTargets, loadReceivables, loadSalesReturns } from "../src/lib/data";
 import { getMemberData } from "../src/app/actions-member";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3100";
@@ -145,10 +145,10 @@ async function main() {
     check("1 mutasi stok keluar tercatat", moves.length === 1 && Number(moves[0].qty) === QTY, JSON.stringify(moves));
 
     // ── 4) Dashboard menghitungnya di bucket Retail ──────────────────────
-    const [leads, customers, salesOrders, posSales, quotations, campaigns, targets, memberData, deliveries, receivables] = await Promise.all([
-      loadLeads(), loadCustomers(), loadSalesOrders(), loadPosSales(), loadQuotations(), loadCampaigns(), loadTargets(), getMemberData(), loadDeliveries(), loadReceivables(),
+    const [leads, customers, salesOrders, posSales, quotations, campaigns, targets, memberData, receivables, salesReturns] = await Promise.all([
+      loadLeads(), loadCustomers(), loadSalesOrders(), loadPosSales(), loadQuotations(), loadCampaigns(), loadTargets(), getMemberData(), loadReceivables(), loadSalesReturns(),
     ]);
-    const d = computeTujuhJurus({ leads, customers, salesOrders, posSales, quotations, campaigns, targets, members: memberData.members, vouchers: memberData.vouchers, deliveries, receivables, period });
+    const d = computeTujuhJurus({ leads, customers, salesOrders, posSales, quotations, campaigns, targets, members: memberData.members, vouchers: memberData.vouchers, receivables, salesReturns, period });
     check("dashboard: Retail 1 struk sebesar total penjualan", d.eksisting.retail.count === 1 && d.eksisting.retail.revenue === saleTotal, `dapat ${d.eksisting.retail.count} / Rp${d.eksisting.retail.revenue}`);
     check("dashboard: jumlah pembeli tetap 2 (Retail bukan orang; F1: hanya penjualan nyata)", d.eksisting.buyers === 2, `dapat ${d.eksisting.buyers}`);
     check("dashboard: realisasi Retail bulan ini = total penjualan", d.monthRetailActual === saleTotal, `dapat ${d.monthRetailActual}`);

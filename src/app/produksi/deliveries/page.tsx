@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { redirect } from "next/navigation";
 import { loadDeliveries, loadSalesOrders } from "@/lib/data";
 import { hasDb } from "@/db";
 import { canManage } from "@/lib/rbac";
@@ -12,11 +13,13 @@ async function create(formData: FormData) {
 
 async function confirm(formData: FormData) {
   "use server";
-  await confirmDelivery(String(formData.get("deliveryId")));
+  const r = await confirmDelivery(String(formData.get("deliveryId")));
+  redirect(`/produksi/deliveries?pesan=${r.ok ? "ok" : "gagal"}&detail=${encodeURIComponent(r.message)}`);
 }
 
-export default async function DeliveriesPage() {
+export default async function DeliveriesPage({ searchParams }: { searchParams: Promise<{ pesan?: string; detail?: string }> }) {
   await connection();
+  const params = await searchParams;
   const [deliveries, sos, canEdit] = await Promise.all([
     loadDeliveries(),
     loadSalesOrders(),
@@ -27,6 +30,12 @@ export default async function DeliveriesPage() {
     <div>
       <PageHeader title="Pengiriman & Distribusi" sub="Antar barang ke pelanggan. Saat pelanggan menerima, stok berkurang, faktur + piutang terbit, dan jurnal penjualan & HPP terbentuk otomatis — Sales Order ikut selesai." />
       {!hasDb && <NoDbNote />}
+      {params.pesan === "ok" && (
+        <div className="mb-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{params.detail ?? "Berhasil."}</div>
+      )}
+      {params.pesan === "gagal" && (
+        <div className="mb-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{params.detail ?? "Gagal."}</div>
+      )}
       <Card>
         <CardHeader title="Semua pengiriman" sub={`${deliveries.length} pengiriman tercatat.`} />
         <TableWrap>

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { loadLeads, dateInJakarta, fmtDate, rp, type Lead } from "@/lib/data";
 import { hasDb } from "@/db";
 import { CHANNEL_LABEL, CHANNEL_TABS, channelOfSource, contactButtons, type Channel } from "@/lib/kontak";
+import { stageLabel } from "@/lib/catalog";
 import { Card, CardHeader, PageHeader, Stat, StatusBadge, Money, Empty, NoDbNote } from "@/components/ui";
 
 type SearchParams = { channel?: string; lead?: string; pesan?: string; detail?: string };
@@ -133,7 +134,7 @@ export default async function OmniChatPage({ searchParams }: { searchParams: Pro
                 action={<StatusBadge status={selected.stage} />}
               />
               <DetailRow label="Sumber">{selected.source}</DetailRow>
-              <DetailRow label="Tahap">{selected.stage}</DetailRow>
+              <DetailRow label="Tahap">{stageLabel(selected.stage)}</DetailRow>
               <DetailRow label="Perkiraan nilai">{rp(selected.value)}</DetailRow>
               <DetailRow label="Tanggal lead">{selected.createdAt ? fmtDate(dateInJakarta(selected.createdAt)) : "—"}</DetailRow>
               <DetailRow label="No. WA / Telepon">{selected.phone || "—"}</DetailRow>

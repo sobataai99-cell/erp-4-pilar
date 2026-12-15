@@ -27,7 +27,8 @@ type IconName =
   | "check-circle"
   | "scroll"
   | "user"
-  | "key";
+  | "key"
+  | "lock";
 
 /** Simbol tiap menu utama (aturan 2026-12-14: simbol, bukan singkatan huruf). */
 const PILLAR_ICONS: Record<PillarId, IconName> = {
@@ -47,6 +48,11 @@ const PENGATURAN_ICONS: Record<string, IconName> = {
   "/pengaturan/audit-log": "scroll",
   "/pengaturan/pengguna": "user",
   "/pengaturan/hak-akses": "key",
+};
+
+/** Simbol kecil sub-menu pilar tertentu (yang lain teks saja agar tidak ramai). */
+const MODULE_ICONS: Record<string, IconName> = {
+  "Tutup Buku": "lock",
 };
 
 export default function Sidebar({
@@ -205,11 +211,16 @@ export default function Sidebar({
                       key={m.href}
                       href={m.href}
                       onClick={() => setMobileOpen(false)}
-                      className={`block rounded-lg px-3 py-2 text-[13px] leading-snug transition ${
+                      className={`flex items-center gap-2 rounded-lg px-3 py-2 text-[13px] leading-snug transition ${
                         pathname === m.href ? "bg-white/15 font-semibold text-white" : "text-blue-300/80 hover:bg-white/10 hover:text-white"
                       }`}
                     >
-                      {m.name}
+                      {MODULE_ICONS[m.name] && (
+                        <span className="shrink-0 opacity-80">
+                          <MenuIcon name={MODULE_ICONS[m.name]} small />
+                        </span>
+                      )}
+                      <span className="min-w-0 flex-1 truncate">{m.name}</span>
                     </Link>
                   ))}
                 </div>
@@ -526,6 +537,13 @@ function MenuIcon({ name, small = false }: { name: IconName; small?: boolean }) 
           <circle cx="7.5" cy="15.5" r="5.5" />
           <path d="m21 2-9.6 9.6" />
           <path d="m15.5 7.5 3 3L22 7l-3-3" />
+        </svg>
+      );
+    case "lock":
+      return (
+        <svg {...common}>
+          <rect x="3" y="11" width="18" height="11" rx="2" />
+          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
         </svg>
       );
   }

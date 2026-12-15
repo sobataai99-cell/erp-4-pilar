@@ -9,6 +9,7 @@
  * pesan gagal.
  */
 import { useEffect, useRef, useState, useTransition } from "react";
+import { stageLabel } from "@/lib/catalog";
 
 export default function StageSelect({
   leadId,
@@ -64,7 +65,7 @@ export default function StageSelect({
       >
         {stages.map((s) => (
           <option key={s} value={s}>
-            {s}
+            {stageLabel(s)}
           </option>
         ))}
       </select>

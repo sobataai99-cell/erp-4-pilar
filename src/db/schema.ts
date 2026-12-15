@@ -541,6 +541,13 @@ export const receivables = pgTable("receivables", {
   dpp: integer("dpp").notNull().default(0),
   /** PPn 11% dari DPP kena pajak. */
   ppn: integer("ppn").notNull().default(0),
+  /**
+   * Tanggal faktur terbit (YYYY-MM-DD) — dasar realisasi target omzet
+   * (keputusan 2026-12-15: transaksi dihitung dari tanggal faktur).
+   * Beda dari created_at (waktu baris diinput); data lama di-backfill
+   * dari tanggal kirim nyata DO (migrasi 0007).
+   */
+  invoiceDate: text("invoice_date").notNull().default(""),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -1138,3 +1145,31 @@ export const taxInputs = pgTable("tax_inputs", {
   date: text("date").notNull().default(""),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
+
+// ── Tutup Buku: status periode (cut-off manual, konsep 2026-12-15) ─────
+// Bulan tetap terbuka sampai ditutup manual di Finansial → Tutup Buku.
+// Bulan terkunci menolak transaksi/jurnal bertanggal bulan itu di server.
+// Tidak ada kunci otomatis (admin bisa tidak real-time).
+export const periodClosings = pgTable(
+  "period_closings",
+  {
+    id: serial("id").primaryKey(),
+    companyId: integer("company_id")
+      .notNull()
+      .references(() => companies.id),
+    /** Periode "YYYY-MM". */
+    period: text("period").notNull(),
+    status: text("status", { enum: ["terbuka", "terkunci"] })
+      .notNull()
+      .default("terbuka"),
+    closedBy: text("closed_by").notNull().default(""),
+    closedAt: timestamp("closed_at"),
+    reopenedBy: text("reopened_by").notNull().default(""),
+    reopenedAt: timestamp("reopened_at"),
+    /** Alasan buka kembali (wajib diisi Owner). */
+    reopenReason: text("reopen_reason").notNull().default(""),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (t) => [unique("period_closings_company_period_unique").on(t.companyId, t.period)],
+);

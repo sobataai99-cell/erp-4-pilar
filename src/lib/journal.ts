@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
+import { lockedPeriodError } from "./periods";
 
 /**
  * Pembukuan jurnal double-entry.
@@ -22,6 +23,9 @@ export async function postJournal(input: {
   lines: JournalLineInput[];
 }): Promise<{ ok: boolean; error?: string }> {
   if (!db) return { ok: false, error: "Database belum terhubung" };
+  // Tutup buku: jurnal bertanggal bulan terkunci ditolak (cut-off manual).
+  const lockError = await lockedPeriodError(input.date);
+  if (lockError) return { ok: false, error: lockError };
   const debit = input.lines.reduce((s, l) => s + (l.debit ?? 0), 0);
   const kredit = input.lines.reduce((s, l) => s + (l.kredit ?? 0), 0);
   if (debit <= 0 || debit !== kredit) {

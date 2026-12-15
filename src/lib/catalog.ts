@@ -11,6 +11,26 @@ export type Level = "none" | "lihat" | "kelola" | "approve" | "penuh";
 /** Tahap pipeline penjualan (enum leads.stage). */
 export const LEAD_STAGES = ["baru", "kualifikasi", "penawaran", "negosiasi", "menang", "kalah"] as const;
 
+/**
+ * Nama tampilan tahap lead (keputusan pemilik 2026-12-15): tahap
+ * "kualifikasi" ditampilkan sebagai "Prospek" karena istilah kualifikasi
+ * terasa terlalu teknis. Nilai tersimpan TIDAK berubah — tahap yang sama,
+ * tetap dihitung Warm di pipeline/Distribusi Target Omzet.
+ */
+export const STAGE_LABELS: Record<string, string> = {
+  baru: "Baru",
+  kualifikasi: "Prospek",
+  penawaran: "Penawaran",
+  negosiasi: "Negosiasi",
+  menang: "Menang",
+  kalah: "Kalah",
+};
+
+/** Label tampilan tahap lead; nilai tak dikenal ditampilkan apa adanya. */
+export function stageLabel(stage: string): string {
+  return STAGE_LABELS[stage] ?? stage;
+}
+
 /** Sumber lead (dipakai di form tambah lead). */
 export const LEAD_SOURCES = ["WhatsApp", "Instagram", "Facebook", "TikTok", "Referral", "Walk-in", "Marketplace", "Pameran", "Lainnya"];
 
@@ -30,7 +50,7 @@ export const CATALOG_MODULES: CatalogModule[] = [
       "Satu pintu masuk semua calon customer: dari iklan, referral, walk-in, sampai marketplace — tercatat, tidak tercecer di chat pribadi.",
     workflow: [
       "Tangkap lead dari semua channel",
-      "Kualifikasi: kebutuhan, budget, urgensi",
+      "Prospek: kebutuhan, budget, urgensi",
       "Follow-up terjadwal dengan pengingat",
       "Konversi menjadi customer atau arsip dengan alasan",
     ],
@@ -369,6 +389,19 @@ export const CATALOG_MODULES: CatalogModule[] = [
       "Rekap bulanan: PPn Keluaran − PPn Masukan = yang harus dibayar",
     ],
     outputs: "Daftar faktur pajak siap lapor; rekap PPn menjadi dasar SPT Masa.",
+  },
+  {
+    pillar: "finansial",
+    name: "Tutup Buku",
+    description:
+      "Cut-off manual per bulan: bulan tetap terbuka sampai ditutup Owner/Finance. Bulan terkunci menolak transaksi dan jurnal bertanggal bulan itu, supaya angka final tidak berubah lagi.",
+    workflow: [
+      "Pastikan semua transaksi bulan itu sudah diinput (admin boleh tidak real-time)",
+      "Lihat angka final bulan itu: target vs realisasi omzet",
+      "Tekan Tutup Bulan — bulan terkunci untuk transaksi baru",
+      "Buka kembali hanya oleh Owner, wajib alasan, tercatat di audit log",
+    ],
+    outputs: "Status periode terkunci menjadi pagar jurnal akuntansi dan realisasi target omzet — satu pintu, angka berhenti di titik yang sama.",
   },
 {
     pillar: "hr",

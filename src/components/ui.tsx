@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { rp } from "@/lib/data";
+import { STAGE_LABELS } from "@/lib/catalog";
 
 /** Komponen UI bersama — minimalis, kartu putih, sudut lembut. */
 
@@ -132,7 +133,8 @@ export function StatusBadge({ status }: { status: string }) {
     cuti: "violet",
     dibayar: "emerald",
   };
-  return <Badge tone={map[status] ?? "stone"}>{status.replaceAll("_", " ")}</Badge>;
+  // Tahap lead ditampilkan dengan nama tampilannya (kualifikasi → Prospek).
+  return <Badge tone={map[status] ?? "stone"}>{STAGE_LABELS[status] ?? status.replaceAll("_", " ")}</Badge>;
 }
 
 export function Empty({ text }: { text: string }) {

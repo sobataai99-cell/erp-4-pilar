@@ -55,6 +55,7 @@ const EXPECTED_OWNER: [string, string][] = [
   ["finansial", "Aset Tetap & Penyusutan"],
   ["finansial", "Laporan Keuangan"],
   ["finansial", "Pajak & Faktur Pajak"],
+  ["finansial", "Tutup Buku"],
   ["hr", "Data Karyawan & Struktur Organisasi"],
   ["hr", "Rekrutmen & Onboarding"],
   ["hr", "Absensi, Shift & Cuti"],
@@ -76,7 +77,7 @@ const EXPECTED_JOKO: [string, string][] = [
   ...EXPECTED_OWNER.slice(11, 19),
 ];
 
-const EXPECTED_RINA: [string, string][] = EXPECTED_OWNER.slice(28);
+const EXPECTED_RINA: [string, string][] = EXPECTED_OWNER.slice(29);
 
 function decode(html: string): string {
   return html
@@ -217,7 +218,7 @@ async function main() {
         (leadsText.match(/aria-expanded="true"/g) ?? []).length === 1 &&
         leadsText.includes('href="/marketing"') &&
         leadsText.includes(">Ringkasan</a>") &&
-        leadsText.indexOf(">Ringkasan</a>") < leadsText.indexOf(">Lead & Pipeline</a>"),
+        leadsText.indexOf(">Ringkasan</a>") < leadsText.indexOf(">Lead & Pipeline</span>"),
     );
     const suppliersPage = await get("/produksi/suppliers", cookie(sessions.owner));
     const suppliersText = decode(suppliersPage.text);
@@ -227,7 +228,7 @@ async function main() {
         (suppliersText.match(/aria-expanded="true"/g) ?? []).length === 1 &&
         suppliersText.includes('href="/purchasing"') &&
         suppliersText.includes(">Ringkasan</a>") &&
-        suppliersText.indexOf(">Ringkasan</a>") < suppliersText.indexOf(">Supplier & Purchasing</a>"),
+        suppliersText.indexOf(">Ringkasan</a>") < suppliersText.indexOf(">Supplier & Purchasing</span>"),
     );
 
     console.log("5) Halaman arahan");
@@ -236,8 +237,8 @@ async function main() {
       ["/sales", EXPECTED_OWNER.slice(4, 11).map(([, name]) => name)],
       ["/purchasing", ["Supplier & Purchasing", "Retur Pembelian"]],
       ["/produksi", EXPECTED_OWNER.slice(13, 19).map(([, name]) => name)],
-      ["/finansial", EXPECTED_OWNER.slice(19, 28).map(([, name]) => name)],
-      ["/hr", EXPECTED_OWNER.slice(28).map(([, name]) => name)],
+      ["/finansial", EXPECTED_OWNER.slice(19, 29).map(([, name]) => name)],
+      ["/hr", EXPECTED_OWNER.slice(29).map(([, name]) => name)],
     ];
     for (const [path, expected] of landings) {
       const res = await get(path, cookie(sessions.owner));
@@ -249,7 +250,7 @@ async function main() {
         (landingText.match(/aria-expanded="true"/g) ?? []).length === 1 &&
           landingText.includes(`href="${path}"`) &&
           landingText.includes(">Ringkasan</a>") &&
-          landingText.indexOf(">Ringkasan</a>") < landingText.indexOf(`>${expected[0]}</a>`),
+          landingText.indexOf(">Ringkasan</a>") < landingText.indexOf(`>${expected[0]}</span>`),
       );
     }
 
@@ -266,13 +267,13 @@ async function main() {
       ...EXPECTED_OWNER.slice(4, 11).map(([, name]) => [name, "Sales"] as [string, string]),
       ...EXPECTED_OWNER.slice(11, 13).map(([, name]) => [name, "Purchasing"] as [string, string]),
       ...EXPECTED_OWNER.slice(13, 19).map(([, name]) => [name, "Produksi"] as [string, string]),
-      ...EXPECTED_OWNER.slice(19, 28).map(([, name]) => [name, "Finansial"] as [string, string]),
-      ...EXPECTED_OWNER.slice(28).map(([, name]) => [name, "HR"] as [string, string]),
+      ...EXPECTED_OWNER.slice(19, 29).map(([, name]) => [name, "Finansial"] as [string, string]),
+      ...EXPECTED_OWNER.slice(29).map(([, name]) => [name, "HR"] as [string, string]),
       ["Pengguna", "HR"],
     ];
     check("matriks 200", access.status === 200, `status ${access.status}`);
     check(
-      "matriks lengkap 35 modul unik dengan label menu baru",
+      "matriks lengkap 36 modul unik dengan label menu baru (termasuk Tutup Buku)",
       JSON.stringify(rows) === JSON.stringify(expectedRows),
       rows.map(([name, section]) => `${section}:${name}`).join(" | "),
     );

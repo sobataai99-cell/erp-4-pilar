@@ -55,6 +55,7 @@ const EXPECTED: Record<PillarId, string[]> = {
     "Aset Tetap & Penyusutan",
     "Laporan Keuangan",
     "Pajak & Faktur Pajak",
+    "Tutup Buku",
   ],
   hr: [
     "Data Karyawan & Struktur Organisasi",

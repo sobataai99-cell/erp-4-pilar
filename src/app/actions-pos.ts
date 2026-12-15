@@ -21,6 +21,7 @@ import { requestApproval } from "@/lib/approvals";
 import { postJournal, nextJournalId, nextDocId } from "@/lib/journal";
 import { currentActor } from "@/lib/auth";
 import { todayStr, RETAIL_CUSTOMER_ID } from "@/lib/data";
+import { lockedPeriodError } from "@/lib/periods";
 
 // ── Server Actions POS (Tahap 2, Paket 2 + Paket 4) ─────────────────────
 // Kasir toko: buka/tutup shift, jual (member + voucher + poin + PPn),
@@ -332,6 +333,9 @@ export async function previewPosSale(input: PosSaleInput): Promise<SalePreview> 
 export async function createPosSale(input: PosSaleInput): Promise<PosSaleResult> {
   if (!db) return { ok: false, error: "Database belum terhubung" };
   const today = todayStr();
+  // Tutup buku: penjualan kasir bertanggal bulan terkunci ditolak.
+  const lockError = await lockedPeriodError(today);
+  if (lockError) return { ok: false, error: lockError };
   const actor = await currentActor();
 
   // 1) Hitung harga + diskon + PPn (server, bukan dari layar kasir).
@@ -449,6 +453,7 @@ export async function createPosSale(input: PosSaleInput): Promise<PosSaleResult>
       status: "lunas",
       dpp: c.dpp,
       ppn: c.ppn,
+      invoiceDate: today,
     });
   }
 

@@ -16,8 +16,9 @@ import { updateCustomer as updateCustomerLib } from "@/lib/customers";
 import { calcPpn, issueTaxInvoice } from "@/lib/tax";
 import { requestApproval, hasApproved } from "@/lib/approvals";
 import { COA_GROUPS } from "@/lib/coa";
-import { LEAD_SOURCES, LEAD_STAGES, type PillarId } from "@/lib/catalog";
+import { LEAD_SOURCES, LEAD_STAGES, stageLabel, type PillarId } from "@/lib/catalog";
 import { todayStr } from "@/lib/data";
+import { lockedPeriodError } from "@/lib/periods";
 
 
 function num(v: FormDataEntryValue | null, fallback = 0): number {
@@ -152,7 +153,7 @@ export async function updateLeadStage(leadId: string, stage: string): Promise<vo
     .update(schema.leads)
     .set({ stage: stage as "baru" | "kualifikasi" | "penawaran" | "negosiasi" | "menang" | "kalah" })
     .where(eq(schema.leads.id, leadId));
-  await logAudit(await currentActor(), `Lead ${leadId} pindah tahap`, `Tahap: ${stage}.`);
+  await logAudit(await currentActor(), `Lead ${leadId} pindah tahap`, `Tahap: ${stageLabel(stage)}.`);
   revalidatePath("/marketing/leads");
   revalidatePath("/marketing/pipeline");
   revalidatePath("/");
@@ -783,14 +784,18 @@ export async function createDelivery(salesOrderId: string): Promise<void> {
  * Konfirmasi kirim diterima: barang keluar stok, faktur + piutang terbentuk,
  * jurnal otomatis (Dr Piutang / Cr Penjualan; Dr HPP / Cr Persediaan Jadi).
  */
-export async function confirmDelivery(doId: string): Promise<void> {
-  if (!db) return;
+export async function confirmDelivery(doId: string): Promise<{ ok: boolean; message: string }> {
+  if (!db) return { ok: false, message: "Database belum terhubung." };
+  // Tutup buku: faktur terbit hari ini — bila bulan ini terkunci, tolak
+  // sebelum stok bergerak (jurnalnya juga dijaga di postJournal).
+  const lockError = await lockedPeriodError(todayStr());
+  if (lockError) return { ok: false, message: lockError };
   const dos = await db.select().from(schema.deliveries).where(eq(schema.deliveries.id, doId));
-  if (dos.length === 0) return;
+  if (dos.length === 0) return { ok: false, message: `Pengiriman ${doId} tidak ditemukan.` };
   const d = dos[0];
-  if (d.status === "diterima") return;
+  if (d.status === "diterima") return { ok: false, message: `Pengiriman ${doId} sudah diterima sebelumnya.` };
   const sos = await db.select().from(schema.salesOrders).where(eq(schema.salesOrders.id, d.salesOrderId));
-  if (sos.length === 0) return;
+  if (sos.length === 0) return { ok: false, message: `Sales Order ${d.salesOrderId} tidak ditemukan.` };
   const so = sos[0];
   const items = await db.select().from(schema.salesOrderItems).where(eq(schema.salesOrderItems.salesOrderId, so.id));
   const products = await db.select().from(schema.products);
@@ -798,7 +803,7 @@ export async function confirmDelivery(doId: string): Promise<void> {
   let hpp = 0;
   for (const it of items) {
     const r = await adjustStock(it.productId, -it.qty, "DO", doId, `Pengiriman ${doId}`);
-    if (!r.ok) return;
+    if (!r.ok) return { ok: false, message: r.error ?? "Stok tidak cukup untuk pengiriman ini." };
     hpp += it.qty * costOf(it.productId);
   }
   // DPP + PPn disalin dari SO (data lama sebelum Tahap 2: dpp = total, ppn = 0).
@@ -820,7 +825,7 @@ export async function confirmDelivery(doId: string): Promise<void> {
       { accountCode: "1302", kredit: hpp },
     ],
   });
-  if (!j.ok) return;
+  if (!j.ok) return { ok: false, message: j.error ?? "Jurnal faktur gagal dibuat." };
   const invRows = await db.select({ id: schema.receivables.id }).from(schema.receivables);
   const invId = await nextDocId("INV", invRows.map((r) => r.id));
   const due = new Date();
@@ -836,6 +841,7 @@ export async function confirmDelivery(doId: string): Promise<void> {
     paid: 0,
     dueDate: due.toISOString().slice(0, 10),
     status: "belum_lunas",
+    invoiceDate: todayStr(),
   });
   // Member (F4, 2026-12-11): poin + total belanja dihitung saat FAKTUR
   // terbit — bukan saat SO dibuat. SO yang belum difakturkan tidak
@@ -863,13 +869,16 @@ export async function confirmDelivery(doId: string): Promise<void> {
   revalidatePath("/finansial/journals");
   revalidatePath("/marketing/sales-orders");
   revalidatePath("/");
-  return;
+  return { ok: true, message: `Pengiriman ${doId} diterima — faktur ${invId} terbit.` };
 }
 
 // ── Finansial ───────────────────────────────────────────────────────────
 
-export async function createManualJournal(formData: FormData): Promise<void> {
-  if (!db) return;
+export async function createManualJournal(formData: FormData): Promise<{ ok: boolean; message: string }> {
+  if (!db) return { ok: false, message: "Database belum terhubung." };
+  // Tutup buku: jurnal manual bertanggal bulan terkunci ditolak.
+  const lockError = await lockedPeriodError(str(formData.get("date")) || todayStr());
+  if (lockError) return { ok: false, message: lockError };
   const lines: { accountCode: string; debit: number; kredit: number }[] = [];
   for (let i = 0; i < 4; i++) {
     const accountCode = str(formData.get(`line${i}_account`));
@@ -877,7 +886,7 @@ export async function createManualJournal(formData: FormData): Promise<void> {
     const kredit = num(formData.get(`line${i}_kredit`));
     if (accountCode && (debit > 0 || kredit > 0)) lines.push({ accountCode, debit, kredit });
   }
-  if (lines.length < 2) return;
+  if (lines.length < 2) return { ok: false, message: "Isi minimal 2 baris akun (debit/kredit)." };
   const jeId = await nextJournalId();
   const j = await postJournal({
     id: jeId,
@@ -887,11 +896,11 @@ export async function createManualJournal(formData: FormData): Promise<void> {
     description: str(formData.get("description")) || "Jurnal manual",
     lines,
   });
-  if (!j.ok) return;
+  if (!j.ok) return { ok: false, message: j.error ?? "Jurnal gagal dibuat — total debit harus sama dengan total kredit." };
   await logAudit(await currentActor(), `Jurnal manual ${jeId} dibuat`, `${str(formData.get("description")) || "Jurnal manual"}.`);
   revalidatePath("/finansial/journals");
   revalidatePath("/finansial/reports");
-  return;
+  return { ok: true, message: `Jurnal manual ${jeId} tersimpan.` };
 }
 
 export async function recordReceivablePayment(formData: FormData): Promise<void> {

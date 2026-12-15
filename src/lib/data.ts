@@ -78,7 +78,9 @@ export type JournalLineView = { accountCode: string; accountName: string; debit:
 export type JournalView = { id: string; date: string; sourceType: string; sourceId: string; description: string; status: string; lines: JournalLineView[] };
 export type CashAccount = { id: number; name: string; type: string; balance: number };
 export type CashTx = { accountName: string; type: "masuk" | "keluar"; amount: number; description: string; refType: string; refId: string };
-export type Receivable = { id: string; customerId: string; customerName: string; salesOrderId: string; amount: number; paid: number; dueDate: string; status: string; /** Tanggal faktur terbit (createdAt faktur; data seed lama tidak punya). */ createdAt?: string };
+export type Receivable = { id: string; customerId: string; customerName: string; salesOrderId: string; amount: number; paid: number; dueDate: string; status: string; /** Tanggal faktur terbit (YYYY-MM-DD) — dasar realisasi target omzet. */ invoiceDate: string; /** Waktu baris dibuat (cadangan bila invoiceDate kosong). */ createdAt?: string };
+/** Retur penjualan selesai — mengurangi realisasi bulan retur terjadi. */
+export type SalesReturnRow = { id: string; customerId: string; salesOrderId: string; invoiceId: string; refundTotal: number; status: string; createdAt: string };
 export type Payable = { id: string; supplierId: string; supplierName: string; purchaseOrderId: string; amount: number; paid: number; dueDate: string; status: string };
 export type BudgetRow = { period: string; accountCode: string; accountName: string; amount: number };
 export type FixedAsset = { name: string; purchaseDate: string; cost: number; usefulLifeMonths: number; bookValue: number };
@@ -598,10 +600,31 @@ export async function loadReceivables(): Promise<Receivable[]> {
   if (db) {
     try {
       const rows = await db.select().from(schema.receivables);
-      if (rows.length > 0) return rows.map((r) => ({ id: r.id, customerId: r.customerId, customerName: customerName(r.customerId), salesOrderId: r.salesOrderId, amount: r.amount, paid: r.paid, dueDate: r.dueDate, status: r.status, createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString().slice(0, 10) : String(r.createdAt ?? "").slice(0, 10) }));
+      if (rows.length > 0) return rows.map((r) => ({ id: r.id, customerId: r.customerId, customerName: customerName(r.customerId), salesOrderId: r.salesOrderId, amount: r.amount, paid: r.paid, dueDate: r.dueDate, status: r.status, invoiceDate: r.invoiceDate || "", createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString().slice(0, 10) : String(r.createdAt ?? "").slice(0, 10) }));
     } catch { /* seed */ }
   }
-  return S.receivables.map((r) => ({ ...r, customerName: customerName(r.customerId) }));
+  // Seed: tanggal faktur = tanggal kirim nyata DO-nya (sama seperti backfill migrasi 0007).
+  const doDateBySo = new Map(S.deliveries.map((d) => [d.salesOrderId, d.deliveredAt]));
+  return S.receivables.map((r) => ({ ...r, customerName: customerName(r.customerId), invoiceDate: doDateBySo.get(r.salesOrderId) ?? "" }));
+}
+
+/** Retur penjualan (semua status; hitungan target memakai yang "selesai"). */
+export async function loadSalesReturns(): Promise<SalesReturnRow[]> {
+  if (db) {
+    try {
+      const rows = await db.select().from(schema.salesReturns);
+      return rows.map((r) => ({
+        id: r.id,
+        customerId: r.customerId,
+        salesOrderId: r.salesOrderId,
+        invoiceId: r.invoiceId,
+        refundTotal: r.refundTotal,
+        status: r.status,
+        createdAt: r.createdAt instanceof Date ? dateInJakarta(r.createdAt) : String(r.createdAt ?? "").slice(0, 10),
+      }));
+    } catch { /* seed */ }
+  }
+  return [];
 }
 
 export async function loadPayables(): Promise<Payable[]> {

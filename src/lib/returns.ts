@@ -6,6 +6,7 @@ import { receiveStock, issueStockFEFO, getBatches } from "./inventory";
 import { isPkp } from "./settings";
 import { calcTier, pointsFor, type MemberTier } from "./pricing";
 import { todayStr } from "./data";
+import { lockedPeriodError } from "./periods";
 import type { ApprovalRow } from "./approvals";
 
 /**
@@ -63,6 +64,9 @@ async function cashAccountId(name: string): Promise<number | null> {
  */
 export async function executeSalesReturn(returnId: string, actor: string): Promise<ReturnResult> {
   if (!db) return { ok: false, error: "Database belum terhubung" };
+  // Tutup buku: retur dieksekusi hari ini — bulan terkunci menolak.
+  const lockError = await lockedPeriodError(todayStr());
+  if (lockError) return { ok: false, error: lockError };
   const rets = await db.select().from(schema.salesReturns).where(eq(schema.salesReturns.id, returnId));
   if (rets.length === 0) return { ok: false, error: `Retur ${returnId} tidak ditemukan` };
   const ret = rets[0];
@@ -178,6 +182,8 @@ export async function executeSalesReturn(returnId: string, actor: string): Promi
  */
 export async function executePurchaseReturn(returnId: string, actor: string): Promise<ReturnResult> {
   if (!db) return { ok: false, error: "Database belum terhubung" };
+  const lockError = await lockedPeriodError(todayStr());
+  if (lockError) return { ok: false, error: lockError };
   const rets = await db.select().from(schema.purchaseReturns).where(eq(schema.purchaseReturns.id, returnId));
   if (rets.length === 0) return { ok: false, error: `Retur ${returnId} tidak ditemukan` };
   const ret = rets[0];

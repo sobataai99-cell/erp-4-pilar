@@ -1,17 +1,10 @@
 import Link from "next/link";
-import { LEAD_STAGES } from "@/lib/catalog";
+import { LEAD_STAGES, STAGE_LABELS } from "@/lib/catalog";
 import { computePipeline, type StageKey } from "@/lib/pipeline";
 import { rp, type Lead, type Quotation, type SalesOrder } from "@/lib/data";
 import { Card, CardHeader, TableWrap, Th, Td, Money, Empty, Stat } from "@/components/ui";
 
-const STAGE_LABEL: Record<string, string> = {
-  baru: "Baru",
-  kualifikasi: "Kualifikasi",
-  penawaran: "Penawaran",
-  negosiasi: "Negosiasi",
-  menang: "Menang",
-  kalah: "Kalah",
-};
+const STAGE_LABEL = STAGE_LABELS;
 
 const STAGE_TONE: Record<string, string> = {
   baru: "border-slate-300",
