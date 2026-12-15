@@ -278,8 +278,8 @@ async function main() {
       rows.map(([name, section]) => `${section}:${name}`).join(" | "),
     );
     check(
-      "form tambah modul menawarkan enam menu",
-      ["marketing", "sales", "purchasing", "produksi", "finansial", "hr"].every((value) => accessText.includes(`<option value="${value}">`)),
+      "form Tambah modul sudah dihapus (keputusan pemilik 2026-12-16)",
+      !accessText.includes("Tambah modul baru") && !accessText.includes("Modul tambahan muncul"),
     );
 
     console.log("7) Route lama semua sub-menu tetap jalan");

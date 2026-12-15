@@ -744,3 +744,19 @@ yang sama).
   `test-tujuh-jurus-http` 31/31, `test-pengaturan-menu-http` 40/40,
   `test-pipeline-http` 24/24. Cleanup terverifikasi: target
   Nov/Des utuh, tidak ada target 2099, `period_closings` kosong.
+
+## Form "Tambah modul" dihapus (2026-12-16, keputusan pemilik)
+
+- Kartu/form "Tambah modul baru" di Pengaturan → Hak Akses **dihapus**,
+  beserta action `addModule` di `src/app/actions.ts`. Alasan: form itu
+  sisa zaman konfigurator — hanya membuat nama modul kosong tanpa
+  halaman/logika/relasi (kliknya lari ke dashboard). Modul sungguhan
+  harus dikaji dulu (bs) lalu dikembangkan beneran: halaman, tabel,
+  logika, relasi antar modul, entri matriks hak akses.
+- Matriks hak akses dan aktif/nonaktifkan modul **tetap** — itu nyata.
+- Database diperiksa (`scripts/check-modul-tambahan.ts`): 65 baris
+  `modules`, semuanya standar (`isStandard=true`), **tidak ada modul
+  tambahan** hasil form itu. Tidak ada yang perlu dibersihkan di DB;
+  duplikat seed lama dibiarkan seperti sekarang.
+- Komentar katalog (`src/lib/catalog.ts`) disesuaikan; pemeriksaan uji
+  `test-menu-sections-http` kini memastikan form itu sudah tidak ada.

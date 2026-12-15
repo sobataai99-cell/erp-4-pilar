@@ -16,7 +16,7 @@ import { updateCustomer as updateCustomerLib } from "@/lib/customers";
 import { calcPpn, issueTaxInvoice } from "@/lib/tax";
 import { requestApproval, hasApproved } from "@/lib/approvals";
 import { COA_GROUPS } from "@/lib/coa";
-import { LEAD_SOURCES, LEAD_STAGES, stageLabel, type PillarId } from "@/lib/catalog";
+import { LEAD_SOURCES, LEAD_STAGES, stageLabel } from "@/lib/catalog";
 import { todayStr } from "@/lib/data";
 import { lockedPeriodError } from "@/lib/periods";
 
@@ -1217,27 +1217,6 @@ export async function toggleModule(moduleId: number, enabled: boolean): Promise<
   if (!db) return;
   await db.update(schema.modules).set({ enabled }).where(eq(schema.modules.id, moduleId));
   await logAudit(await currentActor(), `Modul #${moduleId} ${enabled ? "diaktifkan" : "dinonaktifkan"}`, "");
-  revalidatePath("/", "layout");
-  return;
-}
-
-export async function addModule(formData: FormData): Promise<void> {
-  if (!db) return;
-  const modules = await db.select().from(schema.modules);
-  const pillarInput = str(formData.get("pillar"));
-  const pillar = (["marketing", "sales", "purchasing", "produksi", "finansial", "hr"].includes(pillarInput) ? pillarInput : "marketing") as PillarId;
-  await db.insert(schema.modules).values({
-    companyId: 1,
-    pillar,
-    name: str(formData.get("name")),
-    description: str(formData.get("description")),
-    workflow: [],
-    outputs: "",
-    isStandard: false,
-    enabled: true,
-    sortOrder: modules.length,
-  });
-  await logAudit(await currentActor(), `Modul ${str(formData.get("name"))} ditambah`, `Menu ${pillar}.`);
   revalidatePath("/", "layout");
   return;
 }

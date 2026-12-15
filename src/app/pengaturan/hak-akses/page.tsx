@@ -3,8 +3,8 @@ import { loadModules, loadRoles, loadPermissions } from "@/lib/data";
 import { hasDb } from "@/db";
 import { getActiveRole, canManageAccess } from "@/lib/rbac";
 import { LEVEL_META, PILLARS, type Level } from "@/lib/catalog";
-import { setPermission, toggleModule, addModule } from "@/app/actions";
-import { Card, CardHeader, PageHeader, TableWrap, Th, Td, Field, inputCls, SubmitButton, NoDbNote, RowButton } from "@/components/ui";
+import { setPermission, toggleModule } from "@/app/actions";
+import { Card, CardHeader, PageHeader, TableWrap, Th, Td, NoDbNote, RowButton } from "@/components/ui";
 
 async function changePermission(formData: FormData) {
   "use server";
@@ -121,23 +121,6 @@ export default async function HakAksesPage() {
                 </form>
               ))}
             </div>
-          </Card>
-          <Card className="mt-4">
-            <CardHeader title="Tambah modul baru" sub="Modul tambahan muncul di sidebar menu yang dipilih." />
-            <form action={addModule} className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
-              <Field label="Menu">
-                <select name="pillar" className={inputCls}>
-                  {PILLARS.map((pillar) => (
-                    <option key={pillar.id} value={pillar.id}>
-                      {pillar.short}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Nama modul"><input name="name" required className={inputCls} placeholder="Mis. Layanan Purna Jual" /></Field>
-              <Field label="Deskripsi"><input name="description" className={inputCls} placeholder="Apa yang dikerjakan modul ini" /></Field>
-              <div className="sm:col-span-2 lg:col-span-3"><SubmitButton label="Tambah modul" /></div>
-            </form>
           </Card>
         </>
       )}

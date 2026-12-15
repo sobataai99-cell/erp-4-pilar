@@ -2,8 +2,11 @@
 // Diambil dari konfigurator lama (server/src/catalog.ts), dijadikan data seed:
 // 34 modul standar (Marketing 3 termasuk Pipeline tersembunyi, Sales 7,
 // Purchasing 2, Produksi 6, Finansial 9, HR 7) + 8 role +
-// aturan least-privilege (defaultLevel). Modul bisa dinonaktifkan, modul
-// kustom bisa ditambah, dan setiap sel hak akses bisa diubah setelah seed.
+// aturan least-privilege (defaultLevel). Modul bisa dinonaktifkan dan setiap
+// sel hak akses bisa diubah setelah seed. Modul baru TIDAK ditambah lewat
+// form (keputusan pemilik 2026-12-16: form "Tambah modul" hanya membuat nama
+// kosong tanpa halaman/logika/relasi) — modul sungguhan dikaji dulu lalu
+// dikembangkan beneran (halaman, tabel, logika, relasi, entri matriks).
 
 export type PillarId = "marketing" | "sales" | "purchasing" | "produksi" | "finansial" | "hr";
 export type Level = "none" | "lihat" | "kelola" | "approve" | "penuh";
