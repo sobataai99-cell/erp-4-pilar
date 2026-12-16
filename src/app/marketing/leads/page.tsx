@@ -1,17 +1,21 @@
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { loadLeads, loadQuotations, loadSalesOrders, dateInJakarta, fmtDate, type LeadSortKey, type SortDir } from "@/lib/data";
+import { loadLeads, loadQuotations, loadSalesOrders, loadCustomers, loadCampaigns, loadEmployees, dateInJakarta, fmtDate, type LeadSortKey, type SortDir } from "@/lib/data";
 import { hasDb } from "@/db";
 import { canManage } from "@/lib/rbac";
 import { LEAD_STAGES, LEAD_SOURCES, stageLabel } from "@/lib/catalog";
-import { createLead, updateLeadStage, convertLeadToCustomer } from "@/app/actions";
+import { createLead, updateLeadStage, convertLeadToCustomer, attachLeadToExistingCustomer } from "@/app/actions";
+import { SalesSelect } from "@/components/SalesSelect";
+import { NO_SALES_VALUE, loadSalesOptions, currentLoginSalesSelection, salesAssignmentLabel } from "@/lib/sales";
+import { normalizePhone } from "@/lib/leads";
+import { getMemberData } from "@/app/actions-member";
 import { waLink, handleLink, cleanHandle, channelOfSource } from "@/lib/kontak";
 import StageSelect from "./StageSelect";
 import PipelineView from "./PipelineView";
 import { Card, CardHeader, PageHeader, TableWrap, Th, Td, StatusBadge, Money, Empty, Field, inputCls, SubmitButton, NoDbNote, RowButton } from "@/components/ui";
 
-type SearchParams = { q?: string; sumber?: string; tahap?: string; page?: string; perPage?: string; pesan?: string; detail?: string; view?: string; sort?: string; dir?: string };
+type SearchParams = { q?: string; sumber?: string; tahap?: string; sales?: string; page?: string; perPage?: string; pesan?: string; detail?: string; view?: string; sort?: string; dir?: string };
 
 async function changeStage(formData: FormData) {
   "use server";
@@ -25,6 +29,7 @@ async function convertLead(formData: FormData) {
   const q = String(formData.get("q") ?? "");
   const sumber = String(formData.get("sumber") ?? "semua");
   const tahap = String(formData.get("tahap") ?? "semua");
+  const sales = String(formData.get("sales") ?? "semua");
   const page = String(formData.get("page") ?? "1");
   const perPage = String(formData.get("perPage") ?? "50");
   const sort = String(formData.get("sort") ?? "tanggal");
@@ -32,10 +37,20 @@ async function convertLead(formData: FormData) {
   if (q) params.set("q", q);
   if (sumber !== "semua") params.set("sumber", sumber);
   if (tahap !== "semua") params.set("tahap", tahap);
+  if (sales !== "semua") params.set("sales", sales);
   if (page !== "1") params.set("page", page);
   if (perPage !== "50") params.set("perPage", perPage);
   if (sort !== "tanggal") params.set("sort", sort);
   if (dir !== "desc") params.set("dir", dir);
+  params.set("pesan", r.ok ? "ok" : "gagal");
+  params.set("detail", r.message);
+  redirect(`/marketing/leads?${params.toString()}`);
+}
+
+async function attachLead(formData: FormData) {
+  "use server";
+  const r = await attachLeadToExistingCustomer(String(formData.get("leadId")));
+  const params = new URLSearchParams();
   params.set("pesan", r.ok ? "ok" : "gagal");
   params.set("detail", r.message);
   redirect(`/marketing/leads?${params.toString()}`);
@@ -138,10 +153,25 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const SORT_KEYS: LeadSortKey[] = ["id", "nama", "sumber", "tahap", "nilai", "tanggal"];
   const sort: LeadSortKey = SORT_KEYS.includes(params.sort as LeadSortKey) ? (params.sort as LeadSortKey) : "tanggal";
   const dir: SortDir = params.dir === "asc" ? "asc" : "desc";
-  const [allLeads, canEdit] = await Promise.all([
+  const [allLeads, canEdit, customers, campaigns, employees, members, salesOptions, defaultSales] = await Promise.all([
     loadLeads(view === "daftar" ? { sort, dir } : undefined),
     canManage("Lead & Pipeline"),
+    loadCustomers(),
+    loadCampaigns(),
+    loadEmployees(),
+    getMemberData().then((d) => d.members),
+    loadSalesOptions(),
+    currentLoginSalesSelection(),
   ]);
+  const customerById = new Map(customers.map((c) => [c.id, c]));
+  const campaignById = new Map(campaigns.map((c) => [c.id, c]));
+  const employeeById = new Map(employees.map((e) => [e.id, e]));
+  const memberCustomerIds = new Set(members.map((m) => m.customerId));
+  const customerByPhone = new Map<string, (typeof customers)[number]>();
+  for (const c of customers) {
+    const norm = normalizePhone(c.phone);
+    if (norm && !customerByPhone.has(norm)) customerByPhone.set(norm, c);
+  }
   // Data tambahan hanya dibutuhkan tampilan Pipeline.
   const [quotations, salesOrders] = view === "pipeline"
     ? await Promise.all([loadQuotations(), loadSalesOrders()])
@@ -151,6 +181,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const q = (params.q ?? "").trim();
   const sumber = params.sumber && params.sumber !== "semua" ? params.sumber : "semua";
   const tahap = params.tahap && params.tahap !== "semua" ? params.tahap : "semua";
+  const salesFilter = params.sales && params.sales !== "semua" ? params.sales : "semua";
   const perPageParam = params.perPage ?? "50";
   const perPageNum = Number(perPageParam);
   const perPage: number | "all" =
@@ -162,6 +193,9 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
     }
     if (sumber !== "semua" && l.source !== sumber) return false;
     if (tahap !== "semua" && l.stage !== tahap) return false;
+    if (salesFilter === NO_SALES_VALUE && !l.salesNoSales) return false;
+    if (salesFilter === "__belum__" && (l.salesNoSales || l.salesEmployeeId)) return false;
+    if (salesFilter !== "semua" && salesFilter !== NO_SALES_VALUE && salesFilter !== "__belum__" && l.salesEmployeeId !== salesFilter) return false;
     return true;
   });
 
@@ -177,6 +211,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
     if (q) qs.set("q", q);
     if (sumber !== "semua") qs.set("sumber", sumber);
     if (tahap !== "semua") qs.set("tahap", tahap);
+    if (salesFilter !== "semua") qs.set("sales", salesFilter);
     if (perPage !== 50) qs.set("perPage", String(perPage));
     if (sort !== "tanggal") qs.set("sort", sort);
     if (dir !== "desc") qs.set("dir", dir);
@@ -191,6 +226,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
     if (q) qs.set("q", q);
     if (sumber !== "semua") qs.set("sumber", sumber);
     if (tahap !== "semua") qs.set("tahap", tahap);
+    if (salesFilter !== "semua") qs.set("sales", salesFilter);
     if (perPage !== 50) qs.set("perPage", String(perPage));
     qs.set("sort", key);
     qs.set("dir", sort === key && dir === "asc" ? "desc" : "asc");
@@ -236,7 +272,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
         <>
       {canEdit && (
         <Card className="mb-4">
-          <CardHeader title="Tambah lead baru" sub="Nama dan Sumber wajib; minimal satu jalur kontak — nomor WA atau nama akun/username. Lead baru masuk ke tahap “baru” dan muncul di Pipeline." />
+          <CardHeader title="Tambah lead baru" sub="Nama, Sumber, dan Sales wajib; minimal satu jalur kontak — nomor WA atau nama akun/username. Sales bisa dipilih “Tanpa sales” bila memang tidak ada sales-nya. Lead baru masuk ke tahap “baru”." />
           <form action={createLead} className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
             <Field label="Nama *"><input name="name" required className={inputCls} placeholder="Nama calon pelanggan" /></Field>
             <Field label="No. WA / Telepon"><input name="phone" className={inputCls} placeholder="08xxxxxxxxxx" /></Field>
@@ -251,8 +287,31 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                 ))}
               </select>
             </Field>
+            <Field label="Sales penanggung jawab *" hint="Wajib dipilih. “Tanpa sales” hanya bila memang ditangani owner langsung / walk-in tanpa sales.">
+              <SalesSelect options={salesOptions} defaultValue={defaultSales} className={inputCls} />
+            </Field>
+            <Field label="Campaign">
+              <select name="campaignId" defaultValue="" className={inputCls}>
+                <option value="">— tanpa campaign —</option>
+                {campaigns.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name} ({c.id})</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Direferensikan oleh">
+              <select name="referredByCustomerId" defaultValue="" className={inputCls}>
+                <option value="">— bukan referral —</option>
+                {customers.filter((c) => c.id !== "CUST-RETAIL").map((c) => (
+                  <option key={c.id} value={c.id}>{c.name} ({c.id}){memberCustomerIds.has(c.id) ? " · member" : ""}</option>
+                ))}
+              </select>
+            </Field>
             <Field label="Perkiraan nilai (Rp)"><input name="value" type="number" min="0" className={inputCls} placeholder="0" /></Field>
             <Field label="Catatan"><input name="notes" className={inputCls} placeholder="Mis. tanya harga meja, butuh 20 unit" /></Field>
+            <label className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 sm:col-span-2 lg:col-span-3">
+              <input name="attachExistingCustomer" value="1" type="checkbox" defaultChecked className="mt-1 h-4 w-4" />
+              <span><strong>Anti-dobel:</strong> bila nomor WA sama dengan customer lama, tempel lead ini ke customer itu sebagai order ulang (bukan lead lepas).</span>
+            </label>
             <div className="sm:col-span-2 lg:col-span-3"><SubmitButton label="Simpan lead" /></div>
           </form>
         </Card>
@@ -280,6 +339,16 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
               ))}
             </select>
           </Field>
+          <Field label="Sales">
+            <select name="sales" defaultValue={salesFilter} className={inputCls}>
+              <option value="semua">Semua sales</option>
+              {salesOptions.map((o) => (
+                <option key={o.id} value={o.id}>{o.name}</option>
+              ))}
+              <option value={NO_SALES_VALUE}>Tanpa sales</option>
+              <option value="__belum__">Belum tercatat (data lama)</option>
+            </select>
+          </Field>
           <Field label="Tampil per halaman">
             <select name="perPage" defaultValue={String(perPage)} className={inputCls}>
               <option value="25">25 data</option>
@@ -298,7 +367,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
           </div>
         </form>
         <TableWrap>
-          <table className="w-full min-w-[900px] border-collapse">
+          <table className="w-full min-w-[1080px] border-collapse">
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50/60">
                 <SortTh label="ID" k="id" sort={sort} dir={dir} href={sortHref("id")} />
@@ -307,6 +376,8 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                 <SortTh label="Sumber" k="sumber" sort={sort} dir={dir} href={sortHref("sumber")} />
                 <SortTh label="Tahap" k="tahap" sort={sort} dir={dir} href={sortHref("tahap")} />
                 <SortTh label="Nilai" k="nilai" sort={sort} dir={dir} href={sortHref("nilai")} />
+                <Th>Sales</Th>
+                <Th>Campaign / Referral</Th>
                 <Th>Catatan</Th>
                 {canEdit && <Th>Aksi</Th>}
               </tr>
@@ -318,22 +389,51 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                   <Td className="font-semibold text-slate-900">
                     {l.name}
                     <ContactLines lead={l} />
+                    {!l.customerId && normalizePhone(l.phone) && customerByPhone.has(normalizePhone(l.phone)) && (
+                      <>
+                        <br />
+                        <span className="mt-1 inline-block rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">
+                          Sudah customer {customerByPhone.get(normalizePhone(l.phone))?.id} — nomor WA sama
+                        </span>
+                      </>
+                    )}
                   </Td>
                   <Td className="whitespace-nowrap">{l.createdAt ? fmtDate(dateInJakarta(l.createdAt)) : "—"}</Td>
                   <Td>{l.source}</Td>
                   <Td><StatusBadge status={l.stage} /></Td>
                   <Td><Money value={l.value} /></Td>
+                  <Td className="whitespace-nowrap text-xs">
+                    {l.salesNoSales ? (
+                      <span className="font-semibold text-slate-700">Tanpa sales</span>
+                    ) : l.salesEmployeeId ? (
+                      <>{employeeById.get(l.salesEmployeeId)?.name ?? l.salesEmployeeId}<br /><span className="text-slate-400">{l.salesEmployeeId}</span></>
+                    ) : (
+                      <span className="text-slate-400">Belum tercatat</span>
+                    )}
+                  </Td>
+                  <Td className="max-w-[220px] text-xs leading-relaxed">
+                    {l.campaignId ? <>Campaign: {campaignById.get(l.campaignId)?.name ?? l.campaignId}<br /></> : null}
+                    {l.referredByCustomerId ? <>Direferensikan oleh: {customerById.get(l.referredByCustomerId)?.name ?? l.referredByCustomerId} ({l.referredByCustomerId})</> : null}
+                    {!l.campaignId && !l.referredByCustomerId ? <span className="text-slate-400">—</span> : null}
+                  </Td>
                   <Td className="max-w-[220px] text-xs leading-relaxed">{l.notes}</Td>
                   {canEdit && (
                     <Td>
                       <div className="flex flex-col items-start gap-2">
                         <StageSelect leadId={l.id} stage={l.stage} stages={LEAD_STAGES} onChangeStage={changeStage} />
+                        {!l.customerId && normalizePhone(l.phone) && customerByPhone.has(normalizePhone(l.phone)) && (
+                          <form action={attachLead}>
+                            <input type="hidden" name="leadId" value={l.id} />
+                            <RowButton label={`Tempel ke ${customerByPhone.get(normalizePhone(l.phone))?.id}`} tone="primary" />
+                          </form>
+                        )}
                         {l.stage === "menang" && !l.customerId && (
                           <form action={convertLead}>
                             <input type="hidden" name="leadId" value={l.id} />
                             <input type="hidden" name="q" value={q} />
                             <input type="hidden" name="sumber" value={sumber} />
                             <input type="hidden" name="tahap" value={tahap} />
+                            <input type="hidden" name="sales" value={salesFilter} />
                             <input type="hidden" name="page" value={String(page)} />
                             <input type="hidden" name="perPage" value={String(perPage)} />
                             <input type="hidden" name="sort" value={sort} />

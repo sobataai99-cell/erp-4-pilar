@@ -255,7 +255,10 @@ export function computeTujuhJurus(input: {
   /** Hari ini "YYYY-MM-DD" (zona Jakarta); default tanggal sistem. */
   today?: string;
 }): DistribusiData {
-  const { leads, customers, salesOrders, posSales, quotations, campaigns, targets, members, vouchers } = input;
+  const { leads, customers, salesOrders, posSales, quotations, campaigns, members, vouchers } = input;
+  // Target per sales adalah rincian; target perusahaan tetap satu-satunya
+  // dasar Distribusi + hutang target supaya tidak terhitung dobel.
+  const targets = input.targets.filter((t) => !t.targetScope || t.targetScope === "perusahaan");
   const receivables = input.receivables ?? [];
   const salesReturns = (input.salesReturns ?? []).filter((r) => r.status === "selesai" && r.refundTotal > 0);
   const today = input.today ?? new Date().toISOString().slice(0, 10);

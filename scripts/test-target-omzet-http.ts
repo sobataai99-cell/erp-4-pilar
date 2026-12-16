@@ -105,6 +105,8 @@ async function main() {
     agus: await makeSession("agus"),
   };
   const cookie = (t: string) => `erp-session=${t}`;
+  const decBefore = (await db.select().from(schema.salesTargets).where(eq(schema.salesTargets.period, "2026-12")))
+    .find((t) => t.targetScope === "perusahaan");
 
   try {
     console.log("1) Distribusi Target Omzet — tiga filter");
@@ -141,8 +143,9 @@ async function main() {
     await db.delete(schema.salesTargets).where(like(schema.salesTargets.period, "2099-%"));
     const leftTargets = await db.select().from(schema.salesTargets).where(like(schema.salesTargets.period, "2099-%"));
     check("cleanup target uji 2099", leftTargets.length === 0);
-    const dec = await db.select().from(schema.salesTargets).where(eq(schema.salesTargets.period, "2026-12"));
-    check("target Desember 2026 tidak berubah (25jt = 5 + 20)", dec.length === 1 && dec[0].target === 25000000 && dec[0].targetNew === 5000000 && dec[0].targetExisting === 20000000, JSON.stringify(dec));
+    const decRows = await db.select().from(schema.salesTargets).where(eq(schema.salesTargets.period, "2026-12"));
+    const dec = decRows.find((t) => t.targetScope === "perusahaan");
+    check("target perusahaan Desember 2026 tidak berubah", !!decBefore && dec?.target === decBefore.target && dec?.targetNew === decBefore.targetNew && dec?.targetExisting === decBefore.targetExisting, JSON.stringify(decRows));
 
     console.log("3) Tutup Buku — visibilitas per role");
     const tbOwner = await get("/finansial/tutup-buku", cookie(sessions.owner));

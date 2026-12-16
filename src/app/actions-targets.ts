@@ -53,7 +53,8 @@ export async function saveYearTargets(formData: FormData): Promise<{ ok: boolean
     const targetExisting = Math.max(0, num(formData.get(`existing_${i + 1}`)));
     yearNew += targetNew;
     yearExisting += targetExisting;
-    const existing = rows.filter((r) => r.period === period).sort((a, b) => a.id - b.id)[0];
+    // Grid ini target PERUSAHAAN saja; rincian per sales tidak disentuh.
+    const existing = rows.filter((r) => r.period === period && (r.targetScope ?? "perusahaan") === "perusahaan").sort((a, b) => a.id - b.id)[0];
     // Bulan lama yang totalnya tercatat tetapi pembagian New/Eksisting
     // belum diisi (mis. November 2026 Rp20jt, 0/0): grid menampilkan
     // input kosong, jadi simpan 0/0 TIDAK boleh menghapus totalnya.
@@ -75,6 +76,8 @@ export async function saveYearTargets(formData: FormData): Promise<{ ok: boolean
         companyId: 1,
         period,
         ownerName: "",
+        ownerEmployeeId: null,
+        targetScope: "perusahaan",
         target: targetNew + targetExisting,
         targetNew,
         targetExisting,
@@ -112,6 +115,9 @@ export async function updateTargetSplit(formData: FormData): Promise<{ ok: boole
   const rows = await db.select().from(schema.salesTargets).where(eq(schema.salesTargets.id, id));
   if (rows.length === 0) return { ok: false, message: "Target tidak ditemukan" };
   const row = rows[0];
+  if ((row.targetScope ?? "perusahaan") !== "perusahaan") {
+    return { ok: false, message: "Target per sales diubah lewat form Target per Sales." };
+  }
   if (targetNew + targetExisting > 0 && targetNew + targetExisting !== row.target) {
     return {
       ok: false,
@@ -131,4 +137,59 @@ export async function updateTargetSplit(formData: FormData): Promise<{ ok: boole
   revalidatePath("/marketing/tujuh-jurus");
   revalidatePath("/");
   return { ok: true, message: "Pembagian target tersimpan" };
+}
+
+/**
+ * Target per sales (rincian): pemilik terhubung ke karyawan sales.
+ * Baris scope "sales" TIDAK ikut dijumlah ke target perusahaan /
+ * Distribusi / hutang target. Kosong di grid perusahaan tetap berarti
+ * target perusahaan seperti sebelumnya.
+ */
+export async function saveSalesTarget(formData: FormData): Promise<{ ok: boolean; message: string }> {
+  if (!db) return { ok: false, message: "Database belum terhubung" };
+  if (!(await canManage("Target & Laporan Penjualan"))) {
+    return { ok: false, message: "Role Anda tidak boleh mengubah target" };
+  }
+  const employeeId = String(formData.get("employeeId") ?? "").trim();
+  const period = String(formData.get("period") ?? "").trim();
+  const targetNew = Math.max(0, num(formData.get("targetNew")));
+  const targetExisting = Math.max(0, num(formData.get("targetExisting")));
+  if (!employeeId) return { ok: false, message: "Pilih karyawan sales dulu." };
+  if (!isValidPeriod(period)) return { ok: false, message: "Periode tidak valid (format YYYY-MM)." };
+  const [employee] = await db.select().from(schema.employees).where(eq(schema.employees.id, employeeId));
+  if (!employee) return { ok: false, message: "Karyawan tidak ditemukan." };
+  if (employee.status !== "aktif" || !employee.isSales) {
+    return { ok: false, message: `${employee.name} bukan karyawan sales aktif.` };
+  }
+  const rows = await db.select().from(schema.salesTargets);
+  const existing = rows.find(
+    (r) => r.period === period && r.targetScope === "sales" && r.ownerEmployeeId === employeeId,
+  );
+  const total = targetNew + targetExisting;
+  if (existing) {
+    await db
+      .update(schema.salesTargets)
+      .set({ ownerName: employee.name, target: total, targetNew, targetExisting })
+      .where(eq(schema.salesTargets.id, existing.id));
+  } else {
+    await db.insert(schema.salesTargets).values({
+      companyId: 1,
+      period,
+      ownerName: employee.name,
+      ownerEmployeeId: employeeId,
+      targetScope: "sales",
+      target: total,
+      targetNew,
+      targetExisting,
+    });
+  }
+  await logAudit(
+    await currentActor(),
+    `Target per sales ${period} disimpan`,
+    `${employee.name} (${employeeId}): New Rp${targetNew.toLocaleString("id-ID")} + Eksisting Rp${targetExisting.toLocaleString("id-ID")} = Rp${total.toLocaleString("id-ID")}. Rincian per sales, tidak mengubah target perusahaan.`,
+  );
+  revalidatePath("/marketing/targets");
+  revalidatePath("/marketing/tujuh-jurus");
+  revalidatePath("/");
+  return { ok: true, message: `Target ${employee.name} ${period} tersimpan: Rp${total.toLocaleString("id-ID")}.` };
 }

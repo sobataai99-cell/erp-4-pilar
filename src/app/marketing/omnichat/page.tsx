@@ -1,7 +1,8 @@
 import { connection } from "next/server";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { loadLeads, dateInJakarta, fmtDate, rp, type Lead } from "@/lib/data";
+import { loadLeads, loadCustomers, loadCampaigns, loadEmployees, dateInJakarta, fmtDate, rp, type Lead } from "@/lib/data";
+import { salesAssignmentLabel } from "@/lib/sales";
 import { hasDb } from "@/db";
 import { CHANNEL_LABEL, CHANNEL_TABS, channelOfSource, contactButtons, type Channel } from "@/lib/kontak";
 import { stageLabel } from "@/lib/catalog";
@@ -36,7 +37,12 @@ export default async function OmniChatPage({ searchParams }: { searchParams: Pro
   await connection();
   const params = await searchParams;
   const channel: Channel = (CHANNEL_TABS as string[]).includes(params.channel ?? "") ? (params.channel as Channel) : "whatsapp";
-  const allLeads = await loadLeads();
+  const [allLeads, customers, campaigns, employees] = await Promise.all([
+    loadLeads(), loadCustomers(), loadCampaigns(), loadEmployees(),
+  ]);
+  const customerById = new Map(customers.map((c) => [c.id, c]));
+  const campaignById = new Map(campaigns.map((c) => [c.id, c]));
+  const employeeById = new Map(employees.map((e) => [e.id, e]));
   const grouped = groupByChannel(allLeads);
   const list = grouped[channel];
   const selected = list.find((l) => l.id === params.lead) ?? list[0] ?? null;
@@ -115,7 +121,7 @@ export default async function OmniChatPage({ searchParams }: { searchParams: Pro
                       {l.notes ? l.notes : l.contactHandle ? `Akun: ${l.contactHandle}` : l.phone ? `WA: ${l.phone}` : "Belum ada catatan."}
                     </p>
                     <p className="mt-0.5 text-xs text-slate-400">
-                      <Money value={l.value} /> · {l.createdAt ? fmtDate(dateInJakarta(l.createdAt)) : "—"}
+                      <Money value={l.value} /> · {l.createdAt ? fmtDate(dateInJakarta(l.createdAt)) : "—"} · Sales: {salesAssignmentLabel(l, l.salesEmployeeId ? employeeById.get(l.salesEmployeeId)?.name : null)}
                     </p>
                   </Link>
                 </li>
@@ -141,6 +147,10 @@ export default async function OmniChatPage({ searchParams }: { searchParams: Pro
               <DetailRow label="Nama akun / username">{selected.contactHandle || "—"}</DetailRow>
               <DetailRow label="Email">{selected.email || "—"}</DetailRow>
               <DetailRow label="Alamat">{selected.address || "—"}</DetailRow>
+              <DetailRow label="Sales penanggung jawab">{salesAssignmentLabel(selected, selected.salesEmployeeId ? employeeById.get(selected.salesEmployeeId)?.name : null)}</DetailRow>
+              <DetailRow label="Campaign">{selected.campaignId ? `${campaignById.get(selected.campaignId)?.name ?? selected.campaignId} (${selected.campaignId})` : "—"}</DetailRow>
+              <DetailRow label="Direferensikan oleh">{selected.referredByCustomerId ? `${customerById.get(selected.referredByCustomerId)?.name ?? selected.referredByCustomerId} (${selected.referredByCustomerId})` : "—"}</DetailRow>
+              <DetailRow label="Customer">{selected.customerId ? `${customerById.get(selected.customerId)?.name ?? selected.customerId} (${selected.customerId})` : "Belum jadi customer"}</DetailRow>
 
               {/* Tombol klik-kontak — hanya tautan, tanpa API */}
               <div className="border-b border-slate-100 px-5 py-3">

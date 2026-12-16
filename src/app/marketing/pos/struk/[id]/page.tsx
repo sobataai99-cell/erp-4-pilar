@@ -68,7 +68,7 @@ export default function StrukPage({ params }: { params: Promise<{ id: string }> 
               <p className="text-xs text-slate-500">
                 {new Date(data.sale.createdAt).toLocaleString("id-ID", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
               </p>
-              <p className="text-xs text-slate-500">Kasir: {data.sale.cashier}</p>
+              <p className="text-xs text-slate-500">Kasir: {data.sale.cashier} · Sales: {data.sale.salesName}</p>
               {data.sale.customerName && <p className="text-xs text-slate-500">Pelanggan: {data.sale.customerName}</p>}
             </div>
 

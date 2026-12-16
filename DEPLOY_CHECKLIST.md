@@ -760,3 +760,61 @@ yang sama).
   duplikat seed lama dibiarkan seperti sekarang.
 - Komentar katalog (`src/lib/catalog.ts`) disesuaikan; pemeriksaan uji
   `test-menu-sections-http` kini memastikan form itu sudah tidak ada.
+
+## Master orang + identitas customer + referral (2026-12-16, keputusan pemilik)
+
+- **Migrasi manual `drizzle/0008_master-orang-referral.sql`** diterapkan
+  ke Neon + terverifikasi (jurnal Drizzle idx 8): `employees.is_sales`;
+  assignment sales di `leads`/`quotations`/`sales_orders`/`pos_sales`
+  (`sales_employee_id` FK + `sales_no_sales` + check constraint);
+  `referred_by_customer_id` di leads/customers; `sales_orders.lead_id`;
+  `sales_targets.owner_employee_id` + `target_scope`; FK resmi
+  `leads.customer_id`, `leads.campaign_id`, `quotations.customer_id`
+  (kini nullable), `quotations.lead_id`, `sales_orders.quotation_id`
+  (kini nullable), `users.employee_id`; string kosong lama menjadi
+  NULL + trigger penormal agar kode lama tetap aman selama menunggu
+  push; unique index parsial target perusahaan vs target per sales.
+  Karyawan contoh bertanda sales: **Agus Prasetyo (KRY-005)** saja.
+- **Sales wajib + "Tanpa sales" eksplisit**: dropdown hanya karyawan
+  aktif `is_sales`; kosong ditolak server di lead, sales order, POS.
+  Penyimpanan tiga keadaan: karyawan terisi = sales itu;
+  `sales_employee_id=NULL, sales_no_sales=true` = pilihan sadar
+  "Tanpa sales"; keduanya kosong = data lama "Belum tercatat"
+  (tidak di-backfill). Quotation mewarisi sales lead; SO mewarisi
+  quotation/lead dan bisa diganti; POS default karyawan dari akun
+  login (`users.employee_id`) bila sales aktif, bisa diganti.
+  Laporan per sales memisahkan kelompok Tanpa sales dan Belum tercatat.
+- **Identitas customer model C**: lead/customer dua catatan terhubung;
+  quotation boleh menempel lead tanpa customer; ID customer lahir saat
+  SO dibuat (lead menjadi menang, referral terbawa). Halaman Customer
+  menampilkan asal lead (sumber/campaign/tanggal/tahap/sales) dan
+  referral dua arah; daftar lead menampilkan ID customer, sales,
+  campaign, referral, filter sales. Anti-dobel nomor WA: form lead
+  default menempel ke customer lama sebagai order ulang; bila tidak
+  ditempel, daftar menandai "Sudah customer CUST-xxx" + tombol tempel.
+  OmniChat detail menampilkan sales/campaign/referral/customer.
+- **Member tinggal diaktifkan**: semua customer berpotensi member;
+  tombol "Aktifkan Member" di Customer/Member membuat member Regular
+  bila belum ada (dobel ditolak, Pelanggan Retail dikecualikan);
+  status belum aktif/aktif + tier/poin tampil. Poin/tier seperti semula.
+- **Referral terhubung**: "Direferensikan oleh" dropdown customer/member
+  di lead + customer (bukan teks bebas, boleh kosong, anti diri sendiri);
+  tampil siapa membawa siapa di Customer/Member/Lead/OmniChat.
+  Poin/komisi referral belum dibangun.
+- **Perapian**: dropdown Campaign di form lead; sumber Customer menjadi
+  dropdown `LEAD_SOURCES` (ejaan lama "Referensi" tetap diterima di data
+  lama); form karyawan punya penanda "Bisa jadi sales" + tombol
+  tandai/lepas untuk karyawan lama; role sistem form karyawan
+  diselaraskan ke 8 role katalog.
+- **Target per sales**: form di Target & Laporan Penjualan memilih
+  karyawan sales + bulan + New/Eksisting, tersimpan `target_scope='sales'`
+  terhubung `owner_employee_id`; grid/Distribusi/hutang target hanya
+  menjumlah `target_scope='perusahaan'` sehingga tidak dobel.
+  Target perusahaan Desember 2026 yang live saat pembangunan
+  (Rp35jt = New Rp5jt + Eksisting Rp30jt, pemilik tercatat Agus)
+  tidak diubah. Laporan per sales: target vs realisasi faktur SO +
+  struk POS (faktur POS didedup, retur mengurangi kelompok asal),
+  termasuk Tanpa sales/Belum tercatat. Komisi belum dibangun.
+- Uji baru `test-master-orang` 32/32 dan `test-master-orang-http` 18/18
+  (tampilan + default POS Agus); regresi lead/OmniChat/target/POS/menu/
+  pengguna/pipeline dijalankan lokal, data uji dibersihkan.

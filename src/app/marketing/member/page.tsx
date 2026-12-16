@@ -28,11 +28,11 @@ export default async function MemberPage() {
   const activeVouchers = data.vouchers.filter((v) => v.active).length;
   return (
     <div>
-      <PageHeader title="Member & Voucher" sub="Pelanggan setia: tier member, poin belanja, voucher diskon, harga member & harga quantity." />
+      <PageHeader title="Member & Voucher" sub="Semua customer berpotensi member — tinggal diaktifkan. Tier, poin, voucher, harga member & quantity, plus jejak referral siapa membawa siapa." />
       {!hasDb && <NoDbNote />}
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Member terdaftar" value={String(data.members.length)} />
+        <Stat label="Member aktif" value={String(data.members.length)} />
         <Stat label="Total poin beredar" value={totalPoints.toLocaleString("id-ID")} sub="1 poin = Rp100" />
         <Stat label="Voucher aktif" value={`${activeVouchers} dari ${data.vouchers.length}`} />
         <Stat label="Harga member" value={String(data.memberPrices.length)} sub={`${data.qtyPrices.length} harga quantity`} />
@@ -45,7 +45,7 @@ export default async function MemberPage() {
           <table className="w-full min-w-[720px] border-collapse">
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50/60">
-                <Th>ID</Th><Th>Nama</Th><Th>Tier</Th><Th>Total belanja</Th><Th>Saldo poin</Th><Th>Gabung</Th>
+                <Th>ID</Th><Th>Nama</Th><Th>Tier</Th><Th>Referral</Th><Th>Total belanja</Th><Th>Saldo poin</Th><Th>Gabung</Th>
               </tr>
             </thead>
             <tbody>
@@ -54,6 +54,7 @@ export default async function MemberPage() {
                   <Td className="font-mono text-xs">{m.id}</Td>
                   <Td className="font-semibold text-slate-900">{m.name}<br /><span className="font-normal text-xs text-slate-500">{m.customerId}</span></Td>
                   <Td><Badge tone={TIER_TONE[m.tier] ?? "stone"}>{m.tier}</Badge></Td>
+                  <Td className="text-xs">{m.referredByName ? <>Dari {m.referredByName}<br /></> : null}{m.broughtCount > 0 ? <span className="font-semibold text-emerald-700">Membawa {m.broughtCount} referral</span> : <span className="text-slate-400">Belum membawa referral</span>}</Td>
                   <Td><Money value={m.totalSpent} /></Td>
                   <Td className="font-semibold">{m.pointsBalance.toLocaleString("id-ID")} poin<br /><span className="font-normal text-xs text-slate-500">= {rp(m.pointsBalance * 100)}</span></Td>
                   <Td>{fmtDate(m.joinedAt)}</Td>
@@ -67,16 +68,16 @@ export default async function MemberPage() {
 
       {canEdit && data.nonMembers.length > 0 && (
         <Card className="mt-4">
-          <CardHeader title="Jadikan member" sub="Pilih pelanggan yang belum jadi member. Tier awal Regular, naik otomatis dari total belanja." />
+          <CardHeader title="Aktifkan member" sub="Pilih customer yang membernya belum aktif. Tier awal Regular, naik otomatis dari total belanja." />
           <form action={createMemberForm} className="flex flex-wrap items-end gap-3 p-5">
-            <Field label="Pelanggan">
+            <Field label="Customer">
               <select name="customerId" required className={inputCls}>
                 {data.nonMembers.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
               </select>
             </Field>
-            <SubmitButton label="Jadikan Member" />
+            <SubmitButton label="Aktifkan Member" />
           </form>
         </Card>
       )}

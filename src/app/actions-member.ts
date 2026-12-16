@@ -32,7 +32,7 @@ const TIERS: MemberTier[] = ["Regular", "Silver", "Gold", "Platinum"];
 
 export type MemberPageData = {
   hasDb: boolean;
-  members: { id: string; customerId: string; name: string; tier: MemberTier; totalSpent: number; pointsBalance: number; joinedAt: string }[];
+  members: { id: string; customerId: string; name: string; tier: MemberTier; totalSpent: number; pointsBalance: number; joinedAt: string; referredByName: string; broughtCount: number }[];
   ledger: { id: number; memberName: string; type: string; points: number; refType: string; refId: string; note: string; createdAt: string }[];
   vouchers: { id: number; code: string; name: string; type: string; value: number; minSpend: number; expiresAt: string; maxUses: number; usedCount: number; active: boolean }[];
   memberPrices: { id: number; productId: string; productName: string; tier: MemberTier; price: number }[];
@@ -54,7 +54,7 @@ export async function getMemberData(): Promise<MemberPageData> {
   };
   if (!db) return empty;
   try {
-    const [members, ledger, vouchers, memberPrices, qtyPrices, customers, products] = await Promise.all([
+    const [members, ledger, vouchers, memberPrices, qtyPrices, customers, products, leads] = await Promise.all([
       db.select().from(schema.members),
       db.select().from(schema.pointLedger),
       db.select().from(schema.vouchers),
@@ -62,6 +62,7 @@ export async function getMemberData(): Promise<MemberPageData> {
       db.select().from(schema.qtyPrices),
       db.select().from(schema.customers),
       db.select().from(schema.products),
+      db.select().from(schema.leads),
     ]);
     const nameByCustomer = new Map(customers.map((c) => [c.id, c.name]));
     const nameByMember = new Map(members.map((m) => [m.id, nameByCustomer.get(m.customerId) ?? m.customerId]));
@@ -79,6 +80,14 @@ export async function getMemberData(): Promise<MemberPageData> {
           totalSpent: m.totalSpent,
           pointsBalance: m.pointsBalance,
           joinedAt: m.joinedAt.toISOString().slice(0, 10),
+          referredByName: (() => {
+            const cust = customers.find((c) => c.id === m.customerId);
+            const ref = cust?.referredByCustomerId ? customers.find((c) => c.id === cust.referredByCustomerId) : undefined;
+            return ref ? `${ref.name} (${ref.id})` : "";
+          })(),
+          broughtCount:
+            customers.filter((c) => c.referredByCustomerId === m.customerId).length +
+            leads.filter((l) => l.referredByCustomerId === m.customerId).length,
         })),
       ledger: ledger
         .sort((a, b) => b.id - a.id)
@@ -113,7 +122,7 @@ export async function getMemberData(): Promise<MemberPageData> {
       qtyPrices: qtyPrices
         .sort((a, b) => a.productId.localeCompare(b.productId) || a.minQty - b.minQty)
         .map((r) => ({ id: r.id, productId: r.productId, productName: nameByProduct.get(r.productId) ?? r.productId, minQty: r.minQty, price: r.price })),
-      nonMembers: customers.filter((c) => !memberCustomerIds.has(c.id)).map((c) => ({ id: c.id, name: c.name })),
+      nonMembers: customers.filter((c) => c.id !== "CUST-RETAIL" && !memberCustomerIds.has(c.id)).map((c) => ({ id: c.id, name: c.name })),
       products: products.map((p) => ({ id: p.id, name: p.name, salePrice: p.salePrice })),
     };
   } catch {
@@ -123,19 +132,20 @@ export async function getMemberData(): Promise<MemberPageData> {
 
 // ── Member ──────────────────────────────────────────────────────────────
 
-/** Daftarkan pelanggan jadi member (tier awal Regular). */
+/** Aktifkan member untuk customer (semua customer berpotensi member; tier awal Regular). */
 export async function createMember(customerId: string): Promise<{ ok: boolean; error?: string }> {
   if (!db) return { ok: false, error: "Database belum terhubung" };
   const id = String(customerId).trim();
   if (!id) return { ok: false, error: "Pilih dulu pelanggannya" };
   const existing = await db.select().from(schema.members);
-  if (existing.some((m) => m.customerId === id)) return { ok: false, error: "Pelanggan ini sudah jadi member" };
+  if (id === "CUST-RETAIL") return { ok: false, error: "Pelanggan Retail adalah ember transaksi tanpa nama, tidak bisa jadi member" };
+  if (existing.some((m) => m.customerId === id)) return { ok: false, error: "Member customer ini sudah aktif" };
   const customers = await db.select().from(schema.customers);
   if (!customers.some((c) => c.id === id)) return { ok: false, error: "Pelanggan tidak ditemukan" };
   const rows = await db.select({ id: schema.members.id }).from(schema.members);
   const memberId = await nextDocId("MBR", rows.map((r) => r.id));
   await db.insert(schema.members).values({ id: memberId, companyId: 1, customerId: id, tier: "Regular", totalSpent: 0, pointsBalance: 0 });
-  await logAudit(await currentActor(), `Member ${memberId} dibuat`, `Pelanggan ${id} didaftarkan jadi member.`);
+  await logAudit(await currentActor(), `Member ${memberId} diaktifkan`, `Customer ${id} diaktifkan sebagai member Regular.`);
   revalidatePath("/marketing/member");
   revalidatePath("/marketing/customers");
   revalidatePath("/marketing/pos");

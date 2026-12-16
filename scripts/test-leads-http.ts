@@ -103,7 +103,7 @@ async function main() {
     console.log("2) Filter pencarian");
     const cari = (await get("/marketing/leads?q=Zebra", cookie)).replace(/<!-- -->/g, "");
     check("cari 'Zebra' menampilkan lead itu", cari.includes("Zebra Uji Cari"));
-    check("cari 'Zebra' menyembunyikan lead lain", !cari.includes("Ibu Sari") && !cari.includes("Budi Santoso"));
+    check("cari 'Zebra' menyembunyikan lead lain", !cari.includes("081234567890") && !cari.includes("081298765432")); // nama customer tetap ada di dropdown referral
 
     // ── 3) Filter sumber & tahap ──────────────────────────────────────
     console.log("3) Filter sumber & tahap");
@@ -112,7 +112,7 @@ async function main() {
     check("filter Instagram menyembunyikan Walk-in", !ig.includes("Toko Bangunan Maju"));
     const menang = (await get("/marketing/leads?tahap=menang", cookie)).replace(/<!-- -->/g, "");
     check("filter menang menampilkan Zebra", menang.includes("Zebra Uji Cari"));
-    check("filter menang menyembunyikan penawaran", !menang.includes("Budi Santoso"));
+    check("filter menang menyembunyikan penawaran", !menang.includes("081298765432"));
 
     // ── 4) Pagination ─────────────────────────────────────────────────
     console.log("4) Pagination");

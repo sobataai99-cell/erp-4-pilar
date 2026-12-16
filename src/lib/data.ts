@@ -46,25 +46,25 @@ export type Company = { id: number; name: string; industry: string; stage: strin
 export type ModuleRow = { id: number; pillar: PillarId; name: string; description: string; workflow: string[]; outputs: string; isStandard: boolean; enabled: boolean; sortOrder: number };
 export type RoleRow = { id: number; name: string; description: string; isStandard: boolean; sortOrder: number };
 export type PermissionRow = { roleName: string; moduleName: string; level: Level };
-export type Customer = { id: string; name: string; contact: string; phone: string; contactHandle: string; email: string; address: string; source: string; notes: string };
+export type Customer = { id: string; name: string; contact: string; phone: string; contactHandle: string; email: string; address: string; source: string; referredByCustomerId: string | null; notes: string; createdAt?: string };
 export type Supplier = { id: string; name: string; contact: string; phone: string; email: string; address: string; leadTimeDays: number; notes: string };
 export type Product = { id: string; name: string; type: "barang_jadi" | "bahan" | "jasa"; unit: string; salePrice: number; costPrice: number; minStock: number; notes: string };
 export type BomRow = { productId: string; materialId: string; qty: number };
 export type StockRow = { productId: string; productName: string; type: string; unit: string; qty: number; minStock: number; costPrice: number; warehouse: string };
 export type StockMove = { productId: string; type: "masuk" | "keluar"; qty: number; refType: string; refId: string; note: string };
-export type Employee = { id: string; name: string; position: string; department: string; roleName: string; joinDate: string; status: string; phone: string; email: string; salary: number; leaveBalance: number };
-export type Lead = { id: string; name: string; source: string; phone: string; contactHandle: string; email: string; address: string; notes: string; stage: string; value: number; campaignId: string; customerId: string; createdAt: string };
+export type Employee = { id: string; name: string; position: string; department: string; roleName: string; isSales: boolean; joinDate: string; status: string; phone: string; email: string; salary: number; leaveBalance: number };
+export type Lead = { id: string; name: string; source: string; phone: string; contactHandle: string; email: string; address: string; notes: string; stage: string; value: number; campaignId: string; customerId: string; salesEmployeeId: string | null; salesNoSales: boolean; referredByCustomerId: string | null; createdAt: string };
 
 /** Kunci sortir daftar lead. "tanggal" = createdAt (tanggal lead dibuat). */
 export type LeadSortKey = "id" | "nama" | "sumber" | "tahap" | "nilai" | "tanggal";
 export type SortDir = "asc" | "desc";
 export type Campaign = { id: string; name: string; channel: string; budget: number; startDate: string; endDate: string; status: string };
-export type SalesTarget = { id: number; period: string; ownerName: string; target: number; targetNew: number; targetExisting: number };
+export type SalesTarget = { id: number; period: string; ownerName: string; ownerEmployeeId?: string | null; targetScope?: string; target: number; targetNew: number; targetExisting: number };
 export type DocItem = { productId: string; productName: string; qty: number; price: number; subtotal: number };
-export type Quotation = { id: string; customerId: string; customerName: string; leadId: string; status: string; validUntil: string; total: number; notes: string; items: DocItem[] };
-export type SalesOrder = { id: string; customerId: string; customerName: string; quotationId: string; status: string; total: number; deliveryDate: string; createdAt: string; items: DocItem[] };
+export type Quotation = { id: string; customerId: string; customerName: string; leadId: string; salesEmployeeId: string | null; salesNoSales: boolean; status: string; validUntil: string; total: number; notes: string; items: DocItem[] };
+export type SalesOrder = { id: string; customerId: string; customerName: string; quotationId: string; leadId: string; salesEmployeeId: string | null; salesNoSales: boolean; status: string; total: number; deliveryDate: string; createdAt: string; items: DocItem[] };
 /** Penjualan kasir (POS). customerId boleh kosong di baris lama — dihitung sebagai Pelanggan Retail. */
-export type PosSale = { id: string; customerId: string | null; memberId: string | null; total: number; createdAt: string; salesOrderId: string; units: number };
+export type PosSale = { id: string; customerId: string | null; memberId: string | null; total: number; createdAt: string; salesOrderId: string; invoiceId?: string; salesEmployeeId: string | null; salesNoSales: boolean; units: number };
 
 /** Pelanggan generik penampung penjualan kasir tanpa nama pelanggan — ember, BUKAN orang. */
 export const RETAIL_CUSTOMER_ID = "CUST-RETAIL";
@@ -225,10 +225,19 @@ export async function loadCustomers(): Promise<Customer[]> {
     try {
       const rows = await db.select().from(schema.customers);
       if (rows.length > 0)
-        return rows.map((r) => ({ ...r, contactHandle: (r as { contactHandle?: string }).contactHandle ?? "" }));
+        return rows.map((r) => ({
+          ...r,
+          contactHandle: r.contactHandle ?? "",
+          referredByCustomerId: r.referredByCustomerId ?? null,
+          createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : String(r.createdAt ?? ""),
+        }));
     } catch { /* seed */ }
   }
-  return (S.customers as Customer[]).map((c) => ({ ...c, contactHandle: (c as { contactHandle?: string }).contactHandle ?? "" }));
+  return (S.customers as Customer[]).map((c) => ({
+    ...c,
+    contactHandle: (c as { contactHandle?: string }).contactHandle ?? "",
+    referredByCustomerId: c.referredByCustomerId ?? null,
+  }));
 }
 
 export async function loadSuppliers(): Promise<Supplier[]> {
@@ -294,10 +303,13 @@ export async function loadEmployees(): Promise<Employee[]> {
   if (db) {
     try {
       const rows = await db.select().from(schema.employees);
-      if (rows.length > 0) return rows as Employee[];
+      if (rows.length > 0) return rows.map((r) => ({ ...r, isSales: r.isSales ?? false })) as Employee[];
     } catch { /* seed */ }
   }
-  return S.employees as Employee[];
+  return (S.employees as Employee[]).map((e) => ({
+    ...e,
+    isSales: e.isSales ?? (e.position.toLowerCase().includes("sales") || e.roleName === "Marketing & Sales"),
+  }));
 }
 
 const LEAD_SORT_COLUMNS = {
@@ -321,8 +333,11 @@ function toLeadRow(row: typeof schema.leads.$inferSelect): Lead {
     notes: row.notes,
     stage: row.stage,
     value: row.value,
-    campaignId: row.campaignId,
-    customerId: row.customerId,
+    campaignId: row.campaignId ?? "",
+    customerId: row.customerId ?? "",
+    salesEmployeeId: row.salesEmployeeId ?? null,
+    salesNoSales: row.salesNoSales ?? false,
+    referredByCustomerId: row.referredByCustomerId ?? null,
     createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : String(row.createdAt ?? ""),
   };
 }
@@ -361,9 +376,12 @@ export async function loadLeads(opts?: { sort?: LeadSortKey; dir?: SortDir }): P
       if (rows.length > 0) return rows.map(toLeadRow);
     } catch { /* seed */ }
   }
-  const seed = (S.leads as (Omit<Lead, "createdAt" | "contactHandle"> & { createdAt?: string; contactHandle?: string })[]).map((l) => ({
+  const seed = (S.leads as (Omit<Lead, "createdAt" | "contactHandle" | "salesEmployeeId" | "salesNoSales" | "referredByCustomerId"> & { createdAt?: string; contactHandle?: string; salesEmployeeId?: string | null; salesNoSales?: boolean; referredByCustomerId?: string | null })[]).map((l) => ({
     ...l,
     contactHandle: l.contactHandle ?? "",
+    salesEmployeeId: l.salesEmployeeId ?? null,
+    salesNoSales: l.salesNoSales ?? false,
+    referredByCustomerId: l.referredByCustomerId ?? null,
     createdAt: l.createdAt ?? "",
   }));
   return sortLeads(seed, sort, dir);
@@ -384,13 +402,15 @@ export async function loadTargets(): Promise<SalesTarget[]> {
     try {
       const rows = await db.select().from(schema.salesTargets);
       if (rows.length > 0)
-        return rows.map((r) => ({ id: r.id, period: r.period, ownerName: r.ownerName, target: r.target, targetNew: r.targetNew, targetExisting: r.targetExisting }));
+        return rows.map((r) => ({ id: r.id, period: r.period, ownerName: r.ownerName, ownerEmployeeId: r.ownerEmployeeId ?? null, targetScope: r.targetScope ?? "perusahaan", target: r.target, targetNew: r.targetNew, targetExisting: r.targetExisting }));
     } catch { /* seed */ }
   }
   return (S.salesTargets as (Omit<SalesTarget, "id" | "targetNew" | "targetExisting"> & { targetNew?: number; targetExisting?: number })[]).map((t, i) => ({
     id: i + 1,
     period: t.period,
     ownerName: t.ownerName,
+    ownerEmployeeId: null,
+    targetScope: "perusahaan",
     target: t.target,
     targetNew: t.targetNew ?? 0,
     targetExisting: t.targetExisting ?? 0,
@@ -412,6 +432,9 @@ export async function loadPosSales(): Promise<PosSale[]> {
           total: s.total,
           createdAt: s.createdAt instanceof Date ? s.createdAt.toISOString().slice(0, 10) : String(s.createdAt).slice(0, 10),
           salesOrderId: s.salesOrderId,
+          invoiceId: s.invoiceId,
+          salesEmployeeId: s.salesEmployeeId ?? null,
+          salesNoSales: s.salesNoSales ?? false,
           units: unitsBySale.get(s.id) ?? 0,
         }));
       }
@@ -425,12 +448,20 @@ export async function loadQuotations(): Promise<Quotation[]> {
     try {
       const qs = await db.select().from(schema.quotations);
       if (qs.length > 0) {
-        const items = await db.select().from(schema.quotationItems);
+        const [items, customers, leads] = await Promise.all([
+          db.select().from(schema.quotationItems),
+          db.select().from(schema.customers),
+          db.select().from(schema.leads),
+        ]);
+        const customerNames = new Map(customers.map((c) => [c.id, c.name]));
+        const leadNames = new Map(leads.map((l) => [l.id, l.name]));
         return qs.map((q) => ({
           id: q.id,
-          customerId: q.customerId,
-          customerName: customerName(q.customerId),
-          leadId: q.leadId,
+          customerId: q.customerId ?? "",
+          customerName: q.customerId ? (customerNames.get(q.customerId) ?? q.customerId) : q.leadId ? `${leadNames.get(q.leadId) ?? q.leadId} (lead ${q.leadId})` : "—",
+          leadId: q.leadId ?? "",
+          salesEmployeeId: q.salesEmployeeId ?? null,
+          salesNoSales: q.salesNoSales ?? false,
           status: q.status,
           validUntil: q.validUntil,
           total: q.total,
@@ -440,7 +471,7 @@ export async function loadQuotations(): Promise<Quotation[]> {
       }
     } catch { /* seed */ }
   }
-  return S.quotations.map((q) => ({ id: q.id, customerId: q.customerId, customerName: customerName(q.customerId), leadId: q.leadId, status: q.status, validUntil: q.validUntil, total: q.total, notes: q.notes, items: docItems(q.items) }));
+  return S.quotations.map((q) => ({ id: q.id, customerId: q.customerId, customerName: customerName(q.customerId), leadId: q.leadId, salesEmployeeId: null, salesNoSales: false, status: q.status, validUntil: q.validUntil, total: q.total, notes: q.notes, items: docItems(q.items) }));
 }
 
 export async function loadSalesOrders(): Promise<SalesOrder[]> {
@@ -453,7 +484,10 @@ export async function loadSalesOrders(): Promise<SalesOrder[]> {
           id: so.id,
           customerId: so.customerId,
           customerName: customerName(so.customerId),
-          quotationId: so.quotationId,
+          quotationId: so.quotationId ?? "",
+          leadId: so.leadId ?? "",
+          salesEmployeeId: so.salesEmployeeId ?? null,
+          salesNoSales: so.salesNoSales ?? false,
           status: so.status,
           total: so.total,
           deliveryDate: so.deliveryDate,
@@ -463,7 +497,7 @@ export async function loadSalesOrders(): Promise<SalesOrder[]> {
       }
     } catch { /* seed */ }
   }
-  return S.salesOrders.map((so) => ({ id: so.id, customerId: so.customerId, customerName: customerName(so.customerId), quotationId: so.quotationId, status: so.status, total: so.total, deliveryDate: so.deliveryDate, createdAt: "", items: docItems(so.items) }));
+  return S.salesOrders.map((so) => ({ id: so.id, customerId: so.customerId, customerName: customerName(so.customerId), quotationId: so.quotationId, leadId: "", salesEmployeeId: null, salesNoSales: false, status: so.status, total: so.total, deliveryDate: so.deliveryDate, createdAt: "", items: docItems(so.items) }));
 }
 
 export async function loadPurchaseOrders(): Promise<PurchaseOrder[]> {

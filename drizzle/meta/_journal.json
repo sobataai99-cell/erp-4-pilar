@@ -57,6 +57,13 @@
       "when": 1797344250323,
       "tag": "0007_tutup-bulan",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797389908507,
+      "tag": "0008_master-orang-referral",
+      "breakpoints": true
     }
   ]
 }

@@ -73,6 +73,7 @@ async function main() {
     taxInvoices: Number((await sql`SELECT count(*) AS n FROM tax_invoices`)[0].n),
     taxSeq: (await sql`SELECT value FROM company_settings WHERE key='tax_invoice_seq'`)[0]?.value ?? null,
     batchQty: Number((await sql`SELECT qty FROM batches WHERE product_id=${PRODUCT_ID} AND warehouse='Gudang Utama'`)[0].qty),
+    stockItemQty: Number((await sql`SELECT qty FROM stock_items WHERE product_id=${PRODUCT_ID} AND warehouse='Gudang Utama'`)[0]?.qty ?? -1),
     stockMoves: Number((await sql`SELECT count(*) AS n FROM stock_moves WHERE ref_type='POS'`)[0].n),
     soIds: (await sql`SELECT id FROM sales_orders`).map((r: any) => r.id),
     invIds: (await sql`SELECT id FROM receivables`).map((r: any) => r.id),
@@ -94,7 +95,7 @@ async function main() {
     // ── 2) Panggil createPosSale lewat POST RSC ───────────────────────────
     const actionId = findActionId();
     console.log(`Action ID: ${actionId}`);
-    const input = { items: [{ productId: PRODUCT_ID, qty: QTY }], customerId: null, paymentMethod: "tunai", cashReceived: CASH_RECEIVED, shiftId: null };
+    const input = { items: [{ productId: PRODUCT_ID, qty: QTY }], salesSelection: "KRY-005", customerId: null, paymentMethod: "tunai", cashReceived: CASH_RECEIVED, shiftId: null };
     // encodeReply untuk argumen JSON sederhana mengembalikan STRING (bukan
     // FormData): body-nya adalah serialisasi Flight dari ARRAY argumen.
     const res = await fetch(`${BASE}/marketing/pos`, {
@@ -115,6 +116,7 @@ async function main() {
 
     // ── 3) Verifikasi database ───────────────────────────────────────────
     const sale = (await sql`SELECT * FROM pos_sales WHERE id=${posId}`)[0];
+    check("pos_sales.sales_employee_id = KRY-005 (Agus Prasetyo)", sale?.sales_employee_id === "KRY-005" && sale?.sales_no_sales === false, `dapat ${sale?.sales_employee_id}/${sale?.sales_no_sales}`);
     check("pos_sales.customerId = CUST-RETAIL", sale?.customer_id === "CUST-RETAIL", `dapat ${sale?.customer_id}`);
     check("pos_sales.sales_order_id kosong (tanpa SO)", !sale?.sales_order_id, `dapat ${sale?.sales_order_id}`);
     check("pos_sales.invoice_id kosong (tanpa faktur)", !sale?.invoice_id, `dapat ${sale?.invoice_id}`);
@@ -171,6 +173,7 @@ async function main() {
         if (m.batch_id) await sql`UPDATE batches SET qty = qty + ${Number(m.qty)} WHERE id=${m.batch_id}`;
       }
       await sql`DELETE FROM stock_moves WHERE ref_type='POS' AND ref_id=${posId}`;
+      if (base.stockItemQty >= 0) await sql`UPDATE stock_items SET qty=${base.stockItemQty} WHERE product_id=${PRODUCT_ID} AND warehouse='Gudang Utama'`;
       await sql`DELETE FROM pos_sale_items WHERE pos_sale_id=${posId}`;
       await sql`DELETE FROM pos_sales WHERE id=${posId}`;
       // Pengaman: bila ada SO/faktur yang tidak sengaja tercipta, hapus juga.
@@ -199,6 +202,7 @@ async function main() {
     taxInvoices: Number((await sql`SELECT count(*) AS n FROM tax_invoices`)[0].n),
     taxSeq: (await sql`SELECT value FROM company_settings WHERE key='tax_invoice_seq'`)[0]?.value ?? null,
     batchQty: Number((await sql`SELECT qty FROM batches WHERE product_id=${PRODUCT_ID} AND warehouse='Gudang Utama'`)[0].qty),
+    stockItemQty: Number((await sql`SELECT qty FROM stock_items WHERE product_id=${PRODUCT_ID} AND warehouse='Gudang Utama'`)[0]?.qty ?? -1),
     stockMoves: Number((await sql`SELECT count(*) AS n FROM stock_moves WHERE ref_type='POS'`)[0].n),
   };
   check("pos_sales kembali 0", after.posSales === base.posSales, `dapat ${after.posSales}`);
@@ -210,6 +214,7 @@ async function main() {
   check("faktur pajak kembali 0", after.taxInvoices === base.taxInvoices, `dapat ${after.taxInvoices}`);
   check("nomor urut faktur pajak kembali seperti baseline", after.taxSeq === base.taxSeq, `dapat ${after.taxSeq}`);
   check("stok Kursi Kayu kembali seperti baseline", after.batchQty === base.batchQty, `dapat ${after.batchQty}`);
+  check("stock_items kembali seperti baseline", after.stockItemQty === base.stockItemQty, `dapat ${after.stockItemQty}`);
   check("mutasi stok POS kembali 0", after.stockMoves === base.stockMoves, `dapat ${after.stockMoves}`);
 
   console.log(`\nHasil: ${passed} lolos, ${failed} gagal.`);

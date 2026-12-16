@@ -1,5 +1,6 @@
 import {
   boolean,
+  check,
   integer,
   jsonb,
   pgTable,
@@ -7,7 +8,9 @@ import {
   text,
   timestamp,
   unique,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 /**
  * ERP 4 Pilar — skema Postgres (Neon, region Singapore).
@@ -98,6 +101,8 @@ export const customers = pgTable("customers", {
   email: text("email").notNull().default(""),
   address: text("address").notNull().default(""),
   source: text("source").notNull().default(""),
+  /** Customer/member yang mereferensikan pelanggan ini (strategi referral). */
+  referredByCustomerId: text("referred_by_customer_id").references((): AnyPgColumn => customers.id),
   notes: text("notes").notNull().default(""),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
@@ -202,6 +207,8 @@ export const employees = pgTable("employees", {
   position: text("position").notNull().default(""),
   department: text("department").notNull().default(""),
   roleName: text("role_name").notNull().default("Staff / Umum"),
+  /** Penanda master orang: karyawan ini boleh dipilih sebagai sales. */
+  isSales: boolean("is_sales").notNull().default(false),
   joinDate: text("join_date").notNull().default(""),
   status: text("status", { enum: ["aktif", "cuti", "keluar"] })
     .notNull()
@@ -214,6 +221,20 @@ export const employees = pgTable("employees", {
 });
 
 // ── Marketing ───────────────────────────────────────────────────────────
+
+export const campaigns = pgTable("campaigns", {
+  id: text("id").primaryKey(), // CMP-001
+  companyId: integer("company_id")
+    .notNull()
+    .references(() => companies.id),
+  name: text("name").notNull(),
+  channel: text("channel").notNull().default(""),
+  budget: integer("budget").notNull().default(0),
+  startDate: text("start_date").notNull().default(""),
+  endDate: text("end_date").notNull().default(""),
+  status: text("status").notNull().default("Aktif"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
 
 export const leads = pgTable("leads", {
   id: text("id").primaryKey(), // LD-001
@@ -234,24 +255,15 @@ export const leads = pgTable("leads", {
     .notNull()
     .default("baru"),
   value: integer("value").notNull().default(0), // estimasi nilai (rupiah)
-  campaignId: text("campaign_id").notNull().default(""),
-  customerId: text("customer_id").notNull().default(""), // terisi saat lead dijadikan customer
+  campaignId: text("campaign_id").references(() => campaigns.id),
+  customerId: text("customer_id").references(() => customers.id), // terisi saat lead dijadikan customer
+  /** Sales penanggung jawab. Null + salesNoSales=false = data lama belum tercatat. */
+  salesEmployeeId: text("sales_employee_id").references(() => employees.id),
+  /** Pilihan eksplisit "Tanpa sales" (berbeda dari data lama belum tercatat). */
+  salesNoSales: boolean("sales_no_sales").notNull().default(false),
+  referredByCustomerId: text("referred_by_customer_id").references(() => customers.id),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
-
-export const campaigns = pgTable("campaigns", {
-  id: text("id").primaryKey(), // CMP-001
-  companyId: integer("company_id")
-    .notNull()
-    .references(() => companies.id),
-  name: text("name").notNull(),
-  channel: text("channel").notNull().default(""),
-  budget: integer("budget").notNull().default(0),
-  startDate: text("start_date").notNull().default(""),
-  endDate: text("end_date").notNull().default(""),
-  status: text("status").notNull().default("Aktif"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (t) => [check("leads_sales_assignment_check", sql`${t.salesEmployeeId} IS NULL OR ${t.salesNoSales} = false`)]);
 
 export const salesTargets = pgTable("sales_targets", {
   id: serial("id").primaryKey(),
@@ -260,6 +272,10 @@ export const salesTargets = pgTable("sales_targets", {
     .references(() => companies.id),
   period: text("period").notNull(), // mis. 2026-11
   ownerName: text("owner_name").notNull().default(""),
+  /** Pemilik target per sales; null untuk target perusahaan. */
+  ownerEmployeeId: text("owner_employee_id").references(() => employees.id),
+  /** perusahaan = target utama; sales = rincian target per sales (tidak menggandakan target perusahaan). */
+  targetScope: text("target_scope").notNull().default("perusahaan"),
   target: integer("target").notNull().default(0),
   /** Pembagian target bulanan: pelanggan baru (0 = belum dipecah). */
   targetNew: integer("target_new").notNull().default(0),
@@ -272,10 +288,11 @@ export const quotations = pgTable("quotations", {
   companyId: integer("company_id")
     .notNull()
     .references(() => companies.id),
-  customerId: text("customer_id")
-    .notNull()
-    .references(() => customers.id),
-  leadId: text("lead_id").notNull().default(""),
+  /** Boleh kosong bila penawaran menempel ke lead; customer lahir saat order masuk. */
+  customerId: text("customer_id").references(() => customers.id),
+  leadId: text("lead_id").references(() => leads.id),
+  salesEmployeeId: text("sales_employee_id").references(() => employees.id),
+  salesNoSales: boolean("sales_no_sales").notNull().default(false),
   status: text("status", {
     enum: ["draft", "terkirim", "disetujui", "ditolak"],
   })
@@ -293,7 +310,7 @@ export const quotations = pgTable("quotations", {
   /** PPn 11% dari DPP kena pajak. */
   ppn: integer("ppn").notNull().default(0),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (t) => [check("quotations_sales_assignment_check", sql`${t.salesEmployeeId} IS NULL OR ${t.salesNoSales} = false`)]);
 
 export const quotationItems = pgTable("quotation_items", {
   id: serial("id").primaryKey(),
@@ -316,7 +333,10 @@ export const salesOrders = pgTable("sales_orders", {
   customerId: text("customer_id")
     .notNull()
     .references(() => customers.id),
-  quotationId: text("quotation_id").notNull().default(""),
+  quotationId: text("quotation_id").references(() => quotations.id),
+  leadId: text("lead_id").references(() => leads.id),
+  salesEmployeeId: text("sales_employee_id").references(() => employees.id),
+  salesNoSales: boolean("sales_no_sales").notNull().default(false),
   status: text("status", {
     enum: ["baru", "diproses", "dikirim", "selesai", "dibatalkan"],
   })
@@ -333,7 +353,7 @@ export const salesOrders = pgTable("sales_orders", {
   /** PPn 11% dari DPP kena pajak. */
   ppn: integer("ppn").notNull().default(0),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (t) => [check("sales_orders_sales_assignment_check", sql`${t.salesEmployeeId} IS NULL OR ${t.salesNoSales} = false`)]);
 
 export const salesOrderItems = pgTable("sales_order_items", {
   id: serial("id").primaryKey(),
@@ -735,7 +755,7 @@ export const users = pgTable(
     /** Role harus salah satu dari 8 role standar (lihat catalog.ts). */
     role: text("role").notNull().default("Staff / Umum"),
     /** Karyawan yang terhubung (boleh kosong). */
-    employeeId: text("employee_id"),
+    employeeId: text("employee_id").references(() => employees.id),
     /** Rahasia TOTP (base32) untuk 2FA; kosong bila 2FA belum disiapkan. */
     totpSecret: text("totp_secret").notNull().default(""),
     totpEnabled: boolean("totp_enabled").notNull().default(false),
@@ -1019,8 +1039,10 @@ export const posSales = pgTable("pos_sales", {
   salesOrderId: text("sales_order_id").notNull().default(""),
   invoiceId: text("invoice_id").notNull().default(""),
   cashier: text("cashier").notNull().default(""),
+  salesEmployeeId: text("sales_employee_id").references(() => employees.id),
+  salesNoSales: boolean("sales_no_sales").notNull().default(false),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (t) => [check("pos_sales_sales_assignment_check", sql`${t.salesEmployeeId} IS NULL OR ${t.salesNoSales} = false`)]);
 
 export const posSaleItems = pgTable("pos_sale_items", {
   id: serial("id").primaryKey(),

@@ -71,7 +71,8 @@ async function main() {
   ]);
   const dDes = computeTujuhJurus({ leads, customers, salesOrders, posSales, quotations, campaigns, targets, members: memberData.members, vouchers: memberData.vouchers, receivables, salesReturns, period: "2026-12" });
   check("realisasi Des 2026 Rp0 (belum ada faktur Desember)", dDes.monthActual === 0 && dDes.monthNewActual === 0 && dDes.monthExistingActual === 0, `dapat ${dDes.monthActual} / New ${dDes.monthNewActual} / Eks ${dDes.monthExistingActual}`);
-  check("pencapaian Des 0% dari target Rp25.000.000", dDes.monthTarget === 25000000 && dDes.monthPct === 0, `dapat ${dDes.monthPct}%`);
+  const decCompanyTarget = targets.filter((t) => t.period === "2026-12" && (!t.targetScope || t.targetScope === "perusahaan")).reduce((sum, t) => sum + t.target, 0);
+  check(`pencapaian Des 0% dari target perusahaan Rp${decCompanyTarget.toLocaleString("id-ID")}`, dDes.monthTarget === decCompanyTarget && dDes.monthPct === 0, `dapat ${dDes.monthPct}% target Rp${dDes.monthTarget}`);
   const dNov = computeTujuhJurus({ leads, customers, salesOrders, posSales, quotations, campaigns, targets, members: memberData.members, vouchers: memberData.vouchers, receivables, salesReturns, period: "2026-11" });
   check("realisasi Nov 2026 Rp41.650.000 (SO-001 19 meja + SO-003)", dNov.monthActual === 41650000, `dapat Rp${dNov.monthActual}`);
   check("realisasi New Nov Rp41.650.000, Eksisting Rp0", dNov.monthNewActual === 41650000 && dNov.monthExistingActual === 0, `dapat New ${dNov.monthNewActual} Eks ${dNov.monthExistingActual}`);

@@ -11,7 +11,8 @@ import { ROLE_COOKIE } from "@/lib/rbac";
 import { currentActor } from "@/lib/auth";
 import { getSetting, isPkp } from "@/lib/settings";
 import { getPrice, findMemberByCustomer, redeemPoints, pointsFor, awardPoints, refreshMemberAfterSale, type MemberTier } from "@/lib/pricing";
-import { convertLeadToCustomer as convertLeadToCustomerLib, updateLeadContact as updateLeadContactLib } from "@/lib/leads";
+import { convertLeadToCustomer as convertLeadToCustomerLib, ensureCustomerForLead, attachLeadToExistingCustomer as attachLeadLib, normalizePhone, updateLeadContact as updateLeadContactLib } from "@/lib/leads";
+import { parseSalesSelection, hasSalesAssignment, salesAssignmentLabel } from "@/lib/sales";
 import { updateCustomer as updateCustomerLib } from "@/lib/customers";
 import { calcPpn, issueTaxInvoice } from "@/lib/tax";
 import { requestApproval, hasApproved } from "@/lib/approvals";
@@ -52,6 +53,20 @@ async function bumpCashBalance(accountId: number, delta: number) {
   }
 }
 
+async function validCampaignId(value: string): Promise<string | null | undefined> {
+  if (!value) return null;
+  if (!db) return undefined;
+  const [row] = await db.select().from(schema.campaigns).where(eq(schema.campaigns.id, value));
+  return row ? row.id : undefined;
+}
+
+async function validReferrerId(value: string, selfId?: string): Promise<string | null | undefined> {
+  if (!value) return null;
+  if (!db || value === selfId || value === "CUST-RETAIL") return undefined;
+  const [row] = await db.select().from(schema.customers).where(eq(schema.customers.id, value));
+  return row ? row.id : undefined;
+}
+
 // ── Role aktif ──────────────────────────────────────────────────────────
 
 export async function setActiveRole(roleName: string): Promise<void> {
@@ -73,6 +88,23 @@ export async function createLead(formData: FormData): Promise<void> {
   // Aturan kontak (2026-12-11): nomor WA TIDAK wajib — yang wajib minimal
   // SATU jalur kontak: nomor WA/telepon ATAU nama akun/username.
   if (!phone && !contactHandle) return;
+  // Sales WAJIB dipilih (keputusan 2026-12-16): karyawan sales aktif atau
+  // pilihan eksplisit "Tanpa sales". Kosong ditolak server.
+  const sales = await parseSalesSelection(str(formData.get("salesEmployeeId")));
+  if (!sales.ok) return;
+  const campaignId = await validCampaignId(str(formData.get("campaignId")));
+  if (campaignId === undefined) return;
+  const referredByCustomerId = await validReferrerId(str(formData.get("referredByCustomerId")));
+  if (referredByCustomerId === undefined) return;
+  // Anti-dobel: nomor WA sama dengan customer lama. Bila pengguna memilih
+  // tempel (default di form), lead langsung terhubung sebagai order ulang;
+  // bila tidak, lead tetap ditandai di daftar dan bisa ditempel belakangan.
+  const phoneNorm = normalizePhone(phone);
+  const customers = await db.select().from(schema.customers);
+  const existingCustomer = phoneNorm
+    ? customers.find((c) => c.phone && normalizePhone(c.phone) === phoneNorm)
+    : undefined;
+  const attachExisting = str(formData.get("attachExistingCustomer")) === "1";
   const rows = await db.select({ id: schema.leads.id }).from(schema.leads);
   const id = await nextDocId("LD", rows.map((r) => r.id));
   await db.insert(schema.leads).values({
@@ -87,14 +119,30 @@ export async function createLead(formData: FormData): Promise<void> {
     notes: str(formData.get("notes")),
     stage: "baru",
     value: num(formData.get("value")),
-    campaignId: str(formData.get("campaignId")),
+    campaignId,
+    customerId: existingCustomer && attachExisting ? existingCustomer.id : null,
+    salesEmployeeId: sales.assignment.salesEmployeeId,
+    salesNoSales: sales.assignment.salesNoSales,
+    referredByCustomerId,
   });
-  await logAudit(await currentActor(), `Lead ${id} dibuat`, `${name} — ${source} (${phone || contactHandle}).`);
+  await logAudit(
+    await currentActor(),
+    `Lead ${id} dibuat`,
+    `${name} — ${source} (${phone || contactHandle}), sales: ${salesAssignmentLabel(sales.assignment, sales.employeeName)}${existingCustomer ? `, nomor sama dengan customer ${existingCustomer.id}${attachExisting ? " (ditempel sebagai order ulang)" : " (belum ditempel)"}` : ""}.`,
+  );
   revalidatePath("/marketing/leads");
   revalidatePath("/marketing/pipeline");
   revalidatePath("/marketing/omnichat");
   revalidatePath("/");
   return;
+}
+
+export async function attachLeadToExistingCustomer(leadId: string): Promise<{ ok: boolean; message: string }> {
+  const r = await attachLeadLib(leadId, await currentActor());
+  revalidatePath("/marketing/leads");
+  revalidatePath("/marketing/customers");
+  revalidatePath("/marketing/omnichat");
+  return r;
 }
 
 /**
@@ -162,20 +210,28 @@ export async function updateLeadStage(leadId: string, stage: string): Promise<vo
 
 export async function createCustomer(formData: FormData): Promise<void> {
   if (!db) return;
+  const name = str(formData.get("name"));
+  const source = str(formData.get("source"));
+  if (!name) return;
+  if (source && source !== "Referensi" && !LEAD_SOURCES.includes(source)) return;
+  const referredByCustomerId = await validReferrerId(str(formData.get("referredByCustomerId")));
+  if (referredByCustomerId === undefined) return;
   const rows = await db.select({ id: schema.customers.id }).from(schema.customers);
   const id = await nextDocId("CUST", rows.map((r) => r.id));
   await db.insert(schema.customers).values({
     id,
     companyId: 1,
-    name: str(formData.get("name")),
+    name,
     contact: str(formData.get("contact")),
     phone: str(formData.get("phone")),
+    contactHandle: str(formData.get("contactHandle")).replace(/^@+/, "").trim(),
     email: str(formData.get("email")),
     address: str(formData.get("address")),
-    source: str(formData.get("source")),
+    source,
+    referredByCustomerId,
     notes: str(formData.get("notes")),
   });
-  await logAudit(await currentActor(), `Customer ${id} dibuat`, `${str(formData.get("name"))}.`);
+  await logAudit(await currentActor(), `Customer ${id} dibuat`, `${name}.`);
   revalidatePath("/marketing/customers");
   return;
 }
@@ -196,6 +252,7 @@ export async function updateCustomer(formData: FormData): Promise<void> {
     email: str(formData.get("email")),
     address: str(formData.get("address")),
     source: str(formData.get("source")),
+    referredByCustomerId: str(formData.get("referredByCustomerId")) || null,
   });
   revalidatePath("/marketing/customers");
   const params = new URLSearchParams();
@@ -221,7 +278,36 @@ export async function createQuotation(formData: FormData): Promise<void> {
   if (!db) return;
   const items = readItems(formData);
   if (items.length === 0) return;
-  const customerId = str(formData.get("customerId"));
+  const leadId = str(formData.get("leadId"));
+  let customerId = str(formData.get("customerId"));
+  if (!leadId && !customerId) return; // penawaran menempel ke lead ATAU customer
+  let lead: typeof schema.leads.$inferSelect | undefined;
+  if (leadId) {
+    [lead] = await db.select().from(schema.leads).where(eq(schema.leads.id, leadId));
+    if (!lead) return;
+    if (customerId && lead.customerId && lead.customerId !== customerId) return;
+    if (!customerId && lead.customerId) customerId = lead.customerId;
+  }
+  if (customerId) {
+    const [customer] = await db.select().from(schema.customers).where(eq(schema.customers.id, customerId));
+    if (!customer) return;
+    // Lead lama yang order lagi ke customer yang sama: tautkan identitasnya.
+    if (lead && !lead.customerId) {
+      await db.update(schema.leads).set({ customerId }).where(eq(schema.leads.id, lead.id));
+    }
+  }
+  // Sales mengikuti lead bila lead sudah punya penanggung jawab/Tanpa sales;
+  // selain itu pilihan dropdown wajib (termasuk penawaran langsung customer).
+  let salesAssignment: { salesEmployeeId: string | null; salesNoSales: boolean };
+  let salesName: string | null = null;
+  if (lead && hasSalesAssignment(lead)) {
+    salesAssignment = { salesEmployeeId: lead.salesEmployeeId, salesNoSales: lead.salesNoSales };
+  } else {
+    const sales = await parseSalesSelection(str(formData.get("salesEmployeeId")));
+    if (!sales.ok) return;
+    salesAssignment = sales.assignment;
+    salesName = sales.employeeName;
+  }
   const products = await db.select().from(schema.products);
   // Harga member & quantity otomatis bila harga dikosongkan (0).
   let standardTotal = 0;
@@ -279,8 +365,10 @@ export async function createQuotation(formData: FormData): Promise<void> {
   await db.insert(schema.quotations).values({
     id,
     companyId: 1,
-    customerId,
-    leadId: str(formData.get("leadId")),
+    customerId: customerId || null,
+    leadId: leadId || null,
+    salesEmployeeId: salesAssignment.salesEmployeeId,
+    salesNoSales: salesAssignment.salesNoSales,
     status: "draft",
     validUntil: str(formData.get("validUntil")),
     total,
@@ -314,7 +402,7 @@ export async function createQuotation(formData: FormData): Promise<void> {
       requestedBy: await currentActor(),
     });
   }
-  await logAudit(await currentActor(), `Quotation ${id} dibuat`, `Total Rp${total.toLocaleString("id-ID")} (diskon ${discountPct}%, PPn Rp${ppn.toLocaleString("id-ID")}).`);
+  await logAudit(await currentActor(), `Quotation ${id} dibuat`, `Total Rp${total.toLocaleString("id-ID")} (diskon ${discountPct}%, PPn Rp${ppn.toLocaleString("id-ID")}), ${customerId ? `customer ${customerId}` : `lead ${leadId} (customer belum lahir)`}, sales: ${salesAssignmentLabel(salesAssignment, salesName)}.`);
   revalidatePath("/marketing/quotations");
   return;
 }
@@ -349,20 +437,52 @@ export async function setQuotationStatus(quotationId: string, status: string): P
   return;
 }
 
-export async function createSalesOrder(quotationId: string): Promise<void> {
-  if (!db) return;
+export async function createSalesOrder(
+  quotationId: string,
+  salesSelection?: string,
+): Promise<{ ok: boolean; message: string; salesOrderId?: string; customerId?: string }> {
+  if (!db) return { ok: false, message: "Database tidak tersedia." };
   const qs = await db.select().from(schema.quotations).where(eq(schema.quotations.id, quotationId));
-  if (qs.length === 0) return;
+  if (qs.length === 0) return { ok: false, message: "Quotation tidak ditemukan." };
   const q = qs[0];
-  if (q.status !== "disetujui") return;
+  if (q.status !== "disetujui") return { ok: false, message: "Quotation belum disetujui." };
+  // Sales wajib: pilihan eksplisit di form menang; tanpa argumen (jalur
+  // programatik lama) mewarisi assignment quotation. Quotation lama yang
+  // belum tercatat + tidak ada pilihan = ditolak.
+  let salesAssignment: { salesEmployeeId: string | null; salesNoSales: boolean };
+  let salesName: string | null = null;
+  if (salesSelection !== undefined) {
+    const sales = await parseSalesSelection(salesSelection);
+    if (!sales.ok) return { ok: false, message: sales.error };
+    salesAssignment = sales.assignment;
+    salesName = sales.employeeName;
+  } else if (hasSalesAssignment(q)) {
+    salesAssignment = { salesEmployeeId: q.salesEmployeeId, salesNoSales: q.salesNoSales };
+  } else {
+    return { ok: false, message: "Sales wajib dipilih — pilih karyawan sales atau \"Tanpa sales\"." };
+  }
+  // ID customer lahir saat order masuk: quotation yang menempel ke lead
+  // melahirkan/menempel customer sekarang, lead ditandai menang.
+  let customerId = q.customerId;
+  if (!customerId) {
+    if (!q.leadId) return { ok: false, message: "Quotation tidak punya lead maupun customer." };
+    const ensured = await ensureCustomerForLead(q.leadId, await currentActor());
+    if (!ensured.ok || !ensured.customerId) return { ok: false, message: ensured.message };
+    customerId = ensured.customerId;
+    await db.update(schema.leads).set({ stage: "menang" }).where(eq(schema.leads.id, q.leadId));
+    await db.update(schema.quotations).set({ customerId }).where(eq(schema.quotations.id, quotationId));
+  }
   const rows = await db.select({ id: schema.salesOrders.id }).from(schema.salesOrders);
   const id = await nextDocId("SO", rows.map((r) => r.id));
   const items = await db.select().from(schema.quotationItems).where(eq(schema.quotationItems.quotationId, quotationId));
   await db.insert(schema.salesOrders).values({
     id,
     companyId: 1,
-    customerId: q.customerId,
+    customerId,
     quotationId,
+    leadId: q.leadId,
+    salesEmployeeId: salesAssignment.salesEmployeeId,
+    salesNoSales: salesAssignment.salesNoSales,
     status: "baru",
     total: q.total,
     discountPct: q.discountPct,
@@ -392,11 +512,13 @@ export async function createSalesOrder(quotationId: string): Promise<void> {
       requestedBy: await currentActor(),
     });
   }
-  await logAudit(await currentActor(), `Sales Order ${id} dibuat`, `Dari quotation ${quotationId} (${q.total.toLocaleString("id-ID")}).`);
+  await logAudit(await currentActor(), `Sales Order ${id} dibuat`, `Dari quotation ${quotationId} (${q.total.toLocaleString("id-ID")}), customer ${customerId}, sales: ${salesAssignmentLabel(salesAssignment, salesName)}.`);
   revalidatePath("/marketing/sales-orders");
   revalidatePath("/marketing/quotations");
+  revalidatePath("/marketing/leads");
+  revalidatePath("/marketing/customers");
   revalidatePath("/");
-  return;
+  return { ok: true, message: `Sales Order ${id} dibuat untuk customer ${customerId}.`, salesOrderId: id, customerId };
 }
 
 export async function setSalesOrderStatus(soId: string, status: string): Promise<void> {
@@ -1010,6 +1132,7 @@ export async function createEmployee(formData: FormData): Promise<void> {
     position: str(formData.get("position")),
     department: str(formData.get("department")),
     roleName: str(formData.get("roleName")) || "Staff / Umum",
+    isSales: str(formData.get("isSales")) === "1",
     joinDate: str(formData.get("joinDate")) || todayStr(),
     status: "aktif",
     phone: str(formData.get("phone")),
@@ -1017,8 +1140,28 @@ export async function createEmployee(formData: FormData): Promise<void> {
     salary: num(formData.get("salary")),
     leaveBalance: 12,
   });
-  await logAudit(await currentActor(), `Karyawan ${id} dibuat`, `${str(formData.get("name"))} — ${str(formData.get("position"))}.`);
+  await logAudit(await currentActor(), `Karyawan ${id} dibuat`, `${str(formData.get("name"))} — ${str(formData.get("position"))}${str(formData.get("isSales")) === "1" ? " (ditandai sales)" : ""}.`);
   revalidatePath("/hr/employees");
+  return;
+}
+
+/** Tandai / lepas tanda sales pada karyawan (master orang). */
+export async function setEmployeeSales(employeeId: string, isSales: boolean): Promise<void> {
+  if (!db) return;
+  const [employee] = await db.select().from(schema.employees).where(eq(schema.employees.id, employeeId));
+  if (!employee) return;
+  await db.update(schema.employees).set({ isSales }).where(eq(schema.employees.id, employeeId));
+  await logAudit(
+    await currentActor(),
+    isSales ? `Karyawan ${employeeId} ditandai sales` : `Tanda sales ${employeeId} dilepas`,
+    `${employee.name} — ${employee.position}.`,
+  );
+  revalidatePath("/hr/employees");
+  revalidatePath("/marketing/leads");
+  revalidatePath("/marketing/quotations");
+  revalidatePath("/marketing/sales-orders");
+  revalidatePath("/marketing/pos");
+  revalidatePath("/marketing/targets");
   return;
 }
 

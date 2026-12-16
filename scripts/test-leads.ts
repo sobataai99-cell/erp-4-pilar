@@ -100,7 +100,7 @@ async function main() {
   check("konversi berhasil", r1.ok === true, r1.message);
   const [leadSesudah] = await db.select().from(schema.leads).where(eq(schema.leads.id, "LD-900"));
   check("lead.customerId terisi", !!leadSesudah.customerId, `customerId=${leadSesudah.customerId}`);
-  const [custBaru] = await db.select().from(schema.customers).where(eq(schema.customers.id, leadSesudah.customerId));
+  const [custBaru] = await db.select().from(schema.customers).where(eq(schema.customers.id, leadSesudah.customerId ?? ""));
   check("customer baru dibuat", !!custBaru, `id=${leadSesudah.customerId}`);
   check("data customer sama dengan lead", custBaru.name === "Toko Uji Coba" && custBaru.phone === "081900000001" && custBaru.email === "uji@coba.id" && custBaru.address === "Jl. Uji Coba No. 9, Surabaya" && custBaru.source === "WhatsApp");
   const customersAfter1 = await db.select().from(schema.customers);
@@ -136,7 +136,7 @@ async function main() {
   console.log("Cleanup: hapus lead + customer uji");
   await db.delete(schema.leads).where(eq(schema.leads.id, "LD-900"));
   await db.delete(schema.leads).where(eq(schema.leads.id, "LD-901"));
-  await db.delete(schema.customers).where(eq(schema.customers.id, leadSesudah.customerId));
+  await db.delete(schema.customers).where(eq(schema.customers.id, leadSesudah.customerId ?? ""));
   const leadsAkhir = await db.select().from(schema.leads);
   const customersAkhir = await db.select().from(schema.customers);
   check("lead contoh tersisa", leadsAkhir.length === baseCount, `dapat ${leadsAkhir.length}`);

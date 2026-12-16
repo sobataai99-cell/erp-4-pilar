@@ -47,10 +47,10 @@ const empty = {
 };
 
 function cust(id: string): Customer {
-  return { id, name: id, contact: "", phone: "", contactHandle: "", email: "", address: "", source: "WhatsApp", notes: "" };
+  return { id, name: id, contact: "", phone: "", contactHandle: "", email: "", address: "", source: "WhatsApp", referredByCustomerId: null, notes: "" };
 }
 function so(id: string, customerId: string, total: number): SalesOrder {
-  return { id, customerId, customerName: customerId, quotationId: "", status: "selesai", total, deliveryDate: "", createdAt: "", items: [{ productId: "P1", productName: "X", qty: 1, price: total, subtotal: total }] };
+  return { id, customerId, customerName: customerId, quotationId: "", leadId: "", salesEmployeeId: null, salesNoSales: false, status: "selesai", total, deliveryDate: "", createdAt: "", items: [{ productId: "P1", productName: "X", qty: 1, price: total, subtotal: total }] };
 }
 function inv(id: string, customerId: string, soId: string, amount: number, invoiceDate: string): Receivable {
   return { id, customerId, customerName: customerId, salesOrderId: soId, amount, paid: 0, dueDate: "", status: "belum_lunas", invoiceDate };

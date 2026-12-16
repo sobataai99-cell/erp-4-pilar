@@ -11,6 +11,7 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
+import { LEAD_SOURCES } from "@/lib/catalog";
 
 async function logAudit(actor: string, action: string, note: string) {
   if (!db) return;
@@ -29,6 +30,7 @@ export type CustomerUpdate = {
   email: string;
   address: string;
   source: string;
+  referredByCustomerId?: string | null;
 };
 
 /**
@@ -51,6 +53,19 @@ export async function updateCustomer(
   if (!phone && !email && !contactHandle) {
     return { ok: false, message: "Minimal satu jalur kontak harus diisi — nomor WA, email, atau nama akun/username. Tidak boleh dikosongkan semua." };
   }
+  const source = (fields.source ?? "").trim();
+  // "Referensi" adalah ejaan lama yang masih ada di data contoh.
+  if (source && source !== "Referensi" && !LEAD_SOURCES.includes(source)) {
+    return { ok: false, message: "Sumber harus dipilih dari daftar sumber yang tersedia." };
+  }
+  const referredByCustomerId = fields.referredByCustomerId?.trim() || null;
+  if (referredByCustomerId === customerId) {
+    return { ok: false, message: "Customer tidak bisa mereferensikan dirinya sendiri." };
+  }
+  if (referredByCustomerId) {
+    const [referrer] = await db.select().from(schema.customers).where(eq(schema.customers.id, referredByCustomerId));
+    if (!referrer) return { ok: false, message: "Customer pereferensi tidak ditemukan." };
+  }
   await db
     .update(schema.customers)
     .set({
@@ -60,7 +75,8 @@ export async function updateCustomer(
       contactHandle,
       email,
       address: (fields.address ?? "").trim(),
-      source: (fields.source ?? "").trim(),
+      source,
+      referredByCustomerId,
     })
     .where(eq(schema.customers.id, customerId));
   const describe = [phone ? `WA ${phone}` : "", email ? `email ${email}` : "", contactHandle ? `akun ${contactHandle}` : ""]

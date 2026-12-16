@@ -1,5 +1,7 @@
 import { connection } from "next/server";
-import { loadSalesOrders, loadQuotations } from "@/lib/data";
+import { loadSalesOrders, loadQuotations, loadEmployees } from "@/lib/data";
+import { SalesSelect } from "@/components/SalesSelect";
+import { loadSalesOptions, salesAssignmentLabel, salesSelectionValue } from "@/lib/sales";
 import { hasDb } from "@/db";
 import { canManage } from "@/lib/rbac";
 import { createSalesOrder, setSalesOrderStatus } from "@/app/actions";
@@ -12,28 +14,55 @@ async function setStatus(formData: FormData) {
 
 async function fromQuotation(formData: FormData) {
   "use server";
-  await createSalesOrder(String(formData.get("quotationId")));
+  await createSalesOrder(String(formData.get("quotationId")), String(formData.get("salesEmployeeId") ?? ""));
 }
 
 export default async function SalesOrdersPage() {
   await connection();
-  const [sos, quotes, canEdit] = await Promise.all([
+  const [sos, quotes, canEdit, employees, salesOptions] = await Promise.all([
     loadSalesOrders(),
     loadQuotations(),
     canManage("Sales Order & Kontrak"),
+    loadEmployees(),
+    loadSalesOptions(),
   ]);
+  const employeeById = new Map(employees.map((e) => [e.id, e]));
   const approved = quotes.filter((q) => q.status === "disetujui");
   return (
     <div>
-      <PageHeader title="Sales Order & Kontrak" sub="Pesanan yang sudah pasti dari pelanggan. Dari sini Produksi membuat Work Order, lalu pengiriman dan penagihan." />
+      <PageHeader title="Sales Order & Kontrak" sub="Pesanan yang sudah pasti. Sales wajib dipilih — mewarisi dari lead/quotation, bisa diganti termasuk “Tanpa sales”. Quotation dari lead melahirkan ID customer saat SO dibuat." />
       {!hasDb && <NoDbNote />}
+      {canEdit && approved.length > 0 && (
+        <Card className="mb-4">
+          <CardHeader title="Buat Sales Order dari penawaran yang disetujui" sub="Nomor SO dibuat otomatis (SO-XXX). Sales terisi dari lead/quotation dan bisa diganti sebelum dibuat." />
+          <div className="divide-y divide-slate-100">
+            {approved.map((q) => (
+              <form key={q.id} action={fromQuotation} className="flex flex-wrap items-end gap-4 p-5">
+                <input type="hidden" name="quotationId" value={q.id} />
+                <div className="min-w-[220px] flex-1">
+                  <div className="text-sm font-semibold text-slate-900">{q.id} — {q.customerName}</div>
+                  <div className="text-xs text-slate-500">
+                    Rp{q.total.toLocaleString("id-ID")}
+                    {q.leadId ? ` · Lead ${q.leadId}` : ""}
+                    {q.customerId ? ` · Customer ${q.customerId}` : " · customer lahir saat SO dibuat"}
+                  </div>
+                </div>
+                <Field label="Sales *">
+                  <SalesSelect options={salesOptions} defaultValue={salesSelectionValue(q)} className={inputCls} />
+                </Field>
+                <SubmitButton label="Buat Sales Order" />
+              </form>
+            ))}
+          </div>
+        </Card>
+      )}
       <Card>
         <CardHeader title="Semua sales order" sub={`${sos.length} pesanan tercatat.`} />
         <TableWrap>
-          <table className="w-full min-w-[720px] border-collapse">
+          <table className="w-full min-w-[900px] border-collapse">
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50/60">
-                <Th>ID</Th><Th>Pelanggan</Th><Th>Tanggal</Th><Th>Total</Th><Th>Status</Th>
+                <Th>ID</Th><Th>Customer</Th><Th>Sales</Th><Th>Asal</Th><Th>Tanggal kirim</Th><Th>Total</Th><Th>Status</Th>
                 {canEdit && <Th>Aksi</Th>}
               </tr>
             </thead>
@@ -41,7 +70,9 @@ export default async function SalesOrdersPage() {
               {sos.map((so) => (
                 <tr key={so.id} className="border-b border-slate-100 last:border-0">
                   <Td className="font-mono text-xs">{so.id}</Td>
-                  <Td className="font-semibold text-slate-900">{so.customerName}</Td>
+                  <Td className="font-semibold text-slate-900">{so.customerName}<br /><span className="font-normal text-xs text-slate-500">{so.customerId}</span></Td>
+                  <Td className="whitespace-nowrap text-xs">{salesAssignmentLabel(so, so.salesEmployeeId ? employeeById.get(so.salesEmployeeId)?.name : null)}</Td>
+                  <Td className="text-xs">{so.quotationId ? `Quotation ${so.quotationId}` : "Tanpa quotation"}{so.leadId ? <><br />Lead {so.leadId}</> : null}</Td>
                   <Td>{so.deliveryDate || "—"}</Td>
                   <Td><Money value={so.total} /></Td>
                   <Td><StatusBadge status={so.status} /></Td>
@@ -64,21 +95,6 @@ export default async function SalesOrdersPage() {
         </TableWrap>
       </Card>
 
-      {canEdit && approved.length > 0 && (
-        <Card className="mt-4">
-          <CardHeader title="Buat Sales Order dari penawaran yang disetujui" sub="Nomor SO dibuat otomatis (SO-XXX)." />
-          <form action={fromQuotation} className="flex flex-wrap items-end gap-4 p-5">
-            <Field label="Penawaran yang disetujui">
-              <select name="quotationId" required className={inputCls}>
-                {approved.map((q) => (
-                  <option key={q.id} value={q.id}>{q.id} — {q.customerId} — Rp{q.total.toLocaleString("id-ID")}</option>
-                ))}
-              </select>
-            </Field>
-            <SubmitButton label="Buat Sales Order" />
-          </form>
-        </Card>
-      )}
     </div>
   );
 }

@@ -61,8 +61,13 @@ export async function destroySession(): Promise<void> {
 /** Pengguna dari sesi aktif; null bila belum login / sesi kedaluwarsa. */
 export async function getSessionUser(): Promise<SessionUser | null> {
   if (!db) return null;
-  const c = await cookies();
-  const token = c.get(SESSION_COOKIE)?.value;
+  let token: string | undefined;
+  try {
+    const c = await cookies();
+    token = c.get(SESSION_COOKIE)?.value;
+  } catch {
+    return null; // di luar konteks request (skrip uji) = tidak ada sesi
+  }
   if (!token) return null;
   try {
     const rows = await db.select().from(schema.sessions).where(eq(schema.sessions.id, token));

@@ -36,7 +36,7 @@ const empty = {
 };
 
 function mkLead(id: string, stage: string, value: number, source = "WhatsApp"): Lead {
-  return { id, name: id, source, phone: "", contactHandle: "", email: "", address: "", notes: "", stage, value, campaignId: "", customerId: "", createdAt: "" };
+  return { id, name: id, source, phone: "", contactHandle: "", email: "", address: "", notes: "", stage, value, campaignId: "", customerId: "", salesEmployeeId: null, salesNoSales: false, referredByCustomerId: null, createdAt: "" };
 }
 
 async function main() {
@@ -70,7 +70,8 @@ async function main() {
   // DO/faktur) TIDAK terhitung → realisasi Des Rp0.
   check("omzet Des 2026 Rp0 (belum ada faktur Des)", d.monthActual === 0, `dapat Rp${d.monthActual}`);
   check("realisasi New Des Rp0, Eksisting Rp0, Retail Rp0", d.monthNewActual === 0 && d.monthExistingActual === 0 && d.monthRetailActual === 0, `dapat New ${d.monthNewActual} Eks ${d.monthExistingActual} Ret ${d.monthRetailActual}`);
-  check("target Des 2026 Rp25.000.000, pencapaian 0%", d.monthTarget === 25000000 && d.monthPct === 0, `target Rp${d.monthTarget} pct ${d.monthPct}`);
+  const decCompanyTarget = targets.filter((t) => t.period === "2026-12" && (!t.targetScope || t.targetScope === "perusahaan")).reduce((sum, t) => sum + t.target, 0);
+  check(`target Des 2026 perusahaan Rp${decCompanyTarget.toLocaleString("id-ID")}, pencapaian 0%`, d.monthTarget === decCompanyTarget && d.monthPct === 0, `target Rp${d.monthTarget} pct ${d.monthPct}`);
   // November tetap: SO-001 (faktur 19 meja Rp16.150.000, DO 25 Nov) + SO-003 (Rp25.500.000, DO 28 Nov).
   const dNov = computeTujuhJurus({ leads, customers, salesOrders, posSales, quotations, campaigns, targets, members: memberData.members, vouchers: memberData.vouchers, receivables, salesReturns, period: "2026-11" });
   check("omzet Nov 2026 Rp41.650.000 (SO-001 19 meja + SO-003)", dNov.monthActual === 41650000, `dapat Rp${dNov.monthActual}`);
@@ -119,15 +120,15 @@ async function main() {
   const syn2 = computeTujuhJurus({
     ...empty,
     customers: [
-      { id: "C1", name: "Satu", contact: "", phone: "", email: "", address: "", source: "WhatsApp", notes: "", contactHandle: "" },
-      { id: "C2", name: "Dua", contact: "", phone: "", email: "", address: "", source: "Instagram", notes: "", contactHandle: "" },
+      { id: "C1", name: "Satu", contact: "", phone: "", email: "", address: "", source: "WhatsApp", notes: "", referredByCustomerId: null, contactHandle: "" },
+      { id: "C2", name: "Dua", contact: "", phone: "", email: "", address: "", source: "Instagram", notes: "", referredByCustomerId: null, contactHandle: "" },
     ],
     salesOrders: [
-      { id: "S1", customerId: "C1", customerName: "Satu", quotationId: "", status: "selesai", total: 10000000, deliveryDate: "2026-12-05", createdAt: "2026-12-05", items: [{ productId: "P1", productName: "X", qty: 2, price: 5000000, subtotal: 10000000 }] },
-      { id: "S2", customerId: "C1", customerName: "Satu", quotationId: "", status: "selesai", total: 20000000, deliveryDate: "2026-12-20", createdAt: "2026-12-20", items: [{ productId: "P1", productName: "X", qty: 4, price: 5000000, subtotal: 20000000 }] },
-      { id: "S3", customerId: "C2", customerName: "Dua", quotationId: "", status: "selesai", total: 5000000, deliveryDate: "2026-11-10", createdAt: "2026-11-10", items: [{ productId: "P1", productName: "X", qty: 1, price: 5000000, subtotal: 5000000 }] },
+      { id: "S1", customerId: "C1", customerName: "Satu", quotationId: "", leadId: "", salesEmployeeId: null, salesNoSales: false, status: "selesai", total: 10000000, deliveryDate: "2026-12-05", createdAt: "2026-12-05", items: [{ productId: "P1", productName: "X", qty: 2, price: 5000000, subtotal: 10000000 }] },
+      { id: "S2", customerId: "C1", customerName: "Satu", quotationId: "", leadId: "", salesEmployeeId: null, salesNoSales: false, status: "selesai", total: 20000000, deliveryDate: "2026-12-20", createdAt: "2026-12-20", items: [{ productId: "P1", productName: "X", qty: 4, price: 5000000, subtotal: 20000000 }] },
+      { id: "S3", customerId: "C2", customerName: "Dua", quotationId: "", leadId: "", salesEmployeeId: null, salesNoSales: false, status: "selesai", total: 5000000, deliveryDate: "2026-11-10", createdAt: "2026-11-10", items: [{ productId: "P1", productName: "X", qty: 1, price: 5000000, subtotal: 5000000 }] },
       // S4: ada tanggal kirim rencana tapi TANPA faktur → bukan transaksi.
-      { id: "S4", customerId: "C2", customerName: "Dua", quotationId: "", status: "baru", total: 7000000, deliveryDate: "2026-12-25", createdAt: "2026-12-25", items: [{ productId: "P1", productName: "X", qty: 1, price: 7000000, subtotal: 7000000 }] },
+      { id: "S4", customerId: "C2", customerName: "Dua", quotationId: "", leadId: "", salesEmployeeId: null, salesNoSales: false, status: "baru", total: 7000000, deliveryDate: "2026-12-25", createdAt: "2026-12-25", items: [{ productId: "P1", productName: "X", qty: 1, price: 7000000, subtotal: 7000000 }] },
     ],
     // Faktur terbit (tanggal faktur menentukan bulan realisasi).
     receivables: [
@@ -153,16 +154,16 @@ async function main() {
   const syn3 = computeTujuhJurus({
     ...empty,
     customers: [
-      { id: "C1", name: "Satu", contact: "", phone: "", email: "", address: "", source: "WhatsApp", notes: "", contactHandle: "" },
-      { id: "C2", name: "Dua", contact: "", phone: "", email: "", address: "", source: "Instagram", notes: "", contactHandle: "" },
+      { id: "C1", name: "Satu", contact: "", phone: "", email: "", address: "", source: "WhatsApp", notes: "", referredByCustomerId: null, contactHandle: "" },
+      { id: "C2", name: "Dua", contact: "", phone: "", email: "", address: "", source: "Instagram", notes: "", referredByCustomerId: null, contactHandle: "" },
     ],
     salesOrders: [
-      { id: "S1", customerId: "C1", customerName: "Satu", quotationId: "", status: "selesai", total: 10000000, deliveryDate: "2026-11-05", createdAt: "2026-11-05", items: [{ productId: "P1", productName: "X", qty: 2, price: 5000000, subtotal: 10000000 }] },
+      { id: "S1", customerId: "C1", customerName: "Satu", quotationId: "", leadId: "", salesEmployeeId: null, salesNoSales: false, status: "selesai", total: 10000000, deliveryDate: "2026-11-05", createdAt: "2026-11-05", items: [{ productId: "P1", productName: "X", qty: 2, price: 5000000, subtotal: 10000000 }] },
       // S2: tanpa faktur → BUKAN transaksi sama sekali, bukan
       // cuma "tidak masuk bulan".
-      { id: "S2", customerId: "C1", customerName: "Satu", quotationId: "", status: "selesai", total: 20000000, deliveryDate: "", createdAt: "2026-12-20", items: [{ productId: "P1", productName: "X", qty: 4, price: 5000000, subtotal: 20000000 }] },
+      { id: "S2", customerId: "C1", customerName: "Satu", quotationId: "", leadId: "", salesEmployeeId: null, salesNoSales: false, status: "selesai", total: 20000000, deliveryDate: "", createdAt: "2026-12-20", items: [{ productId: "P1", productName: "X", qty: 4, price: 5000000, subtotal: 20000000 }] },
       // SO dari POS — harus dihitung lewat baris POS-nya, bukan dua kali.
-      { id: "S9", customerId: "C1", customerName: "Satu", quotationId: "", status: "selesai", total: 7000000, deliveryDate: "", createdAt: "2026-12-10", items: [{ productId: "P1", productName: "X", qty: 1, price: 7000000, subtotal: 7000000 }] },
+      { id: "S9", customerId: "C1", customerName: "Satu", quotationId: "", leadId: "", salesEmployeeId: null, salesNoSales: false, status: "selesai", total: 7000000, deliveryDate: "", createdAt: "2026-12-10", items: [{ productId: "P1", productName: "X", qty: 1, price: 7000000, subtotal: 7000000 }] },
     ],
     receivables: [
       { id: "INV-S1", customerId: "C1", customerName: "Satu", salesOrderId: "S1", amount: 10000000, paid: 0, dueDate: "", status: "belum_lunas", invoiceDate: "2026-11-05" },
@@ -170,10 +171,10 @@ async function main() {
       { id: "INV-S9", customerId: "C1", customerName: "Satu", salesOrderId: "S9", amount: 7000000, paid: 7000000, dueDate: "", status: "lunas", invoiceDate: "2026-12-10" },
     ],
     posSales: [
-      { id: "P1", customerId: "C2", memberId: null, total: 5000000, createdAt: "2026-12-03", salesOrderId: "", units: 3 },
-      { id: "P2", customerId: "C1", memberId: null, total: 7000000, createdAt: "2026-12-10", salesOrderId: "S9", units: 1 },
+      { id: "P1", customerId: "C2", memberId: null, total: 5000000, createdAt: "2026-12-03", salesOrderId: "", salesEmployeeId: null, salesNoSales: false, units: 3 },
+      { id: "P2", customerId: "C1", memberId: null, total: 7000000, createdAt: "2026-12-10", salesOrderId: "S9", salesEmployeeId: null, salesNoSales: false, units: 1 },
       // Tanpa pelanggan (customerId kosong di baris lama) = Pelanggan Retail.
-      { id: "P3", customerId: null, memberId: null, total: 3000000, createdAt: "2026-12-12", salesOrderId: "", units: 2 },
+      { id: "P3", customerId: null, memberId: null, total: 3000000, createdAt: "2026-12-12", salesOrderId: "", salesEmployeeId: null, salesNoSales: false, units: 2 },
     ],
     members: [{ customerId: "C1", tier: "Silver", pointsBalance: 100, totalSpent: 37000000 }],
     targets: [{ id: 1, period: "2026-12", ownerName: "Agus", target: 35000000, targetNew: 5000000, targetExisting: 30000000 }],
@@ -198,20 +199,20 @@ async function main() {
   const synF1 = computeTujuhJurus({
     ...empty,
     customers: [
-      { id: "C1", name: "Satu", contact: "", phone: "", email: "", address: "", source: "WhatsApp", notes: "", contactHandle: "" },
-      { id: "C2", name: "Dua", contact: "", phone: "", email: "", address: "", source: "Instagram", notes: "", contactHandle: "" },
+      { id: "C1", name: "Satu", contact: "", phone: "", email: "", address: "", source: "WhatsApp", notes: "", referredByCustomerId: null, contactHandle: "" },
+      { id: "C2", name: "Dua", contact: "", phone: "", email: "", address: "", source: "Instagram", notes: "", referredByCustomerId: null, contactHandle: "" },
     ],
     salesOrders: [
       // S0: faktur Nov — transaksi pertama C1 (New di Nov, Eksisting sesudahnya).
-      { id: "S0", customerId: "C1", customerName: "Satu", quotationId: "", status: "selesai", total: 6000000, deliveryDate: "2026-11-06", createdAt: "2026-11-06", items: [{ productId: "P1", productName: "X", qty: 1, price: 6000000, subtotal: 6000000 }] },
+      { id: "S0", customerId: "C1", customerName: "Satu", quotationId: "", leadId: "", salesEmployeeId: null, salesNoSales: false, status: "selesai", total: 6000000, deliveryDate: "2026-11-06", createdAt: "2026-11-06", items: [{ productId: "P1", productName: "X", qty: 1, price: 6000000, subtotal: 6000000 }] },
       // S1: sudah terkirim (DO) tapi BELUM difakturkan → TIDAK dihitung (aturan tanggal faktur).
-      { id: "S1", customerId: "C1", customerName: "Satu", quotationId: "", status: "dikirim", total: 10000000, deliveryDate: "2026-12-05", createdAt: "2026-12-05", items: [{ productId: "P1", productName: "X", qty: 2, price: 5000000, subtotal: 10000000 }] },
+      { id: "S1", customerId: "C1", customerName: "Satu", quotationId: "", leadId: "", salesEmployeeId: null, salesNoSales: false, status: "dikirim", total: 10000000, deliveryDate: "2026-12-05", createdAt: "2026-12-05", items: [{ productId: "P1", productName: "X", qty: 2, price: 5000000, subtotal: 10000000 }] },
       // S2: faktur terbit 21 Des → masuk Desember, nilai = faktur.
-      { id: "S2", customerId: "C1", customerName: "Satu", quotationId: "", status: "selesai", total: 20000000, deliveryDate: "2026-12-20", createdAt: "2026-12-20", items: [{ productId: "P1", productName: "X", qty: 4, price: 5000000, subtotal: 20000000 }] },
+      { id: "S2", customerId: "C1", customerName: "Satu", quotationId: "", leadId: "", salesEmployeeId: null, salesNoSales: false, status: "selesai", total: 20000000, deliveryDate: "2026-12-20", createdAt: "2026-12-20", items: [{ productId: "P1", productName: "X", qty: 4, price: 5000000, subtotal: 20000000 }] },
       // S3: faktur 4jt < total SO 5jt (1 unit belum dikirim) → nilai = faktur, tanggal = tanggal faktur.
-      { id: "S3", customerId: "C2", customerName: "Dua", quotationId: "", status: "selesai", total: 5000000, deliveryDate: "2026-12-10", createdAt: "2026-12-10", items: [{ productId: "P1", productName: "X", qty: 1, price: 5000000, subtotal: 5000000 }] },
+      { id: "S3", customerId: "C2", customerName: "Dua", quotationId: "", leadId: "", salesEmployeeId: null, salesNoSales: false, status: "selesai", total: 5000000, deliveryDate: "2026-12-10", createdAt: "2026-12-10", items: [{ productId: "P1", productName: "X", qty: 1, price: 5000000, subtotal: 5000000 }] },
       // S4: tanggal rencana saja, tanpa faktur → bukan transaksi.
-      { id: "S4", customerId: "C2", customerName: "Dua", quotationId: "", status: "baru", total: 7000000, deliveryDate: "2026-12-25", createdAt: "2026-12-25", items: [{ productId: "P1", productName: "X", qty: 1, price: 7000000, subtotal: 7000000 }] },
+      { id: "S4", customerId: "C2", customerName: "Dua", quotationId: "", leadId: "", salesEmployeeId: null, salesNoSales: false, status: "baru", total: 7000000, deliveryDate: "2026-12-25", createdAt: "2026-12-25", items: [{ productId: "P1", productName: "X", qty: 1, price: 7000000, subtotal: 7000000 }] },
     ],
     receivables: [
       { id: "INV-0", customerId: "C1", customerName: "Satu", salesOrderId: "S0", amount: 6000000, paid: 6000000, dueDate: "", status: "lunas", invoiceDate: "2026-11-06" },

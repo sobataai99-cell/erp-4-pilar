@@ -10,6 +10,7 @@ import {
   loadCampaigns,
   loadReceivables,
   loadSalesReturns,
+  loadEmployees,
   dateInJakarta,
   rp,
 } from "@/lib/data";
@@ -19,6 +20,9 @@ import { canManage } from "@/lib/rbac";
 import { MONTHS_ID, yearPeriods } from "@/lib/periods";
 import { Card, CardHeader, PageHeader, TableWrap, Th, Td, Empty } from "@/components/ui";
 import YearTargetForm, { type YearTargetRow } from "./YearTargetForm";
+import SalesTargetForm from "./SalesTargetForm";
+import { computeSalesReport } from "@/lib/sales-report";
+import { loadSalesOptions } from "@/lib/sales";
 
 export default async function TargetsPage({
   searchParams,
@@ -31,7 +35,7 @@ export default async function TargetsPage({
   const yearParam = Number(sp.tahun);
   const year = Number.isInteger(yearParam) && yearParam >= 2000 && yearParam <= 2100 ? yearParam : Number(today.slice(0, 4));
 
-  const [targets, leads, customers, salesOrders, posSales, quotations, campaigns, memberData, receivables, salesReturns, canEdit] =
+  const [targets, leads, customers, salesOrders, posSales, quotations, campaigns, memberData, receivables, salesReturns, canEdit, employees, salesOptions] =
     await Promise.all([
       loadTargets(),
       loadLeads(),
@@ -44,6 +48,8 @@ export default async function TargetsPage({
       loadReceivables(),
       loadSalesReturns(),
       canManage("Target & Laporan Penjualan"),
+      loadEmployees(),
+      loadSalesOptions(),
     ]);
 
   // Realisasi per bulan dari hitungan yang sama dengan Distribusi Target
@@ -64,9 +70,11 @@ export default async function TargetsPage({
     today,
   });
   const months = d.target.months;
+  const salesReport = computeSalesReport({ year, targets, employees, salesOrders, posSales, receivables, salesReturns });
 
   const gridRows: YearTargetRow[] = yearPeriods(year).map((period) => {
-    const rows = targets.filter((t) => t.period === period);
+    // Grid = target perusahaan saja; rincian per sales tidak ikut dijumlah.
+    const rows = targets.filter((t) => t.period === period && (!t.targetScope || t.targetScope === "perusahaan"));
     return {
       period,
       targetNew: rows.reduce((s, t) => s + t.targetNew, 0),
@@ -79,7 +87,7 @@ export default async function TargetsPage({
     <div>
       <PageHeader
         title="Target & Laporan Penjualan"
-        sub="Target omzet disusun per bulan (New + Eksisting, diisi manual); target tahunan otomatis jumlahnya. Realisasi dihitung dari tanggal faktur terbit dan struk POS, dikurangi retur selesai."
+        sub="Target perusahaan disusun per bulan (New + Eksisting); target per sales adalah rincian terpisah dan tidak menggandakan target perusahaan. Realisasi dari tanggal faktur + struk POS − retur selesai."
       />
       {canEdit ? (
         <YearTargetForm key={year} year={year} rows={gridRows} />
@@ -146,6 +154,39 @@ export default async function TargetsPage({
           </table>
           {targets.length === 0 && <Empty text="Belum ada target penjualan." />}
         </TableWrap>
+      </Card>
+      <Card className="mt-4">
+        <CardHeader
+          title={`Target & realisasi per sales ${year}`}
+          sub="Realisasi berdasarkan kolom Sales di faktur SO dan struk POS. “Tanpa sales” adalah pilihan sadar; “Belum tercatat” adalah data lama sebelum kolom Sales wajib."
+        />
+        <TableWrap>
+          <table className="w-full min-w-[820px] border-collapse">
+            <thead>
+              <tr className="border-b border-slate-100 bg-slate-50/60">
+                <Th>Sales</Th><Th>Target</Th><Th>Target New</Th><Th>Target Eksisting</Th><Th>Realisasi</Th><Th>Transaksi</Th><Th>Pencapaian</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {salesReport.map((r) => (
+                <tr key={r.key} className="border-b border-slate-100 last:border-0">
+                  <Td className="text-sm font-semibold">{r.label}</Td>
+                  <Td className="font-mono text-sm">{r.target > 0 ? rp(r.target) : "—"}</Td>
+                  <Td className="font-mono text-sm">{r.target > 0 ? rp(r.targetNew) : "—"}</Td>
+                  <Td className="font-mono text-sm">{r.target > 0 ? rp(r.targetExisting) : "—"}</Td>
+                  <Td className="font-mono text-sm">{rp(r.actual)}</Td>
+                  <Td className="font-mono text-sm">{r.transactions}</Td>
+                  <Td className="text-sm font-semibold">{r.pct === null ? <span className="text-xs font-normal text-slate-500">tanpa target</span> : `${r.pct}%`}</Td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableWrap>
+        {canEdit && (
+          <div className="border-t border-slate-100">
+            <SalesTargetForm salesOptions={salesOptions} defaultPeriod={today.slice(0, 7)} />
+          </div>
+        )}
       </Card>
       <p className="mt-4 text-xs leading-relaxed text-slate-500">
         Kekurangan bulan lalu tercatat sebagai hutang target di{" "}

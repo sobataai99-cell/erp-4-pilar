@@ -30,6 +30,8 @@ export default function PosPage() {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [search, setSearch] = useState("");
   const [customerId, setCustomerId] = useState("");
+  const [salesSelection, setSalesSelection] = useState("");
+  const salesTouched = useRef(false);
   const [voucherCode, setVoucherCode] = useState("");
   const [appliedVoucher, setAppliedVoucher] = useState("");
   const [voucherMsg, setVoucherMsg] = useState("");
@@ -49,6 +51,9 @@ export default function PosPage() {
   const load = useCallback(async () => {
     const d = await getPosData();
     setData(d);
+    // Default Sales = kasir login (bila karyawan sales aktif); pilihan
+    // manual kasir tidak ditimpa saat data dimuat ulang.
+    if (!salesTouched.current && d.defaultSalesSelection) setSalesSelection(d.defaultSalesSelection);
   }, []);
 
   useEffect(() => {
@@ -147,10 +152,15 @@ export default function PosPage() {
 
   async function handlePay() {
     if (!data?.shift || cart.length === 0) return;
+    if (!salesSelection) {
+      setError("Sales wajib dipilih — pilih karyawan sales atau \"Tanpa sales\".");
+      return;
+    }
     setBusy(true);
     setError("");
     const r = await createPosSale({
       items: cart,
+      salesSelection,
       customerId: customerId || null,
       paymentMethod,
       voucherCode: appliedVoucher || undefined,
@@ -191,7 +201,7 @@ export default function PosPage() {
   if (!data) {
     return (
       <div>
-        <PageHeader title="Kasir POS" sub="Kasir toko: cari produk, keranjang, member & voucher, bayar, lalu cetak struk." />
+        <PageHeader title="Kasir POS" sub="Kasir toko: cari produk, pilih Sales (default kasir login), member & voucher, bayar, lalu cetak struk." />
         <p className="py-10 text-center text-sm text-slate-400">Memuat kasir…</p>
       </div>
     );
@@ -200,7 +210,7 @@ export default function PosPage() {
   if (!data.hasDb) {
     return (
       <div>
-        <PageHeader title="Kasir POS" sub="Kasir toko: cari produk, keranjang, member & voucher, bayar, lalu cetak struk." />
+        <PageHeader title="Kasir POS" sub="Kasir toko: cari produk, pilih Sales (default kasir login), member & voucher, bayar, lalu cetak struk." />
         <div className="mb-5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
           Mode contoh — database belum terhubung. Kasir butuh database Neon untuk menyimpan shift dan penjualan.
         </div>
@@ -220,7 +230,7 @@ export default function PosPage() {
     <div>
       <PageHeader
         title="Kasir POS"
-        sub="Kasir toko: cari produk, keranjang, member & voucher, bayar, lalu cetak struk."
+        sub="Kasir toko: cari produk, pilih Sales (default kasir login), member & voucher, bayar, lalu cetak struk."
         action={
           shift ? (
             <Badge tone="emerald">Kasir buka — {shift.cashier}</Badge>
@@ -345,8 +355,23 @@ export default function PosPage() {
             {/* Kanan: member, voucher, bayar */}
             <div className="space-y-4 lg:col-span-2">
               <Card>
-                <CardHeader title="Pelanggan & member" sub="Harga member & poin dihitung otomatis." />
+                <CardHeader title="Sales, pelanggan & member" sub="Sales wajib dipilih; harga member & poin dihitung otomatis." />
                 <div className="grid gap-4 p-5">
+                  <Field label="Sales *" hint="Default kasir yang login bila ia karyawan sales. Pilih “Tanpa sales” hanya bila memang tidak ada sales-nya.">
+                    <select
+                      value={salesSelection}
+                      required
+                      aria-label="Sales penanggung jawab"
+                      onChange={(e) => { salesTouched.current = true; setSalesSelection(e.target.value); }}
+                      className={inputCls}
+                    >
+                      <option value="">— pilih sales (wajib) —</option>
+                      {data.salesOptions.map((o) => (
+                        <option key={o.id} value={o.id}>{o.name} ({o.id})</option>
+                      ))}
+                      <option value="__tanpa_sales__">Tanpa sales</option>
+                    </select>
+                  </Field>
                   <Field label="Pelanggan (opsional)">
                     <select value={customerId} onChange={(e) => { setCustomerId(e.target.value); setPointsToUse(0); }} className={inputCls}>
                       <option value="">— Pelanggan umum (tanpa member) —</option>

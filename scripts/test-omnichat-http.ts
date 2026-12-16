@@ -197,11 +197,11 @@ async function main() {
     console.log("6) POST action tambah lead (handle saja)");
     const createLeadId = findActionId("createLead");
     const post1 = await postAction("/marketing/leads", cookieAgus, createLeadId, {
-      name: "Uji Form IG", phone: "", contactHandle: "uji.form.ig", source: "Instagram",
+      name: "Uji Form IG", phone: "", contactHandle: "uji.form.ig", source: "Instagram", salesEmployeeId: "KRY-005",
       email: "", address: "", value: "123000", notes: "dari form",
     });
     const [formLead] = await db.select().from(schema.leads).where(eq(schema.leads.name, "Uji Form IG"));
-    check("POST form handle-saja membuat lead baru", !!formLead && formLead.contactHandle === "uji.form.ig" && formLead.phone === "", `status ${post1.status}, lead: ${formLead?.id ?? "tidak ada"}`);
+    check("POST form handle-saja membuat lead baru + sales KRY-005", !!formLead && formLead.contactHandle === "uji.form.ig" && formLead.phone === "" && formLead.salesEmployeeId === "KRY-005", `status ${post1.status}, lead: ${formLead?.id ?? "tidak ada"}`);
     if (formLead) await db.delete(schema.leads).where(eq(schema.leads.id, formLead.id));
 
     // ── 7) POST action tanpa kontak apa pun → ditolak ─────────────────

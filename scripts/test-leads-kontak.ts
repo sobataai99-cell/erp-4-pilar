@@ -131,7 +131,7 @@ async function main() {
     console.log("4) convertLeadToCustomer (handle saja)");
     const rc = await convertLeadToCustomer("LD-K03", "uji");
     const [k03] = await db.select().from(schema.leads).where(eq(schema.leads.id, "LD-K03"));
-    const custs = await db.select().from(schema.customers).where(eq(schema.customers.id, k03.customerId));
+    const custs = await db.select().from(schema.customers).where(eq(schema.customers.id, k03.customerId ?? ""));
     check("lead handle saja bisa dijadikan customer", rc.ok && k03.customerId !== "" && custs.length === 1, rc.message);
     check("customer hasil konversi telepon kosong + catatan ada handle", custs[0]?.phone === "" && (custs[0]?.notes ?? "").includes("uji.tiktok"), custs[0]?.notes ?? "");
     check("customer hasil konversi menyimpan handle di kolomnya", (custs[0] as any)?.contactHandle === "uji.tiktok", String((custs[0] as any)?.contactHandle));
@@ -140,8 +140,9 @@ async function main() {
   } finally {
     console.log("Cleanup: hapus lead + customer uji");
     const [k03] = await db.select().from(schema.leads).where(eq(schema.leads.id, "LD-K03"));
-    if (k03?.customerId) await db.delete(schema.customers).where(eq(schema.customers.id, k03.customerId));
+    const custId = k03?.customerId;
     for (const id of testIds) await db.delete(schema.leads).where(eq(schema.leads.id, id));
+    if (custId) await db.delete(schema.customers).where(eq(schema.customers.id, custId));
     const sisaLeads = await countLeads();
     const sisaCusts = (await db.select().from(schema.customers)).length;
     check(`${baseLeads} lead contoh tersisa`, sisaLeads === baseLeads, `dapat ${sisaLeads}`);

@@ -22,6 +22,7 @@ import { postJournal, nextJournalId, nextDocId } from "@/lib/journal";
 import { currentActor } from "@/lib/auth";
 import { todayStr, RETAIL_CUSTOMER_ID } from "@/lib/data";
 import { lockedPeriodError } from "@/lib/periods";
+import { parseSalesSelection, loadSalesOptions, currentLoginSalesSelection, salesAssignmentLabel, type SalesOption } from "@/lib/sales";
 
 // ── Server Actions POS (Tahap 2, Paket 2 + Paket 4) ─────────────────────
 // Kasir toko: buka/tutup shift, jual (member + voucher + poin + PPn),
@@ -31,6 +32,8 @@ export type PaymentMethod = "tunai" | "transfer" | "qris" | "edc";
 
 export type PosSaleInput = {
   items: { productId: string; qty: number }[];
+  /** Pilihan dropdown Sales: ID karyawan sales / "__tanpa_sales__". Kosong ditolak. */
+  salesSelection?: string;
   customerId?: string | null;
   paymentMethod: PaymentMethod;
   voucherCode?: string;
@@ -148,6 +151,8 @@ export type PosShiftInfo = { id: number; cashier: string; openedAt: string; open
 
 export async function getPosData(): Promise<{
   hasDb: boolean;
+  salesOptions: SalesOption[];
+  defaultSalesSelection: string;
   products: PosCatalogProduct[];
   members: PosMemberRow[];
   customers: { id: string; name: string }[];
@@ -158,6 +163,8 @@ export async function getPosData(): Promise<{
 }> {
   const empty = {
     hasDb: false,
+    salesOptions: [] as SalesOption[],
+    defaultSalesSelection: "",
     products: [] as PosCatalogProduct[],
     members: [] as PosMemberRow[],
     customers: [] as { id: string; name: string }[],
@@ -168,7 +175,9 @@ export async function getPosData(): Promise<{
   };
   if (!db) return empty;
   try {
-    const [products, stockItems, customers, members, shifts, sales] = await Promise.all([
+    const [salesOptions, defaultSalesSelection, products, stockItems, customers, members, shifts, sales] = await Promise.all([
+      loadSalesOptions(),
+      currentLoginSalesSelection(),
       db.select().from(schema.products),
       db.select().from(schema.stockItems),
       db.select().from(schema.customers),
@@ -184,6 +193,8 @@ export async function getPosData(): Promise<{
     const nameByCustomer = new Map(customers.map((c) => [c.id, c.name]));
     return {
       hasDb: true,
+      salesOptions,
+      defaultSalesSelection,
       products: products
         .filter((p) => p.type === "barang_jadi")
         .map((p) => ({ id: p.id, name: p.name, salePrice: p.salePrice, barcode: p.barcode, stock: stockByProduct.get(p.id) ?? 0 }))
@@ -336,6 +347,10 @@ export async function createPosSale(input: PosSaleInput): Promise<PosSaleResult>
   // Tutup buku: penjualan kasir bertanggal bulan terkunci ditolak.
   const lockError = await lockedPeriodError(today);
   if (lockError) return { ok: false, error: lockError };
+  // Sales WAJIB dipilih (default UI = kasir login bila karyawan sales);
+  // "Tanpa sales" eksplisit sah, kosong ditolak server.
+  const sales = await parseSalesSelection(input.salesSelection ?? "");
+  if (!sales.ok) return { ok: false, error: sales.error };
   const actor = await currentActor();
 
   // 1) Hitung harga + diskon + PPn (server, bukan dari layar kasir).
@@ -430,7 +445,10 @@ export async function createPosSale(input: PosSaleInput): Promise<PosSaleResult>
       id: soId,
       companyId: 1,
       customerId,
-      quotationId: "",
+      quotationId: null,
+      leadId: null,
+      salesEmployeeId: sales.assignment.salesEmployeeId,
+      salesNoSales: sales.assignment.salesNoSales,
       status: "selesai",
       total: c.total,
       deliveryDate: "",
@@ -479,6 +497,8 @@ export async function createPosSale(input: PosSaleInput): Promise<PosSaleResult>
     salesOrderId,
     invoiceId,
     cashier: actor,
+    salesEmployeeId: sales.assignment.salesEmployeeId,
+    salesNoSales: sales.assignment.salesNoSales,
   });
   for (const l of c.lines) {
     await db.insert(schema.posSaleItems).values({ posSaleId: posId, productId: l.productId, qty: l.qty, price: l.unitPrice, subtotal: l.subtotal });
@@ -530,7 +550,7 @@ export async function createPosSale(input: PosSaleInput): Promise<PosSaleResult>
     });
   }
 
-  await logAudit("Marketing & Sales", `Penjualan kasir ${posId}`, `${c.total.toLocaleString("id-ID")} (${paymentMethod})${customerId ? ` — ${customerId}` : ""}.`);
+  await logAudit("Marketing & Sales", `Penjualan kasir ${posId}`, `${c.total.toLocaleString("id-ID")} (${paymentMethod})${customerId ? ` — ${customerId}` : ""}, sales: ${salesAssignmentLabel(sales.assignment, sales.employeeName)}.`);
   revalidatePath("/marketing/pos");
   revalidatePath("/marketing/sales-orders");
   revalidatePath("/marketing/member");
@@ -550,6 +570,7 @@ export async function getPosSaleReceipt(posSaleId: string): Promise<
         id: string;
         createdAt: string;
         cashier: string;
+        salesName: string;
         customerName: string | null;
         subtotal: number;
         discount: number;
@@ -569,10 +590,11 @@ export async function getPosSaleReceipt(posSaleId: string): Promise<
   const sales = await db.select().from(schema.posSales).where(eq(schema.posSales.id, posSaleId));
   if (sales.length === 0) return { ok: false, error: `Penjualan ${posSaleId} tidak ditemukan` };
   const s = sales[0];
-  const [items, products, customers] = await Promise.all([
+  const [items, products, customers, employees] = await Promise.all([
     db.select().from(schema.posSaleItems).where(eq(schema.posSaleItems.posSaleId, posSaleId)),
     db.select().from(schema.products),
     db.select().from(schema.customers),
+    db.select().from(schema.employees),
   ]);
   return {
     ok: true,
@@ -580,6 +602,7 @@ export async function getPosSaleReceipt(posSaleId: string): Promise<
       id: s.id,
       createdAt: s.createdAt.toISOString(),
       cashier: s.cashier,
+      salesName: salesAssignmentLabel(s, employees.find((e) => e.id === s.salesEmployeeId)?.name),
       customerName: s.customerId ? (customers.find((c) => c.id === s.customerId)?.name ?? s.customerId) : null,
       subtotal: s.subtotal,
       discount: s.discount,
