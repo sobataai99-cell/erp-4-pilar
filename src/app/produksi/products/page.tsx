@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
-import { loadProducts, loadBom } from "@/lib/data";
+import { loadProducts, loadBom, loadIncomeStreams } from "@/lib/data";
 import { hasDb } from "@/db";
 import { canManage } from "@/lib/rbac";
 import { createProduct } from "@/app/actions";
@@ -25,7 +25,7 @@ const TAX_LABEL: Record<TaxClass, string> = { kena_ppn: "Kena PPn", non_ppn: "No
 export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ pesan?: string; detail?: string }> }) {
   await connection();
   const params = await searchParams;
-  const [products, bom, canEdit] = await Promise.all([loadProducts(), loadBom(), canManage("Master Produk & BOM")]);
+  const [products, bom, canEdit, streams] = await Promise.all([loadProducts(), loadBom(), canManage("Master Produk & BOM"), loadIncomeStreams()]);
   type EnrichedProduct = (typeof products)[number] & { barcode: string; taxClass: TaxClass; isSerialized: boolean };
   const enriched = products as EnrichedProduct[];
   const bomByProduct = new Map<string, typeof bom>();
@@ -123,6 +123,12 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
             </Field>
             <Field label="Satuan"><input name="unit" className={inputCls} placeholder="pcs / rim / liter" defaultValue="pcs" /></Field>
             <Field label="Harga jual (Rp)"><input name="salePrice" type="number" min="0" className={inputCls} placeholder="0" /></Field>
+            <Field label="Income Stream">
+              <select name="incomeStreamId" defaultValue="" className={inputCls}>
+                <option value="">Belum terkelompok</option>
+                {streams.filter((x) => x.active && x.kind !== "residual").map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              </select>
+            </Field>
             <Field label="HPP / harga pokok (Rp)"><input name="costPrice" type="number" min="0" className={inputCls} placeholder="0" /></Field>
             <div className="sm:col-span-2 lg:col-span-3"><SubmitButton label="Simpan produk" /></div>
           </form>

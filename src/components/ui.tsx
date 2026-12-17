@@ -59,7 +59,7 @@ export function Stat({
 }) {
   if (variant) {
     return (
-      <div className={`rounded-2xl p-4 text-white shadow-[0_4px_14px_rgba(15,23,42,0.20)] ${STAT_GRADIENTS[variant]}`}>
+      <div className={`rounded-2xl p-4 sm:p-5 text-white shadow-[0_4px_14px_rgba(15,23,42,0.20)] ${STAT_GRADIENTS[variant]}`}>
         <p className="text-xs font-semibold tracking-wide text-white/85 uppercase">{label}</p>
         {/* Angka mengecil otomatis di layar kecil (clamp mengikuti lebar layar),
             jadi nilai panjang tidak pernah keluar dari kartu di HP. */}
@@ -69,7 +69,7 @@ export function Stat({
     );
   }
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.08)]">
+    <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-[0_1px_3px_rgba(15,23,42,0.08)]">
       <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{label}</p>
       {/* Angka mengecil otomatis di layar kecil (clamp mengikuti lebar layar),
           jadi nilai panjang tidak pernah keluar dari kartu di HP. */}

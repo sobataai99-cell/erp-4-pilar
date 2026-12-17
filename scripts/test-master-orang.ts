@@ -117,7 +117,7 @@ async function main() {
     if (attached) createdLeadIds.push(attached.id);
     check("lead nomor sama ditempel ke CUST-001", attached?.customerId === "CUST-001", `dapat ${attached?.customerId}`);
     await callAction(() => createLead(leadForm({
-      name: "Uji Belum Tempel Ibu Sari", phone: "+62 812-3456-7890", attachExistingCustomer: "0",
+      name: "Uji Belum Tempel Ibu Sari", phone: "+62 812-3456-7890", attachExistingCustomer: "0", notes: "kebutuhan berbeda uji tempel",
     })));
     const [unattached] = await db.select().from(schema.leads).where(eq(schema.leads.name, "Uji Belum Tempel Ibu Sari"));
     if (unattached) createdLeadIds.push(unattached.id);

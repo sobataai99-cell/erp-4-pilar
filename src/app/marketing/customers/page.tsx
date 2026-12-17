@@ -9,7 +9,7 @@ import { createCustomer, updateCustomer } from "@/app/actions";
 import { getMemberData, createMemberForm } from "@/app/actions-member";
 import { Card, CardHeader, PageHeader, TableWrap, Th, Td, Money, Empty, Field, inputCls, SubmitButton, NoDbNote, Badge, RowButton } from "@/components/ui";
 
-export default async function CustomersPage({ searchParams }: { searchParams: Promise<{ pesan?: string; detail?: string }> }) {
+export default async function CustomersPage({ searchParams }: { searchParams: Promise<{ pesan?: string; detail?: string; kategori?: string }> }) {
   await connection();
   const params = await searchParams;
   const [customers, sos, canEdit, memberData, leads, campaigns, employees] = await Promise.all([
@@ -46,6 +46,14 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
     broughtLeads.set(l.referredByCustomerId, list);
   }
   const memberByCustomer = new Map(memberData.members.map((m) => [m.customerId, m]));
+  const kategoriCustomer = ["eksisting", "new", "retail"].includes(params.kategori ?? "") ? params.kategori! : "semua";
+  const orderedCustomerIds = new Set(sos.map((so) => so.customerId));
+  const shownCustomers = customers.filter((c) => {
+    if (kategoriCustomer === "retail") return c.id === "CUST-RETAIL";
+    if (kategoriCustomer === "eksisting") return c.id !== "CUST-RETAIL" && orderedCustomerIds.has(c.id);
+    if (kategoriCustomer === "new") return c.id !== "CUST-RETAIL" && !orderedCustomerIds.has(c.id);
+    return true;
+  });
   const totalByCustomer = new Map<string, number>();
   for (const so of sos) totalByCustomer.set(so.customerId, (totalByCustomer.get(so.customerId) ?? 0) + so.total);
   return (
@@ -90,7 +98,18 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
         </Card>
       )}
       <Card>
-        <CardHeader title="Semua pelanggan" sub={`${customers.length} pelanggan tercatat.`} />
+        <CardHeader title="Semua pelanggan" sub={`${shownCustomers.length} pelanggan tampil dari ${customers.length} tercatat.`} />
+        <form method="get" className="flex flex-wrap items-end gap-3 border-b border-slate-100 px-5 py-4">
+          <Field label="Kategori customer">
+            <select name="kategori" defaultValue={kategoriCustomer} className={inputCls}>
+              <option value="semua">Semua (All)</option>
+              <option value="eksisting">Eksisting</option>
+              <option value="new">New</option>
+              <option value="retail">Retail tanpa ID</option>
+            </select>
+          </Field>
+          <SubmitButton label="Filter" />
+        </form>
         <TableWrap>
           <table className="w-full min-w-[1120px] border-collapse">
             <thead>

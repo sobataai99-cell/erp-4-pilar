@@ -8,18 +8,14 @@
  * daftar lead maupun panel OmniChat. Minimal satu jalur kontak yang jelas
  * (nomor WA, email, atau nama akun/username) harus ada.
  */
+import { writeAudit } from "./audit";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { LEAD_SOURCES } from "@/lib/catalog";
 
-async function logAudit(actor: string, action: string, note: string) {
-  if (!db) return;
-  try {
-    await db.insert(schema.auditLogs).values({ companyId: 1, actor, action, note });
-  } catch {
-    /* audit tidak boleh menggagalkan aksi utama */
-  }
+async function logAudit(actor: string, action: string, note: string, extra?: { menu?: string; entity?: string; beforeValue?: string; afterValue?: string }) {
+  await writeAudit({ actor, action, note, ...extra });
 }
 
 export type CustomerUpdate = {

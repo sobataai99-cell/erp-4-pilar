@@ -1,5 +1,6 @@
 "use server";
 
+import { writeAudit } from "@/lib/audit";
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -40,6 +41,8 @@ export type PosSaleInput = {
   pointsToUse?: number;
   cashReceived?: number;
   shiftId?: number | null;
+  /** Channel wajib; POS default Offline/Toko. */
+  channel?: string;
 };
 
 export type PosSaleResult =
@@ -67,11 +70,8 @@ export type SalePreview =
     }
   | { ok: false; error: string };
 
-async function logAudit(actor: string, action: string, note: string) {
-  if (!db) return;
-  try {
-    await db.insert(schema.auditLogs).values({ companyId: 1, actor, action, note });
-  } catch { /* audit tidak boleh menggagalkan aksi utama */ }
+async function logAudit(actor: string, action: string, note: string, extra?: { menu?: string; entity?: string; beforeValue?: string; afterValue?: string }) {
+  await writeAudit({ actor, action, note, ...extra });
 }
 
 async function cashAccountId(name: string): Promise<number | null> {
@@ -456,6 +456,7 @@ export async function createPosSale(input: PosSaleInput): Promise<PosSaleResult>
       discountAmount: c.discount,
       dpp: c.dpp,
       ppn: c.ppn,
+      channel: input.channel || "Offline/Toko",
     });
     for (const l of c.lines) {
       await db.insert(schema.salesOrderItems).values({ salesOrderId: soId, productId: l.productId, qty: l.qty, price: l.unitPrice, subtotal: l.subtotal });
@@ -499,6 +500,7 @@ export async function createPosSale(input: PosSaleInput): Promise<PosSaleResult>
     cashier: actor,
     salesEmployeeId: sales.assignment.salesEmployeeId,
     salesNoSales: sales.assignment.salesNoSales,
+    channel: input.channel || "Offline/Toko",
   });
   for (const l of c.lines) {
     await db.insert(schema.posSaleItems).values({ posSaleId: posId, productId: l.productId, qty: l.qty, price: l.unitPrice, subtotal: l.subtotal });

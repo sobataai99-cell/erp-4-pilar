@@ -48,23 +48,23 @@ export type RoleRow = { id: number; name: string; description: string; isStandar
 export type PermissionRow = { roleName: string; moduleName: string; level: Level };
 export type Customer = { id: string; name: string; contact: string; phone: string; contactHandle: string; email: string; address: string; source: string; referredByCustomerId: string | null; notes: string; createdAt?: string };
 export type Supplier = { id: string; name: string; contact: string; phone: string; email: string; address: string; leadTimeDays: number; notes: string };
-export type Product = { id: string; name: string; type: "barang_jadi" | "bahan" | "jasa"; unit: string; salePrice: number; costPrice: number; minStock: number; notes: string };
+export type Product = { id: string; name: string; type: "barang_jadi" | "bahan" | "jasa"; unit: string; salePrice: number; costPrice: number; minStock: number; notes: string; incomeStreamId?: string | null };
 export type BomRow = { productId: string; materialId: string; qty: number };
 export type StockRow = { productId: string; productName: string; type: string; unit: string; qty: number; minStock: number; costPrice: number; warehouse: string };
 export type StockMove = { productId: string; type: "masuk" | "keluar"; qty: number; refType: string; refId: string; note: string };
-export type Employee = { id: string; name: string; position: string; department: string; roleName: string; isSales: boolean; joinDate: string; status: string; phone: string; email: string; salary: number; leaveBalance: number };
-export type Lead = { id: string; name: string; source: string; phone: string; contactHandle: string; email: string; address: string; notes: string; stage: string; value: number; campaignId: string; customerId: string; salesEmployeeId: string | null; salesNoSales: boolean; referredByCustomerId: string | null; createdAt: string };
+export type Employee = { id: string; name: string; position: string; department: string; roleName: string; isSales: boolean; salesTeam?: string; joinDate: string; status: string; phone: string; email: string; salary: number; leaveBalance: number };
+export type Lead = { id: string; name: string; source: string; phone: string; contactHandle: string; email: string; address: string; notes: string; stage: string; value: number; campaignId: string; customerId: string; salesEmployeeId: string | null; salesNoSales: boolean; referredByCustomerId: string | null; createdAt: string; category: string; opportunitySource: string; opportunityType: string; activityId: string; productId: string; verificationStatus: string; touchType: string; followUpDate: string; lostReason: string; touchCount?: number };
 
 /** Kunci sortir daftar lead. "tanggal" = createdAt (tanggal lead dibuat). */
 export type LeadSortKey = "id" | "nama" | "sumber" | "tahap" | "nilai" | "tanggal";
 export type SortDir = "asc" | "desc";
-export type Campaign = { id: string; name: string; channel: string; budget: number; startDate: string; endDate: string; status: string };
-export type SalesTarget = { id: number; period: string; ownerName: string; ownerEmployeeId?: string | null; targetScope?: string; target: number; targetNew: number; targetExisting: number };
+export type Campaign = { id: string; name: string; channel: string; budget: number; targetOmzet: number; startDate: string; endDate: string; status: string };
+export type SalesTarget = { id: number; period: string; ownerName: string; ownerEmployeeId?: string | null; targetScope?: string; team?: string; target: number; targetNew: number; targetExisting: number };
 export type DocItem = { productId: string; productName: string; qty: number; price: number; subtotal: number };
-export type Quotation = { id: string; customerId: string; customerName: string; leadId: string; salesEmployeeId: string | null; salesNoSales: boolean; status: string; validUntil: string; total: number; notes: string; items: DocItem[] };
-export type SalesOrder = { id: string; customerId: string; customerName: string; quotationId: string; leadId: string; salesEmployeeId: string | null; salesNoSales: boolean; status: string; total: number; deliveryDate: string; createdAt: string; items: DocItem[] };
+export type Quotation = { id: string; customerId: string; customerName: string; leadId: string; salesEmployeeId: string | null; salesNoSales: boolean; status: string; validUntil: string; total: number; notes: string; channel?: string; items: DocItem[] };
+export type SalesOrder = { id: string; customerId: string; customerName: string; quotationId: string; leadId: string; salesEmployeeId: string | null; salesNoSales: boolean; status: string; total: number; deliveryDate: string; channel?: string; createdAt: string; items: DocItem[] };
 /** Penjualan kasir (POS). customerId boleh kosong di baris lama — dihitung sebagai Pelanggan Retail. */
-export type PosSale = { id: string; customerId: string | null; memberId: string | null; total: number; createdAt: string; salesOrderId: string; invoiceId?: string; salesEmployeeId: string | null; salesNoSales: boolean; units: number };
+export type PosSale = { id: string; customerId: string | null; memberId: string | null; total: number; createdAt: string; salesOrderId: string; invoiceId?: string; salesEmployeeId: string | null; salesNoSales: boolean; channel?: string; items?: DocItem[]; units: number };
 
 /** Pelanggan generik penampung penjualan kasir tanpa nama pelanggan — ember, BUKAN orang. */
 export const RETAIL_CUSTOMER_ID = "CUST-RETAIL";
@@ -83,7 +83,7 @@ export type Receivable = { id: string; customerId: string; customerName: string;
 export type SalesReturnRow = { id: string; customerId: string; salesOrderId: string; invoiceId: string; refundTotal: number; status: string; createdAt: string };
 export type Payable = { id: string; supplierId: string; supplierName: string; purchaseOrderId: string; amount: number; paid: number; dueDate: string; status: string };
 export type BudgetRow = { period: string; accountCode: string; accountName: string; amount: number };
-export type FixedAsset = { name: string; purchaseDate: string; cost: number; usefulLifeMonths: number; bookValue: number };
+export type FixedAsset = { id?: number; name: string; purchaseDate: string; cost: number; usefulLifeMonths: number; bookValue: number; code?: string; purchaseOrderId?: string; supplierId?: string; status?: string; accumulatedDepreciation?: number; location?: string; custodianEmployeeId?: string | null; lastDepreciationPeriod?: string };
 export type JobOpening = { id: string; title: string; department: string; status: string; applicantsCount: number };
 export type AttendanceRow = { id: number; employeeId: string; employeeName: string; date: string; status: string; note: string };
 export type LeaveRow = { id: number; employeeId: string; employeeName: string; startDate: string; endDate: string; days: number; reason: string; status: string };
@@ -91,7 +91,18 @@ export type PayrollRun = { id: string; period: string; status: string; totalGros
 export type PayrollLine = { runId: string; employeeId: string; employeeName: string; gross: number; bpjs: number; pph21: number; net: number };
 export type KpiRow = { employeeId: string; employeeName: string; period: string; indicator: string; target: number; actual: number; score: number };
 export type TrainingRow = { employeeId: string; employeeName: string; title: string; date: string; cost: number; status: string };
-export type AuditRow = { actor: string; action: string; note: string };
+export type AuditRow = { id?: number; actor: string; actorRole?: string; menu?: string; entity?: string; action: string; note: string; beforeValue?: string; afterValue?: string; createdAt?: string };
+export type IncomeStream = { id: string; name: string; kind: string; active: boolean; sortOrder: number };
+export type StreamTarget = { id: number; period: string; streamId: string; targetNew: number; targetExisting: number };
+export type CampaignChannel = { id: number; campaignId: string; channel: string; activity: string; budget: number; spent: number; targetLead: number; active: boolean };
+export type MarketingActivity = { id: string; name: string; category: string; campaignId: string; channel: string; activityType: string; cost: number; notes: string; createdAt: string };
+export type ActivityType = { id: number; channel: string; name: string; active: boolean };
+export type LeadTouch = { id: number; leadId: string; channel: string; campaignId: string; activityId: string; note: string; createdAt: string };
+export type OtherIncome = { id: string; date: string; description: string; amount: number; streamId: string; journalEntryId: string };
+export type AssetMaintenance = { id: string; assetId: number; date: string; technicianEmployeeId: string; description: string; cost: number; status: string; parts: { productId: string; qty: number; cost: number }[] };
+export type Project = { id: string; name: string; customerId: string; managerEmployeeId: string; status: string; budget: number; startDate: string; endDate: string; notes: string };
+export type ProjectTask = { id: number; projectId: string; title: string; assigneeEmployeeId: string; status: string; dueDate: string; progress: number };
+export type ModuleActivation = { moduleKey: string; active: boolean };
 
 // ── Seed (mode tanpa database) ──────────────────────────────────────────
 
@@ -303,7 +314,7 @@ export async function loadEmployees(): Promise<Employee[]> {
   if (db) {
     try {
       const rows = await db.select().from(schema.employees);
-      if (rows.length > 0) return rows.map((r) => ({ ...r, isSales: r.isSales ?? false })) as Employee[];
+      if (rows.length > 0) return rows.map((r) => ({ ...r, isSales: r.isSales ?? false, salesTeam: r.salesTeam ?? "" })) as Employee[];
     } catch { /* seed */ }
   }
   return (S.employees as Employee[]).map((e) => ({
@@ -339,6 +350,15 @@ function toLeadRow(row: typeof schema.leads.$inferSelect): Lead {
     salesNoSales: row.salesNoSales ?? false,
     referredByCustomerId: row.referredByCustomerId ?? null,
     createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : String(row.createdAt ?? ""),
+    category: row.category ?? (row.customerId && row.customerId !== "CUST-RETAIL" ? "eksisting" : "new"),
+    opportunitySource: row.opportunitySource ?? "datang_sendiri",
+    opportunityType: row.opportunityType ?? "order_baru",
+    activityId: row.activityId ?? "",
+    productId: row.productId ?? "",
+    verificationStatus: row.verificationStatus ?? "terverifikasi",
+    touchType: row.touchType ?? "non_personal",
+    followUpDate: row.followUpDate ?? "",
+    lostReason: row.lostReason ?? "",
   };
 }
 
@@ -383,6 +403,15 @@ export async function loadLeads(opts?: { sort?: LeadSortKey; dir?: SortDir }): P
     salesNoSales: l.salesNoSales ?? false,
     referredByCustomerId: l.referredByCustomerId ?? null,
     createdAt: l.createdAt ?? "",
+    category: l.customerId ? "eksisting" : "new",
+    opportunitySource: l.campaignId ? "program_marketing" : "datang_sendiri",
+    opportunityType: l.customerId ? "beli_lagi" : "order_baru",
+    activityId: "",
+    productId: "",
+    verificationStatus: "terverifikasi",
+    touchType: "non_personal",
+    followUpDate: "",
+    lostReason: "",
   }));
   return sortLeads(seed, sort, dir);
 }
@@ -391,10 +420,10 @@ export async function loadCampaigns(): Promise<Campaign[]> {
   if (db) {
     try {
       const rows = await db.select().from(schema.campaigns);
-      if (rows.length > 0) return rows as Campaign[];
+      if (rows.length > 0) return rows.map((r) => ({ ...r, targetOmzet: r.targetOmzet ?? 0 })) as Campaign[];
     } catch { /* seed */ }
   }
-  return S.campaigns as Campaign[];
+  return (S.campaigns as Campaign[]).map((c) => ({ ...c, targetOmzet: c.targetOmzet ?? 0 }));
 }
 
 export async function loadTargets(): Promise<SalesTarget[]> {
@@ -402,7 +431,7 @@ export async function loadTargets(): Promise<SalesTarget[]> {
     try {
       const rows = await db.select().from(schema.salesTargets);
       if (rows.length > 0)
-        return rows.map((r) => ({ id: r.id, period: r.period, ownerName: r.ownerName, ownerEmployeeId: r.ownerEmployeeId ?? null, targetScope: r.targetScope ?? "perusahaan", target: r.target, targetNew: r.targetNew, targetExisting: r.targetExisting }));
+        return rows.map((r) => ({ id: r.id, period: r.period, ownerName: r.ownerName, ownerEmployeeId: r.ownerEmployeeId ?? null, targetScope: r.targetScope ?? "perusahaan", team: r.team ?? "", target: r.target, targetNew: r.targetNew, targetExisting: r.targetExisting }));
     } catch { /* seed */ }
   }
   return (S.salesTargets as (Omit<SalesTarget, "id" | "targetNew" | "targetExisting"> & { targetNew?: number; targetExisting?: number })[]).map((t, i) => ({
@@ -435,6 +464,8 @@ export async function loadPosSales(): Promise<PosSale[]> {
           invoiceId: s.invoiceId,
           salesEmployeeId: s.salesEmployeeId ?? null,
           salesNoSales: s.salesNoSales ?? false,
+          channel: s.channel ?? "Offline/Toko",
+          items: items.filter((i) => i.posSaleId === s.id).map((i) => ({ productId: i.productId, productName: productName(i.productId), qty: i.qty, price: i.price, subtotal: i.subtotal })),
           units: unitsBySale.get(s.id) ?? 0,
         }));
       }
@@ -466,6 +497,7 @@ export async function loadQuotations(): Promise<Quotation[]> {
           validUntil: q.validUntil,
           total: q.total,
           notes: q.notes,
+          channel: q.channel ?? "",
           items: items.filter((i) => i.quotationId === q.id).map((i) => ({ productId: i.productId, productName: productName(i.productId), qty: i.qty, price: i.price, subtotal: i.subtotal })),
         }));
       }
@@ -491,6 +523,7 @@ export async function loadSalesOrders(): Promise<SalesOrder[]> {
           status: so.status,
           total: so.total,
           deliveryDate: so.deliveryDate,
+          channel: so.channel ?? "",
           createdAt: so.createdAt instanceof Date ? so.createdAt.toISOString().slice(0, 10) : String(so.createdAt).slice(0, 10),
           items: items.filter((i) => i.salesOrderId === so.id).map((i) => ({ productId: i.productId, productName: productName(i.productId), qty: i.qty, price: i.price, subtotal: i.subtotal })),
         }));
@@ -687,7 +720,7 @@ export async function loadAssets(): Promise<FixedAsset[]> {
   if (db) {
     try {
       const rows = await db.select().from(schema.fixedAssets);
-      if (rows.length > 0) return rows.map((r) => ({ name: r.name, purchaseDate: r.purchaseDate, cost: r.cost, usefulLifeMonths: r.usefulLifeMonths, bookValue: r.bookValue }));
+      if (rows.length > 0) return rows.map((r) => ({ id: r.id, name: r.name, purchaseDate: r.purchaseDate, cost: r.cost, usefulLifeMonths: r.usefulLifeMonths, bookValue: r.bookValue, code: r.code ?? "", purchaseOrderId: r.purchaseOrderId ?? "", supplierId: r.supplierId ?? "", status: r.status ?? "aktif", accumulatedDepreciation: r.accumulatedDepreciation ?? 0, location: r.location ?? "", custodianEmployeeId: r.custodianEmployeeId ?? null, lastDepreciationPeriod: r.lastDepreciationPeriod ?? "" }));
     } catch { /* seed */ }
   }
   return S.fixedAssets as FixedAsset[];
@@ -767,10 +800,67 @@ export async function loadAudit(): Promise<AuditRow[]> {
   if (db) {
     try {
       const rows = await db.select().from(schema.auditLogs);
-      if (rows.length > 0) return rows.map((r) => ({ actor: r.actor, action: r.action, note: r.note }));
+      if (rows.length > 0) return rows.map((r) => ({ id: r.id, actor: r.actor, actorRole: r.actorRole ?? "", menu: r.menu ?? "", entity: r.entity ?? "", action: r.action, note: r.note, beforeValue: r.beforeValue ?? "", afterValue: r.afterValue ?? "", createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : String(r.createdAt ?? "") }));
     } catch { /* seed */ }
   }
   return S.auditLogs as AuditRow[];
+}
+
+
+export const DEFAULT_STREAMS: IncomeStream[] = [
+  { id: "STR-UTAMA", name: "Produk Utama", kind: "template", active: true, sortOrder: 1 },
+  { id: "STR-SAMPINGAN", name: "Produk Sampingan", kind: "template", active: true, sortOrder: 2 },
+  { id: "STR-BRAND-LAIN", name: "Brand Lain yang Baru", kind: "template", active: true, sortOrder: 3 },
+  { id: "STR-RESIDUAL", name: "Residual / Pendapatan Lain-lain", kind: "residual", active: false, sortOrder: 4 },
+];
+export async function loadIncomeStreams(): Promise<IncomeStream[]> {
+  if (db) { try { const rows = await db.select().from(schema.incomeStreams); if (rows.length) return rows.sort((a,b)=>a.sortOrder-b.sortOrder); } catch {} }
+  return DEFAULT_STREAMS;
+}
+export async function loadStreamTargets(): Promise<StreamTarget[]> {
+  if (db) { try { return await db.select().from(schema.streamTargets); } catch {} }
+  return [];
+}
+export async function loadCampaignChannels(): Promise<CampaignChannel[]> {
+  if (db) { try { return await db.select().from(schema.campaignChannels); } catch {} }
+  return [];
+}
+export async function loadMarketingActivities(): Promise<MarketingActivity[]> {
+  if (db) { try { const rows = await db.select().from(schema.marketingActivities); return rows.map(r=>({id:r.id,name:r.name,category:r.category,campaignId:r.campaignId??"",channel:r.channel,activityType:r.activityType,cost:r.cost,notes:r.notes,createdAt:r.createdAt instanceof Date?r.createdAt.toISOString():String(r.createdAt??"")})); } catch {} }
+  return [];
+}
+export async function loadActivityTypes(): Promise<ActivityType[]> {
+  if (db) { try { const rows = await db.select().from(schema.activityTypes); if (rows.length) return rows; } catch {} }
+  return [];
+}
+export async function loadLeadTouches(): Promise<LeadTouch[]> {
+  if (db) { try { const rows = await db.select().from(schema.leadTouches); return rows.map(r=>({id:r.id,leadId:r.leadId,channel:r.channel,campaignId:r.campaignId??"",activityId:r.activityId??"",note:r.note,createdAt:r.createdAt instanceof Date?r.createdAt.toISOString():String(r.createdAt??"")})); } catch {} }
+  return [];
+}
+export async function loadMarketingLeadTargets(): Promise<{period:string;targetNew:number;targetExisting:number}[]> {
+  if (db) { try { return await db.select().from(schema.marketingLeadTargets); } catch {} }
+  return [];
+}
+export async function loadOtherIncome(): Promise<OtherIncome[]> {
+  if (db) { try { const rows=await db.select().from(schema.otherIncomeTransactions); return rows.map(r=>({id:r.id,date:r.date,description:r.description,amount:r.amount,streamId:r.streamId??"",journalEntryId:r.journalEntryId})); } catch {} }
+  return [];
+}
+export async function loadAssetMaintenance(): Promise<AssetMaintenance[]> {
+  if (db) { try { const [rows,parts]=await Promise.all([db.select().from(schema.assetMaintenance),db.select().from(schema.assetMaintenanceParts)]);
+    return rows.map(r=>({id:r.id,assetId:r.assetId,date:r.date,technicianEmployeeId:r.technicianEmployeeId??"",description:r.description,cost:r.cost,status:r.status,parts:parts.filter(x=>x.maintenanceId===r.id).map(x=>({productId:x.productId,qty:x.qty,cost:x.cost}))})); } catch {} }
+  return [];
+}
+export async function loadProjects(): Promise<Project[]> {
+  if (db) { try { const rows=await db.select().from(schema.projects); return rows.map(r=>({id:r.id,name:r.name,customerId:r.customerId??"",managerEmployeeId:r.managerEmployeeId??"",status:r.status,budget:r.budget,startDate:r.startDate,endDate:r.endDate,notes:r.notes})); } catch {} }
+  return [];
+}
+export async function loadProjectTasks(): Promise<ProjectTask[]> {
+  if (db) { try { const rows=await db.select().from(schema.projectTasks); return rows.map(r=>({id:r.id,projectId:r.projectId,title:r.title,assigneeEmployeeId:r.assigneeEmployeeId??"",status:r.status,dueDate:r.dueDate,progress:r.progress})); } catch {} }
+  return [];
+}
+export async function loadModuleActivations(): Promise<ModuleActivation[]> {
+  if (db) { try { const rows=await db.select().from(schema.moduleActivations); if(rows.length) return rows.map(r=>({moduleKey:r.moduleKey,active:r.active})); } catch {} }
+  return [];
 }
 
 // ── Laporan keuangan (dihitung dari jurnal — bukan input manual) ───────

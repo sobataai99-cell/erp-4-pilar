@@ -48,6 +48,7 @@ export async function getPermissionMap(): Promise<Map<string, Level>> {
         const p = roleRow ? perms.find((x) => x.roleId === roleRow.id && x.moduleId === m.id) : undefined;
         map.set(m.name, (p?.level as Level) ?? defaultLevel(role, m.pillar as PillarId, m.name));
       }
+      for (const m of CATALOG_MODULES) if (!map.has(m.name)) map.set(m.name, defaultLevel(role, m.pillar, m.name));
       return map;
     } catch {
       // jatuh ke default katalog bila database tidak bisa dijangkau

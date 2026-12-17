@@ -4,6 +4,8 @@ import { visibleModules, canManageAccess } from "@/lib/rbac";
 import { pendingCountFor } from "@/lib/approvals";
 import { PILLARS } from "@/lib/catalog";
 import { MODULE_ROUTES, PILLAR_STYLE, moduleMenuIndex } from "@/lib/menu";
+import { loadModuleActivations } from "@/lib/data";
+import { MENU_TO_MODULE } from "@/lib/handbook";
 import Sidebar from "@/components/Sidebar";
 
 /**
@@ -17,19 +19,23 @@ import Sidebar from "@/components/Sidebar";
 export default async function SidebarLoader() {
   const user = await getSessionUser();
   if (!user) return null;
-  const [company, visible, manageAccess, pending] = await Promise.all([
+  const [company, visible, manageAccess, pending, activations] = await Promise.all([
     loadCompany(),
     visibleModules(),
     canManageAccess(),
     pendingCountFor(user.role),
+    loadModuleActivations(),
   ]);
+  const inactiveMenus = new Set(
+    activations.filter((a) => !a.active).map((a) => Object.entries(MENU_TO_MODULE).find(([, v]) => v === a.moduleKey)?.[0]).filter(Boolean),
+  );
   const pillars = PILLARS.map((p) => ({ id: p.id, name: p.name, short: p.short, dot: PILLAR_STYLE[p.id].dot }));
   // Modul "Pipeline Penjualan" sudah digabung ke Lead & Pipeline (tampilan
   // Pipeline di /marketing/leads?view=pipeline) — disembunyikan dari
   // navigasi. Baris modul di database + matriks hak akses dibiarkan apa
   // adanya supaya tidak merusak RBAC.
   const modules = visible
-    .filter((m) => m.name !== "Pipeline Penjualan")
+    .filter((m) => m.name !== "Pipeline Penjualan" && !inactiveMenus.has(m.pillar))
     .map((m) => ({
       pillar: m.pillar,
       name: m.name,
@@ -41,25 +47,11 @@ export default async function SidebarLoader() {
   // ditambahkan di sini, mengikuti hak akses modul "Lead & Pipeline":
   // hanya muncul bila role boleh melihat Lead & Pipeline.
   const leadModule = modules.find((m) => m.name === "Lead & Pipeline");
-  if (leadModule) {
-    modules.push(
-      {
-        pillar: "marketing" as const,
-        name: "OmniChat",
-        href: "/marketing/omnichat",
-        level: leadModule.level,
-      },
-      {
-        pillar: "marketing" as const,
-        name: "Distribusi Target Omzet",
-        href: "/marketing/tujuh-jurus",
-        level: leadModule.level,
-      },
-    );
+  if (leadModule && !modules.some((m) => m.name === "OmniChat")) {
+    modules.push({ pillar: "marketing" as const, name: "OmniChat", href: "/marketing/omnichat", level: leadModule.level });
   }
-  // Urutan sub-menu mengikuti keputusan pemilik, bukan urutan baris database:
-  // Marketing = Lead & Pipeline, OmniChat, Campaign & Promosi,
-  // Distribusi Target Omzet; lalu Sales, Purchasing, Produksi, dst.
+  // Urutan sub-menu: Marketing = Campaign & Promosi (paling atas setelah
+  // Ringkasan), Lead & Pipeline, OmniChat; Distribusi Target Omzet di Sales.
   modules.sort((a, b) => moduleMenuIndex(a.name) - moduleMenuIndex(b.name));
 
   return (

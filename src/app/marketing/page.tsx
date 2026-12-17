@@ -11,8 +11,7 @@ export default async function MarketingPage() {
   const pipelineValue = leads.filter((l) => l.stage !== "menang" && l.stage !== "kalah").reduce((s, l) => s + l.value, 0);
   // Modul "Pipeline Penjualan" sudah digabung ke Lead & Pipeline (tampilan
   // Pipeline) — disembunyikan dari daftar modul di sini, seperti di sidebar.
-  // OmniChat + Distribusi Target Omzet bukan modul database, tetapi kartu
-  // arahan Marketing menampilkannya pada urutan menu yang sama.
+  // OmniChat bukan modul database; Distribusi Target Omzet ada di menu Sales.
   const dbModules = modulesAll.filter((m) => m.pillar === "marketing" && m.enabled && m.name !== "Pipeline Penjualan");
   const leadEnabled = dbModules.some((m) => m.name === "Lead & Pipeline");
   const modules: ModuleCard[] = [
@@ -22,14 +21,8 @@ export default async function MarketingPage() {
           {
             id: "omnichat",
             name: "OmniChat",
-            description: "Satu halaman percakapan WhatsApp, Instagram, Facebook, TikTok, dan Marketplace dari lead yang sudah tercatat.",
+            description: "Satu halaman percakapan WhatsApp, Instagram, Facebook, TikTok, Shopee, dan Tokopedia dari lead yang sudah tercatat.",
             href: MODULE_ROUTES["OmniChat"],
-          },
-          {
-            id: "distribusi-target-omzet",
-            name: "Distribusi Target Omzet",
-            description: "Corong New Customer dan Eksisting Customer untuk membaca distribusi target omzet dari data yang sudah terkirim/tertagih.",
-            href: MODULE_ROUTES["Distribusi Target Omzet"],
           },
         ]
       : []),
@@ -37,7 +30,7 @@ export default async function MarketingPage() {
 
   return (
     <div>
-      <PageHeader title="Marketing" sub="Mendatangkan calon pelanggan dan membaca peluangnya: lead, percakapan semua channel, campaign, dan distribusi target omzet." />
+      <PageHeader title="Marketing" sub="Campaign, lead New/Eksisting, dan percakapan semua channel." />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Leads aktif" value={String(leads.length)} sub={`${menang.length} sudah menang`} variant="blue" />
         <Stat label="Nilai pipeline" value={rp(pipelineValue)} sub="Lead yang masih berjalan" variant="green" />

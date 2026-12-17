@@ -3,18 +3,14 @@
  * Fungsi di sini murni database — tanpa cookies/revalidate — supaya bisa
  * diuji langsung dari skrip (lihat scripts/test-leads.ts).
  */
+import { writeAudit } from "./audit";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { nextDocId } from "@/lib/journal";
 
-async function logAudit(actor: string, action: string, note: string) {
-  if (!db) return;
-  try {
-    await db.insert(schema.auditLogs).values({ companyId: 1, actor, action, note });
-  } catch {
-    /* audit tidak boleh menggagalkan aksi utama */
-  }
+async function logAudit(actor: string, action: string, note: string, extra?: { menu?: string; entity?: string; beforeValue?: string; afterValue?: string }) {
+  await writeAudit({ actor, action, note, ...extra });
 }
 
 /** Normalisasi nomor telepon untuk cek duplikat (hanya angka, 62 di depan jadi 0). */

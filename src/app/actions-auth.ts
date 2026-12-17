@@ -1,5 +1,6 @@
 "use server";
 
+import { writeAudit } from "@/lib/audit";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
@@ -31,13 +32,8 @@ import { executeSalesReturn, executePurchaseReturn } from "@/lib/returns";
 type ActionResult = { ok: boolean; error?: string; message?: string };
 
 /** Catat jejak ke audit_logs. Audit tidak boleh menggagalkan aksi utama. */
-async function logAudit(actor: string, action: string, note: string) {
-  if (!db) return;
-  try {
-    await db.insert(schema.auditLogs).values({ companyId: 1, actor, action, note });
-  } catch {
-    /* abaikan */
-  }
+async function logAudit(actor: string, action: string, note: string, extra?: { menu?: string; entity?: string; beforeValue?: string; afterValue?: string }) {
+  await writeAudit({ actor, action, note, ...extra });
 }
 
 function str(v: FormDataEntryValue | null): string {

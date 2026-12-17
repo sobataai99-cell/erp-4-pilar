@@ -39,7 +39,7 @@ export const modules = pgTable("modules", {
     .notNull()
     .references(() => companies.id),
   pillar: text("pillar", {
-    enum: ["marketing", "sales", "purchasing", "produksi", "finansial", "hr"],
+    enum: ["marketing", "sales", "purchasing", "inventory", "produksi", "logistik", "finansial", "hr", "aset", "project", "bi"],
   }).notNull(),
   name: text("name").notNull(),
   description: text("description").notNull().default(""),
@@ -122,6 +122,18 @@ export const suppliers = pgTable("suppliers", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+/** Income stream: kantong pendapatan induk dari produk (satu produk satu stream). */
+export const incomeStreams = pgTable("income_streams", {
+  id: text("id").primaryKey(), // STR-UTAMA
+  companyId: integer("company_id").notNull().references(() => companies.id),
+  name: text("name").notNull(),
+  /** template | custom | residual (residual bukan produk: pendapatan lain-lain). */
+  kind: text("kind").notNull().default("custom"),
+  active: boolean("active").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 /** Produk jadi, bahan baku, dan jasa. Satu daftar induk dipakai semua pilar. */
 export const products = pgTable("products", {
   id: text("id").primaryKey(), // PRD-MEJA-01
@@ -143,6 +155,8 @@ export const products = pgTable("products", {
     .default("kena_ppn"),
   /** Produk bernomor seri (satu unit = satu nomor seri unik). */
   isSerialized: boolean("is_serialized").notNull().default(false),
+  /** Income stream induk produk; null = Belum terkelompok. */
+  incomeStreamId: text("income_stream_id").references(() => incomeStreams.id),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -209,6 +223,8 @@ export const employees = pgTable("employees", {
   roleName: text("role_name").notNull().default("Staff / Umum"),
   /** Penanda master orang: karyawan ini boleh dipilih sebagai sales. */
   isSales: boolean("is_sales").notNull().default(false),
+  /** Regu sales: online | offline | kosong (belum ditetapkan). */
+  salesTeam: text("sales_team").notNull().default(""),
   joinDate: text("join_date").notNull().default(""),
   status: text("status", { enum: ["aktif", "cuti", "keluar"] })
     .notNull()
@@ -230,6 +246,7 @@ export const campaigns = pgTable("campaigns", {
   name: text("name").notNull(),
   channel: text("channel").notNull().default(""),
   budget: integer("budget").notNull().default(0),
+  targetOmzet: integer("target_omzet").notNull().default(0),
   startDate: text("start_date").notNull().default(""),
   endDate: text("end_date").notNull().default(""),
   status: text("status").notNull().default("Aktif"),
@@ -262,6 +279,25 @@ export const leads = pgTable("leads", {
   /** Pilihan eksplisit "Tanpa sales" (berbeda dari data lama belum tercatat). */
   salesNoSales: boolean("sales_no_sales").notNull().default(false),
   referredByCustomerId: text("referred_by_customer_id").references(() => customers.id),
+  /** Kategori sejak lahir: new | eksisting (label Lead New / Lead Eksisting). */
+  category: text("category").notNull().default("new"),
+  /** Sumber peluang: program_marketing | aktivitas_sales | datang_sendiri. */
+  opportunitySource: text("opportunity_source").notNull().default("datang_sendiri"),
+  /** Jenis peluang: order_baru | beli_lagi | beli_lebih_banyak | produk_lain | referral. */
+  opportunityType: text("opportunity_type").notNull().default("order_baru"),
+  /** Aktivitas marketing yang mengait lead ini (bila ada). */
+  activityId: text("activity_id"),
+  /** Produk yang diminati (kebutuhan) — pencarian master. */
+  productId: text("product_id").references(() => products.id),
+  /** Kunci kebutuhan ternormalisasi untuk aturan satu peluang aktif. */
+  needKey: text("need_key").notNull().default(""),
+  /** terverifikasi | perlu_verifikasi (identitas belum ketemu). */
+  verificationStatus: text("verification_status").notNull().default("terverifikasi"),
+  /** Cara sentuh: non_personal (Marketing) | personal (Sales sejak awal). */
+  touchType: text("touch_type").notNull().default("non_personal"),
+  handedOverAt: timestamp("handed_over_at"),
+  followUpDate: text("follow_up_date").notNull().default(""),
+  lostReason: text("lost_reason").notNull().default(""),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (t) => [check("leads_sales_assignment_check", sql`${t.salesEmployeeId} IS NULL OR ${t.salesNoSales} = false`)]);
 
@@ -281,6 +317,8 @@ export const salesTargets = pgTable("sales_targets", {
   targetNew: integer("target_new").notNull().default(0),
   /** Pembagian target bulanan: pelanggan lama (0 = belum dipecah). */
   targetExisting: integer("target_existing").notNull().default(0),
+  /** Regu untuk target_scope=regu: online | offline. */
+  team: text("team").notNull().default(""),
 });
 
 export const quotations = pgTable("quotations", {
@@ -301,6 +339,7 @@ export const quotations = pgTable("quotations", {
   validUntil: text("valid_until").notNull().default(""),
   total: integer("total").notNull().default(0),
   notes: text("notes").notNull().default(""),
+  channel: text("channel").notNull().default(""),
   /** Diskon persen dari subtotal (butuh approval bila di atas ambang). */
   discountPct: integer("discount_pct").notNull().default(0),
   /** Nilai diskon (rupiah). */
@@ -344,6 +383,8 @@ export const salesOrders = pgTable("sales_orders", {
     .default("baru"),
   total: integer("total").notNull().default(0),
   deliveryDate: text("delivery_date").notNull().default(""),
+  /** Channel order (dropdown manual selama API belum terhubung). */
+  channel: text("channel").notNull().default(""),
   /** Diskon persen dari subtotal (diwarisi dari quotation). */
   discountPct: integer("discount_pct").notNull().default(0),
   /** Nilai diskon (rupiah). */
@@ -611,6 +652,14 @@ export const fixedAssets = pgTable("fixed_assets", {
   cost: integer("cost").notNull().default(0),
   usefulLifeMonths: integer("useful_life_months").notNull().default(0),
   bookValue: integer("book_value").notNull().default(0),
+  code: text("code").notNull().default(""),
+  purchaseOrderId: text("purchase_order_id").notNull().default(""),
+  supplierId: text("supplier_id").notNull().default(""),
+  status: text("status").notNull().default("aktif"),
+  accumulatedDepreciation: integer("accumulated_depreciation").notNull().default(0),
+  location: text("location").notNull().default(""),
+  custodianEmployeeId: text("custodian_employee_id").references(() => employees.id),
+  lastDepreciationPeriod: text("last_depreciation_period").notNull().default(""),
 });
 
 // ── HR ──────────────────────────────────────────────────────────────────
@@ -733,8 +782,13 @@ export const auditLogs = pgTable("audit_logs", {
     .notNull()
     .references(() => companies.id),
   actor: text("actor").notNull().default(""),
+  actorRole: text("actor_role").notNull().default(""),
+  menu: text("menu").notNull().default(""),
+  entity: text("entity").notNull().default(""),
   action: text("action").notNull(),
   note: text("note").notNull().default(""),
+  beforeValue: text("before_value").notNull().default(""),
+  afterValue: text("after_value").notNull().default(""),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -1041,6 +1095,7 @@ export const posSales = pgTable("pos_sales", {
   cashier: text("cashier").notNull().default(""),
   salesEmployeeId: text("sales_employee_id").references(() => employees.id),
   salesNoSales: boolean("sales_no_sales").notNull().default(false),
+  channel: text("channel").notNull().default("Offline/Toko"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (t) => [check("pos_sales_sales_assignment_check", sql`${t.salesEmployeeId} IS NULL OR ${t.salesNoSales} = false`)]);
 
@@ -1195,3 +1250,138 @@ export const periodClosings = pgTable(
   },
   (t) => [unique("period_closings_company_period_unique").on(t.companyId, t.period)],
 );
+
+
+// ── Paket live 2026-12-17: stream, campaign, aktivitas, lead, handbook ──
+
+export const streamTargets = pgTable("stream_targets", {
+  id: serial("id").primaryKey(),
+  companyId: integer("company_id").notNull().references(() => companies.id),
+  period: text("period").notNull(),
+  streamId: text("stream_id").notNull().references(() => incomeStreams.id),
+  targetNew: integer("target_new").notNull().default(0),
+  targetExisting: integer("target_existing").notNull().default(0),
+}, (t) => [unique("stream_targets_company_period_stream_unique").on(t.companyId, t.period, t.streamId)]);
+
+/** Pendapatan lain-lain (residual sisa bahan): bukan produk, di luar kantong New/Eksisting. */
+export const otherIncomeTransactions = pgTable("other_income_transactions", {
+  id: text("id").primaryKey(),
+  companyId: integer("company_id").notNull().references(() => companies.id),
+  date: text("date").notNull(),
+  description: text("description").notNull().default(""),
+  amount: integer("amount").notNull().default(0),
+  streamId: text("stream_id").references(() => incomeStreams.id),
+  journalEntryId: text("journal_entry_id").notNull().default(""),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const campaignChannels = pgTable("campaign_channels", {
+  id: serial("id").primaryKey(),
+  companyId: integer("company_id").notNull().references(() => companies.id),
+  campaignId: text("campaign_id").notNull().references(() => campaigns.id),
+  channel: text("channel").notNull(),
+  /** Aktivitas di channel ini — diketik manual, tidak diisi otomatis. */
+  activity: text("activity").notNull().default(""),
+  budget: integer("budget").notNull().default(0),
+  spent: integer("spent").notNull().default(0),
+  targetLead: integer("target_lead").notNull().default(0),
+  active: boolean("active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (t) => [unique("campaign_channels_company_campaign_channel_unique").on(t.companyId, t.campaignId, t.channel)]);
+
+export const activityTypes = pgTable("activity_types", {
+  id: serial("id").primaryKey(),
+  companyId: integer("company_id").notNull().references(() => companies.id),
+  channel: text("channel").notNull(),
+  name: text("name").notNull(),
+  active: boolean("active").notNull().default(true),
+}, (t) => [unique("activity_types_company_channel_name_unique").on(t.companyId, t.channel, t.name)]);
+
+export const marketingActivities = pgTable("marketing_activities", {
+  id: text("id").primaryKey(), // AKT-001
+  companyId: integer("company_id").notNull().references(() => companies.id),
+  name: text("name").notNull(),
+  category: text("category").notNull(),
+  campaignId: text("campaign_id").references(() => campaigns.id),
+  channel: text("channel").notNull(),
+  activityType: text("activity_type").notNull().default(""),
+  /** 0 = organik, terisi = berbayar (badge otomatis). */
+  cost: integer("cost").notNull().default(0),
+  notes: text("notes").notNull().default(""),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const marketingLeadTargets = pgTable("marketing_lead_targets", {
+  id: serial("id").primaryKey(),
+  companyId: integer("company_id").notNull().references(() => companies.id),
+  period: text("period").notNull(),
+  targetNew: integer("target_new").notNull().default(0),
+  targetExisting: integer("target_existing").notNull().default(0),
+}, (t) => [unique("marketing_lead_targets_company_period_unique").on(t.companyId, t.period)]);
+
+/** Sentuhan tambahan pada lead yang sama (satu peluang aktif per orang per kebutuhan). */
+export const leadTouches = pgTable("lead_touches", {
+  id: serial("id").primaryKey(),
+  companyId: integer("company_id").notNull().references(() => companies.id),
+  leadId: text("lead_id").notNull().references(() => leads.id, { onDelete: "cascade" }),
+  channel: text("channel").notNull().default(""),
+  campaignId: text("campaign_id").references(() => campaigns.id),
+  activityId: text("activity_id").references(() => marketingActivities.id),
+  note: text("note").notNull().default(""),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const assetMaintenance = pgTable("asset_maintenance", {
+  id: text("id").primaryKey(),
+  companyId: integer("company_id").notNull().references(() => companies.id),
+  assetId: integer("asset_id").notNull().references(() => fixedAssets.id),
+  date: text("date").notNull(),
+  technicianEmployeeId: text("technician_employee_id").references(() => employees.id),
+  description: text("description").notNull().default(""),
+  cost: integer("cost").notNull().default(0),
+  status: text("status").notNull().default("selesai"),
+  journalEntryId: text("journal_entry_id").notNull().default(""),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const assetMaintenanceParts = pgTable("asset_maintenance_parts", {
+  id: serial("id").primaryKey(),
+  maintenanceId: text("maintenance_id").notNull().references(() => assetMaintenance.id),
+  productId: text("product_id").notNull().references(() => products.id),
+  qty: integer("qty").notNull().default(1),
+  cost: integer("cost").notNull().default(0),
+});
+
+export const projects = pgTable("projects", {
+  id: text("id").primaryKey(),
+  companyId: integer("company_id").notNull().references(() => companies.id),
+  name: text("name").notNull(),
+  customerId: text("customer_id").references(() => customers.id),
+  managerEmployeeId: text("manager_employee_id").references(() => employees.id),
+  status: text("status").notNull().default("berjalan"),
+  budget: integer("budget").notNull().default(0),
+  startDate: text("start_date").notNull().default(""),
+  endDate: text("end_date").notNull().default(""),
+  notes: text("notes").notNull().default(""),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const projectTasks = pgTable("project_tasks", {
+  id: serial("id").primaryKey(),
+  companyId: integer("company_id").notNull().references(() => companies.id),
+  projectId: text("project_id").notNull().references(() => projects.id),
+  title: text("title").notNull(),
+  assigneeEmployeeId: text("assignee_employee_id").references(() => employees.id),
+  status: text("status").notNull().default("belum"),
+  dueDate: text("due_date").notNull().default(""),
+  progress: integer("progress").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+/** Aktivasi selektif 14 modul handbook + paket Lite/Operasional/Lengkap/Custom. */
+export const moduleActivations = pgTable("module_activations", {
+  id: serial("id").primaryKey(),
+  companyId: integer("company_id").notNull().references(() => companies.id),
+  moduleKey: text("module_key").notNull(),
+  active: boolean("active").notNull().default(true),
+}, (t) => [unique("module_activations_company_key_unique").on(t.companyId, t.moduleKey)]);

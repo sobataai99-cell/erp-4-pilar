@@ -13,7 +13,7 @@ import { computeTujuhJurus } from "@/lib/tujuh-jurus";
 
 function revalidateAll() {
   revalidatePath("/finansial/tutup-buku");
-  revalidatePath("/marketing/tujuh-jurus");
+  revalidatePath("/sales/distribusi-target");
   revalidatePath("/finansial");
   revalidatePath("/");
 }

@@ -64,6 +64,34 @@
       "when": 1797389908507,
       "tag": "0008_master-orang-referral",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797512117191,
+      "tag": "0009_paket-live-2026-12-17",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797512891896,
+      "tag": "0010_modul-handbook",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797513000028,
+      "tag": "0011_urutan-menu-hak-akses",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797513092629,
+      "tag": "0012_lead-touches-cascade",
+      "breakpoints": true
     }
   ]
 }

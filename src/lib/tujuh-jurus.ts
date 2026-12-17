@@ -495,7 +495,7 @@ export function computeTujuhJurus(input: {
   const toWon = conv(st.menang.count, hotCount);
   const newCustomer: DistribusiData["newCustomer"] = {
     steps: [
-      { key: "masuk", label: "Lead masuk", count: st.baru.count, value: st.baru.value, conversionFromPrev: null, conversionNote: "Langkah pertama corong" },
+      { key: "masuk", label: "Lead masuk", count: st.baru.count, value: st.baru.value, conversionFromPrev: null, conversionNote: "Langkah pertama" },
       { key: "warm", label: "Warm customer", count: st.kualifikasi.count, value: st.kualifikasi.value, conversionFromPrev: toWarm.pct, conversionNote: toWarm.note },
       {
         key: "hot",

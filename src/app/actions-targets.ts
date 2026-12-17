@@ -1,5 +1,6 @@
 "use server";
 
+import { writeAudit } from "@/lib/audit";
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -18,11 +19,8 @@ function num(v: FormDataEntryValue | null, fallback = 0): number {
   return Number.isFinite(n) ? Math.floor(n) : fallback;
 }
 
-async function logAudit(actor: string, action: string, note: string) {
-  if (!db) return;
-  try {
-    await db.insert(schema.auditLogs).values({ companyId: 1, actor, action, note });
-  } catch { /* audit tidak boleh menggagalkan aksi utama */ }
+async function logAudit(actor: string, action: string, note: string, extra?: { menu?: string; entity?: string; beforeValue?: string; afterValue?: string }) {
+  await writeAudit({ actor, action, note, ...extra });
 }
 
 /**
@@ -91,7 +89,7 @@ export async function saveYearTargets(formData: FormData): Promise<{ ok: boolean
     `Grid target setahun ${year}: New Rp${yearNew.toLocaleString("id-ID")} + Eksisting Rp${yearExisting.toLocaleString("id-ID")} = tahunan Rp${(yearNew + yearExisting).toLocaleString("id-ID")}. Bulan berubah: ${changed.length > 0 ? changed.join(", ") : "tidak ada"}.${preserved.length > 0 ? ` Total lama dipertahankan (pembagian belum diisi): ${preserved.join(", ")}.` : ""}`,
   );
   revalidatePath("/marketing/targets");
-  revalidatePath("/marketing/tujuh-jurus");
+  revalidatePath("/sales/distribusi-target");
   revalidatePath("/finansial/tutup-buku");
   revalidatePath("/");
   return {
@@ -134,7 +132,7 @@ export async function updateTargetSplit(formData: FormData): Promise<{ ok: boole
     `Target ${row.period} (${row.ownerName || "-"}): New Rp${targetNew.toLocaleString("id-ID")} + Eksisting Rp${targetExisting.toLocaleString("id-ID")} dari total Rp${row.target.toLocaleString("id-ID")}.`,
   );
   revalidatePath("/marketing/targets");
-  revalidatePath("/marketing/tujuh-jurus");
+  revalidatePath("/sales/distribusi-target");
   revalidatePath("/");
   return { ok: true, message: "Pembagian target tersimpan" };
 }
@@ -189,7 +187,7 @@ export async function saveSalesTarget(formData: FormData): Promise<{ ok: boolean
     `${employee.name} (${employeeId}): New Rp${targetNew.toLocaleString("id-ID")} + Eksisting Rp${targetExisting.toLocaleString("id-ID")} = Rp${total.toLocaleString("id-ID")}. Rincian per sales, tidak mengubah target perusahaan.`,
   );
   revalidatePath("/marketing/targets");
-  revalidatePath("/marketing/tujuh-jurus");
+  revalidatePath("/sales/distribusi-target");
   revalidatePath("/");
   return { ok: true, message: `Target ${employee.name} ${period} tersimpan: Rp${total.toLocaleString("id-ID")}.` };
 }

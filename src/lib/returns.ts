@@ -1,3 +1,4 @@
+import { writeAudit } from "./audit";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
@@ -22,13 +23,8 @@ import type { ApprovalRow } from "./approvals";
 
 export type ReturnResult = { ok: boolean; error?: string };
 
-async function logAudit(actor: string, action: string, note: string): Promise<void> {
-  if (!db) return;
-  try {
-    await db.insert(schema.auditLogs).values({ companyId: 1, actor, action, note });
-  } catch {
-    /* audit tidak boleh menggagalkan eksekusi utama */
-  }
+async function logAudit(actor: string, action: string, note: string) {
+  await writeAudit({ actor, action, note });
 }
 
 /** PPn yang terkandung dalam nilai refund (harga sudah termasuk PPn). */

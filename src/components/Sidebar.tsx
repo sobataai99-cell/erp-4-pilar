@@ -11,7 +11,7 @@ export type NavModule = { pillar: PillarId; name: string; href: string; level: s
 export type NavPillar = { id: PillarId; name: string; short: string; dot: string };
 export type NavUser = { name: string; role: string };
 
-const PILLAR_ORDER: PillarId[] = ["marketing", "sales", "purchasing", "produksi", "finansial", "hr"];
+const PILLAR_ORDER: PillarId[] = ["marketing", "sales", "purchasing", "inventory", "produksi", "logistik", "finansial", "hr", "aset", "project", "bi"];
 
 type IconName =
   | "dashboard"
@@ -28,16 +28,26 @@ type IconName =
   | "scroll"
   | "user"
   | "key"
-  | "lock";
+  | "lock"
+  | "warehouse"
+  | "truck"
+  | "wrench"
+  | "folder"
+  | "bar-chart";
 
 /** Simbol tiap menu utama (aturan 2026-12-14: simbol, bukan singkatan huruf). */
 const PILLAR_ICONS: Record<PillarId, IconName> = {
   marketing: "megaphone",
   sales: "trending-up",
   purchasing: "package",
+  inventory: "warehouse",
   produksi: "factory",
+  logistik: "truck",
   finansial: "wallet",
   hr: "users",
+  aset: "wrench",
+  project: "folder",
+  bi: "bar-chart",
 };
 
 /** Simbol kecil sub-menu Pengaturan. */
@@ -48,6 +58,8 @@ const PENGATURAN_ICONS: Record<string, IconName> = {
   "/pengaturan/audit-log": "scroll",
   "/pengaturan/pengguna": "user",
   "/pengaturan/hak-akses": "key",
+  "/pengaturan/modul-paket": "package",
+  "/pengaturan/aturan": "scroll",
 };
 
 /** Simbol kecil sub-menu pilar tertentu (yang lain teks saja agar tidak ramai). */
@@ -94,7 +106,12 @@ export default function Sidebar({
       .sort((a, b) => b.href.length - a.href.length)
       .find((m) => href === m.href || href.startsWith(`${m.href}/`));
     if (matched) return matched.pillar;
-    if (href.startsWith("/marketing/pipeline")) return "marketing";
+    if (href.startsWith("/sales")) return "sales";
+    if (href.startsWith("/inventory")) return "inventory";
+    if (href.startsWith("/logistik")) return "logistik";
+    if (href.startsWith("/aset")) return "aset";
+    if (href.startsWith("/project")) return "project";
+    if (href.startsWith("/bi")) return "bi";
     if (href.startsWith("/marketing")) return "marketing";
     if (href.startsWith("/produksi")) return "produksi";
     if (href.startsWith("/finansial")) return "finansial";
@@ -115,6 +132,8 @@ export default function Sidebar({
     { href: "/pengaturan/audit-log", label: "Audit Log" },
     ...(canManageUsers ? [{ href: "/pengaturan/pengguna", label: "Pengguna" }] : []),
     ...(canManageAccess ? [{ href: "/pengaturan/hak-akses", label: "Hak Akses" }] : []),
+    ...(canManageAccess ? [{ href: "/pengaturan/modul-paket", label: "Modul & Paket" }] : []),
+    { href: "/pengaturan/aturan", label: "Aturan & Keputusan" },
   ];
   const pengaturanOpen = openPillar === "pengaturan";
 
@@ -539,6 +558,16 @@ function MenuIcon({ name, small = false }: { name: IconName; small?: boolean }) 
           <path d="m15.5 7.5 3 3L22 7l-3-3" />
         </svg>
       );
+    case "warehouse":
+      return (<svg {...common}><path d="M22 8.35V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.35A2 2 0 0 1 3.26 6.5l8-3.2a2 2 0 0 1 1.48 0l8 3.2A2 2 0 0 1 22 8.35Z" /><path d="M6 18h12" /><path d="M6 14h12" /><rect x="6" y="10" width="12" height="12" /></svg>);
+    case "truck":
+      return (<svg {...common}><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" /><path d="M15 18h-5" /><path d="M15 8h4l3 5v4a1 1 0 0 1-1 1h-2" /><circle cx="7" cy="18" r="2" /><circle cx="17" cy="18" r="2" /></svg>);
+    case "wrench":
+      return (<svg {...common}><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" /></svg>);
+    case "folder":
+      return (<svg {...common}><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" /></svg>);
+    case "bar-chart":
+      return (<svg {...common}><path d="M3 3v18h18" /><path d="M18 17V9" /><path d="M13 17V5" /><path d="M8 17v-3" /></svg>);
     case "lock":
       return (
         <svg {...common}>

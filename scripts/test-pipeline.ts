@@ -38,6 +38,15 @@ const mkLead = (over: Partial<Lead>): Lead => ({
   salesNoSales: false,
   referredByCustomerId: null,
   createdAt: "",
+  category: "new",
+  opportunitySource: "datang_sendiri",
+  opportunityType: "order_baru",
+  activityId: "",
+  productId: "",
+  verificationStatus: "terverifikasi",
+  touchType: "non_personal",
+  followUpDate: "",
+  lostReason: "",
   ...over,
 });
 const mkQ = (over: Partial<Quotation>): Quotation => ({

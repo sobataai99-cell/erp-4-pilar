@@ -12,7 +12,7 @@ type SearchParams = { channel?: string; lead?: string; pesan?: string; detail?: 
 
 /** Kelompokkan lead per kanal dari sumbernya. "Lainnya" menampung semua sumber di luar 5 kanal utama. */
 function groupByChannel(leads: Lead[]): Record<Channel, Lead[]> {
-  const out: Record<Channel, Lead[]> = { whatsapp: [], instagram: [], facebook: [], tiktok: [], marketplace: [], lainnya: [] };
+  const out: Record<Channel, Lead[]> = { whatsapp: [], instagram: [], facebook: [], tiktok: [], shopee: [], tokopedia: [], marketplace: [], lainnya: [] };
   for (const l of leads) out[channelOfSource(l.source)].push(l);
   return out;
 }
@@ -53,7 +53,7 @@ export default async function OmniChatPage({ searchParams }: { searchParams: Pro
     <div>
       <PageHeader
         title="OmniChat"
-        sub="Semua percakapan pelanggan dari semua channel dalam satu tempat — WhatsApp, Instagram, Facebook, TikTok, dan Marketplace — diambil dari lead yang sudah ada di aplikasi."
+        sub="Semua percakapan pelanggan dari semua channel dalam satu tempat — WhatsApp, Instagram, Facebook, TikTok, Shopee, dan Tokopedia — diambil dari lead yang sudah ada di aplikasi."
       />
       {!hasDb && <NoDbNote />}
       {params.pesan === "ok" && (

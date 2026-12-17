@@ -8,7 +8,7 @@
  */
 
 /** Kanal percakapan dari nilai sumber lead. */
-export type Channel = "whatsapp" | "instagram" | "facebook" | "tiktok" | "marketplace" | "lainnya";
+export type Channel = "whatsapp" | "instagram" | "facebook" | "tiktok" | "shopee" | "tokopedia" | "marketplace" | "lainnya";
 
 export function channelOfSource(source: string): Channel {
   switch ((source ?? "").trim()) {
@@ -20,6 +20,10 @@ export function channelOfSource(source: string): Channel {
       return "facebook";
     case "TikTok":
       return "tiktok";
+    case "Shopee":
+      return "shopee";
+    case "Tokopedia":
+      return "tokopedia";
     case "Marketplace":
       return "marketplace";
     default:
@@ -33,12 +37,14 @@ export const CHANNEL_LABEL: Record<Channel, string> = {
   instagram: "Instagram",
   facebook: "Facebook",
   tiktok: "TikTok",
+  shopee: "Shopee",
+  tokopedia: "Tokopedia",
   marketplace: "Marketplace",
   lainnya: "Lainnya",
 };
 
 /** Urutan tab channel di OmniChat. */
-export const CHANNEL_TABS: Channel[] = ["whatsapp", "instagram", "facebook", "tiktok", "marketplace", "lainnya"];
+export const CHANNEL_TABS: Channel[] = ["whatsapp", "instagram", "facebook", "tiktok", "shopee", "tokopedia", "lainnya"];
 
 /** Sumber lead yang masuk ke tiap kanal (untuk pengelompokan percakapan). */
 export function sourcesOfChannel(channel: Channel): string[] {
@@ -51,6 +57,10 @@ export function sourcesOfChannel(channel: Channel): string[] {
       return ["Facebook"];
     case "tiktok":
       return ["TikTok"];
+    case "shopee":
+      return ["Shopee", "Marketplace"];
+    case "tokopedia":
+      return ["Tokopedia"];
     case "marketplace":
       return ["Marketplace"];
     default:
@@ -106,15 +116,19 @@ export type ContactButton = { key: string; label: string; href: string | null; t
  * marketplace sebagai teks (tanpa tautan).
  */
 export function contactButtons(lead: { source: string; phone: string; contactHandle: string }): ContactButton[] {
-  const out: ContactButton[] = [];
+  const waBtn: ContactButton[] = [];
   const wa = waLink(lead.phone);
-  if (wa) out.push({ key: "wa", label: "WhatsApp", href: wa, text: lead.phone });
-  else if (lead.phone.trim()) out.push({ key: "tel", label: "Telepon", href: null, text: lead.phone });
+  if (wa) waBtn.push({ key: "wa", label: "Buka WhatsApp", href: wa, text: lead.phone });
+  else if (lead.phone.trim()) waBtn.push({ key: "tel", label: "Telepon", href: null, text: lead.phone });
+  const handleBtn: ContactButton[] = [];
   const h = cleanHandle(lead.contactHandle);
   if (h) {
     const link = handleLink(lead.source, h);
-    const label = channelOfSource(lead.source) === "marketplace" ? "Akun Marketplace" : CHANNEL_LABEL[channelOfSource(lead.source)];
-    out.push({ key: "handle", label, href: link, text: channelOfSource(lead.source) === "tiktok" ? `@${h}` : h });
+    const ch = channelOfSource(lead.source);
+    const label = ch === "marketplace" || ch === "shopee" || ch === "tokopedia" ? `Akun ${CHANNEL_LABEL[ch]}` : `Buka akun ${CHANNEL_LABEL[ch]}`;
+    handleBtn.push({ key: "handle", label, href: link, text: ch === "tiktok" ? `@${h}` : h });
   }
-  return out;
+  // Urutan mengikuti channel sumber: lead Instagram tombol akunnya dulu,
+  // channel WhatsApp sebaliknya. Semua jalur tercatat tetap tampil.
+  return channelOfSource(lead.source) === "whatsapp" ? [...waBtn, ...handleBtn] : [...handleBtn, ...waBtn];
 }

@@ -1,0 +1,455 @@
+"use server";
+
+/**
+ * Action paket live 2026-12-17: income stream, campaign per channel,
+ * aktivitas marketing, target lead/regu, aset, project, modul & paket,
+ * pendapatan lain-lain, verifikasi lead.
+ */
+import { revalidatePath } from "next/cache";
+import { eq } from "drizzle-orm";
+import { db } from "@/db";
+import * as schema from "@/db/schema";
+import { currentActor, getSessionUser } from "@/lib/auth";
+import { writeAudit } from "@/lib/audit";
+import { nextDocId, nextJournalId, postJournal, adjustStock } from "@/lib/journal";
+import { ACTIVITY_CATEGORIES, CHANNELS } from "@/lib/catalog";
+import { HANDBOOK_MODULES, packageKeys, withDependencies } from "@/lib/handbook";
+import { todayStr } from "@/lib/data";
+
+function str(v: FormDataEntryValue | null): string { return typeof v === "string" ? v.trim() : ""; }
+function num(v: FormDataEntryValue | null): number { const n = Number(v); return Number.isFinite(n) ? Math.round(n) : 0; }
+async function audit(action: string, note: string, menu: string, entity = "", beforeValue = "", afterValue = "") {
+  await writeAudit({ actor: await currentActor(), action, note, menu, entity, beforeValue, afterValue });
+}
+function reval(...paths: string[]) { for (const p of paths) { try { revalidatePath(p); } catch { /* di luar konteks request (skrip uji) */ } } }
+
+// ── Income stream ───────────────────────────────────────────────────────
+export async function saveIncomeStream(formData: FormData): Promise<void> {
+  if (!db) return;
+  const user = await getSessionUser();
+  if (user && user.role !== "Owner" && user.role !== "Direktur") return;
+  const id = str(formData.get("id")) || `STR-${Date.now().toString(36).toUpperCase()}`;
+  const name = str(formData.get("name"));
+  if (!name) return;
+  const active = str(formData.get("active")) === "1";
+  const kind = str(formData.get("kind")) || "custom";
+  const [existing] = await db.select().from(schema.incomeStreams).where(eq(schema.incomeStreams.id, id));
+  if (existing) {
+    await db.update(schema.incomeStreams).set({ name, active, kind }).where(eq(schema.incomeStreams.id, id));
+    await audit(`Income stream ${id} diubah`, name, "Sales", id, `${existing.name}/${existing.active ? "aktif" : "nonaktif"}`, `${name}/${active ? "aktif" : "nonaktif"}`);
+  } else {
+    const rows = await db.select().from(schema.incomeStreams);
+    await db.insert(schema.incomeStreams).values({ id, companyId: 1, name, kind, active, sortOrder: rows.length + 1 });
+    await audit(`Income stream ${id} dibuat`, name, "Sales", id, "", name);
+  }
+  reval("/sales/distribusi-target", "/produksi/products");
+}
+
+export async function setProductStream(formData: FormData): Promise<void> {
+  if (!db) return;
+  const productId = str(formData.get("productId"));
+  const streamId = str(formData.get("incomeStreamId"));
+  const [product] = await db.select().from(schema.products).where(eq(schema.products.id, productId));
+  if (!product) return;
+  if (streamId) {
+    const [stream] = await db.select().from(schema.incomeStreams).where(eq(schema.incomeStreams.id, streamId));
+    if (!stream || !stream.active || stream.kind === "residual") return;
+  }
+  await db.update(schema.products).set({ incomeStreamId: streamId || null }).where(eq(schema.products.id, productId));
+  await audit(`Produk ${productId} dipetakan stream`, product.name, "Sales", productId, product.incomeStreamId ?? "Belum terkelompok", streamId || "Belum terkelompok");
+  reval("/produksi/products", "/sales/distribusi-target");
+}
+
+export async function saveStreamTarget(formData: FormData): Promise<{ ok: boolean; message: string }> {
+  if (!db) return { ok: false, message: "Database tidak tersedia." };
+  const period = str(formData.get("period"));
+  const streamId = str(formData.get("streamId"));
+  const targetNew = Math.max(0, num(formData.get("targetNew")));
+  const targetExisting = Math.max(0, num(formData.get("targetExisting")));
+  if (!/^\d{4}-\d{2}$/.test(period) || !streamId) return { ok: false, message: "Periode dan stream wajib diisi." };
+  // Konsistensi dua arah: jumlah stream tidak boleh melebihi target perusahaan.
+  const [companyTarget, allStreamTargets] = await Promise.all([
+    db.select().from(schema.salesTargets),
+    db.select().from(schema.streamTargets),
+  ]);
+  const company = companyTarget.find((t) => t.period === period && (t.targetScope ?? "perusahaan") === "perusahaan");
+  const others = allStreamTargets.filter((t) => t.period === period && t.streamId !== streamId);
+  const sumNew = others.reduce((s, t) => s + t.targetNew, 0) + targetNew;
+  const sumEks = others.reduce((s, t) => s + t.targetExisting, 0) + targetExisting;
+  if (company && (company.targetNew > 0 || company.targetExisting > 0)) {
+    if (sumNew > company.targetNew) return { ok: false, message: `Target New stream melebihi target New perusahaan (${company.targetNew.toLocaleString("id-ID")}).` };
+    if (sumEks > company.targetExisting) return { ok: false, message: `Target Eksisting stream melebihi target Eksisting perusahaan (${company.targetExisting.toLocaleString("id-ID")}).` };
+  }
+  const existing = allStreamTargets.find((t) => t.period === period && t.streamId === streamId);
+  if (existing) await db.update(schema.streamTargets).set({ targetNew, targetExisting }).where(eq(schema.streamTargets.id, existing.id));
+  else await db.insert(schema.streamTargets).values({ companyId: 1, period, streamId, targetNew, targetExisting });
+  await audit(`Target stream ${streamId} ${period} disimpan`, `New ${targetNew}, Eksisting ${targetExisting}`, "Sales", streamId, existing ? `${existing.targetNew}/${existing.targetExisting}` : "", `${targetNew}/${targetExisting}`);
+  reval("/sales/distribusi-target", "/marketing/targets");
+  return { ok: true, message: "Target stream tersimpan." };
+}
+
+export async function saveTeamTarget(formData: FormData): Promise<void> {
+  if (!db) return;
+  const period = str(formData.get("period"));
+  const team = str(formData.get("team"));
+  if (!/^\d{4}-\d{2}$/.test(period) || !["online", "offline"].includes(team)) return;
+  const targetNew = Math.max(0, num(formData.get("targetNew")));
+  const targetExisting = Math.max(0, num(formData.get("targetExisting")));
+  const rows = await db.select().from(schema.salesTargets);
+  const existing = rows.find((t) => t.period === period && t.targetScope === "regu" && t.team === team);
+  if (existing) await db.update(schema.salesTargets).set({ targetNew, targetExisting, target: targetNew + targetExisting }).where(eq(schema.salesTargets.id, existing.id));
+  else await db.insert(schema.salesTargets).values({ companyId: 1, period, ownerName: team === "online" ? "Regu Online" : "Regu Offline", targetScope: "regu", team, target: targetNew + targetExisting, targetNew, targetExisting });
+  await audit(`Target regu ${team} ${period} disimpan`, `New ${targetNew}, Eksisting ${targetExisting}`, "Sales", team);
+  reval("/sales/distribusi-target", "/marketing/targets");
+}
+
+export async function setEmployeeTeam(formData: FormData): Promise<void> {
+  if (!db) return;
+  const employeeId = str(formData.get("employeeId"));
+  const team = str(formData.get("salesTeam"));
+  if (!["", "online", "offline"].includes(team)) return;
+  const [emp] = await db.select().from(schema.employees).where(eq(schema.employees.id, employeeId));
+  if (!emp) return;
+  await db.update(schema.employees).set({ salesTeam: team, isSales: team ? true : emp.isSales }).where(eq(schema.employees.id, employeeId));
+  await audit(`Regu sales ${employeeId} diubah`, emp.name, "HR", employeeId, emp.salesTeam ?? "", team);
+  reval("/hr/employees", "/sales/distribusi-target");
+}
+
+export async function createOtherIncome(formData: FormData): Promise<{ ok: boolean; message: string }> {
+  if (!db) return { ok: false, message: "Database tidak tersedia." };
+  const amount = num(formData.get("amount"));
+  const date = str(formData.get("date")) || todayStr();
+  const description = str(formData.get("description")) || "Pendapatan lain-lain (residual)";
+  if (amount <= 0) return { ok: false, message: "Jumlah harus lebih dari 0." };
+  const rows = await db.select({ id: schema.otherIncomeTransactions.id }).from(schema.otherIncomeTransactions);
+  const id = await nextDocId("PL", rows.map((r) => r.id));
+  const journalId = await nextJournalId();
+  const posted = await postJournal({
+    id: journalId, date, sourceType: "pendapatan_lain", sourceId: id, description,
+    lines: [{ accountCode: "1101", debit: amount }, { accountCode: "4301", kredit: amount }],
+  });
+  if (!posted.ok) return { ok: false, message: posted.error ?? "Jurnal gagal." };
+  await db.insert(schema.otherIncomeTransactions).values({ id, companyId: 1, date, description, amount, streamId: "STR-RESIDUAL", journalEntryId: journalId });
+  await audit(`Pendapatan lain-lain ${id} dicatat`, `${description} — ${amount.toLocaleString("id-ID")} (di luar kantong New/Eksisting)`, "Finansial", id, "", String(amount));
+  reval("/sales/distribusi-target", "/finansial/journals", "/finansial/cash");
+  return { ok: true, message: `Pendapatan lain-lain ${id} tercatat dan terjurnal ${journalId}.` };
+}
+
+// ── Campaign per channel ────────────────────────────────────────────────
+function readCampaignChannels(formData: FormData): { channel: string; activity: string; budget: number; spent: number; targetLead: number }[] {
+  const out: { channel: string; activity: string; budget: number; spent: number; targetLead: number }[] = [];
+  for (const channel of CHANNELS) {
+    if (str(formData.get(`use_${channel}`)) !== "1") continue;
+    out.push({
+      channel,
+      activity: str(formData.get(`activity_${channel}`)),
+      budget: Math.max(0, num(formData.get(`budget_${channel}`))),
+      spent: Math.max(0, num(formData.get(`spent_${channel}`))),
+      targetLead: Math.max(0, num(formData.get(`targetLead_${channel}`))),
+    });
+  }
+  return out;
+}
+
+export async function createCampaignV2(formData: FormData): Promise<void> {
+  if (!db) return;
+  const name = str(formData.get("name"));
+  const channels = readCampaignChannels(formData);
+  if (!name || channels.length === 0) return;
+  const rows = await db.select({ id: schema.campaigns.id }).from(schema.campaigns);
+  const id = await nextDocId("CMP", rows.map((r) => r.id));
+  await db.insert(schema.campaigns).values({
+    id, companyId: 1, name,
+    channel: channels.map((c) => c.channel).join(", "),
+    budget: channels.reduce((s, c) => s + c.budget, 0),
+    targetOmzet: Math.max(0, num(formData.get("targetOmzet"))),
+    startDate: str(formData.get("startDate")),
+    endDate: str(formData.get("endDate")),
+    status: "Aktif",
+  });
+  for (const c of channels) await db.insert(schema.campaignChannels).values({ companyId: 1, campaignId: id, ...c, active: true });
+  await audit(`Campaign ${id} dibuat`, `${name} — channel: ${channels.map((c) => c.channel).join(", ")}`, "Marketing", id, "", name);
+  reval("/marketing/campaigns", "/marketing/leads");
+}
+
+export async function updateCampaignChannel(formData: FormData): Promise<void> {
+  if (!db) return;
+  const campaignId = str(formData.get("campaignId"));
+  const channel = str(formData.get("channel"));
+  if (!campaignId || !CHANNELS.includes(channel)) return;
+  const values = {
+    activity: str(formData.get("activity")),
+    budget: Math.max(0, num(formData.get("budget"))),
+    spent: Math.max(0, num(formData.get("spent"))),
+    targetLead: Math.max(0, num(formData.get("targetLead"))),
+    active: str(formData.get("active")) !== "0",
+  };
+  const rows = await db.select().from(schema.campaignChannels);
+  const existing = rows.find((r) => r.campaignId === campaignId && r.channel === channel);
+  if (existing) {
+    await db.update(schema.campaignChannels).set(values).where(eq(schema.campaignChannels.id, existing.id));
+    await audit(`Channel campaign ${campaignId}/${channel} diubah`, `Anggaran ${values.budget}, terpakai ${values.spent}, target lead ${values.targetLead}`, "Marketing", campaignId,
+      `anggaran ${existing.budget}, terpakai ${existing.spent}, target ${existing.targetLead}`,
+      `anggaran ${values.budget}, terpakai ${values.spent}, target ${values.targetLead}`);
+  } else {
+    await db.insert(schema.campaignChannels).values({ companyId: 1, campaignId, channel, ...values });
+    await audit(`Channel ${channel} ditambah ke campaign ${campaignId}`, `Anggaran ${values.budget}, target lead ${values.targetLead}`, "Marketing", campaignId);
+  }
+  // Total anggaran campaign = jumlah channel aktif.
+  const all = await db.select().from(schema.campaignChannels);
+  const total = all.filter((r) => r.campaignId === campaignId && r.active).reduce((s, r) => s + r.budget, 0);
+  await db.update(schema.campaigns).set({ budget: total }).where(eq(schema.campaigns.id, campaignId));
+  reval("/marketing/campaigns");
+}
+
+// ── Aktivitas marketing ─────────────────────────────────────────────────
+export async function createMarketingActivity(formData: FormData): Promise<void> {
+  if (!db) return;
+  const name = str(formData.get("name"));
+  const category = str(formData.get("category"));
+  const channel = str(formData.get("channel"));
+  if (!name || !(ACTIVITY_CATEGORIES as readonly string[]).includes(category) || !CHANNELS.includes(channel)) return;
+  const campaignId = str(formData.get("campaignId")) || null;
+  if (campaignId) {
+    const [c] = await db.select().from(schema.campaigns).where(eq(schema.campaigns.id, campaignId));
+    if (!c) return;
+  }
+  const rows = await db.select({ id: schema.marketingActivities.id }).from(schema.marketingActivities);
+  const id = await nextDocId("AKT", rows.map((r) => r.id));
+  const cost = Math.max(0, num(formData.get("cost")));
+  await db.insert(schema.marketingActivities).values({
+    id, companyId: 1, name, category, campaignId, channel,
+    activityType: str(formData.get("activityType")), cost, notes: str(formData.get("notes")),
+  });
+  await audit(`Aktivitas marketing ${id} dicatat`, `${name} — ${category}, ${channel}, biaya ${cost} (${cost === 0 ? "organik" : "berbayar"})`, "Marketing", id);
+  reval("/marketing/campaigns", "/marketing/leads");
+}
+
+export async function saveActivityType(formData: FormData): Promise<void> {
+  if (!db) return;
+  const channel = str(formData.get("channel"));
+  const name = str(formData.get("name"));
+  const id = num(formData.get("id"));
+  const action = str(formData.get("action"));
+  if (action === "hapus" && id) {
+    await db.update(schema.activityTypes).set({ active: false }).where(eq(schema.activityTypes.id, id));
+    await audit(`Jenis aktivitas ${id} dinonaktifkan`, name, "Marketing", String(id));
+  } else if (id && name) {
+    await db.update(schema.activityTypes).set({ name, active: true }).where(eq(schema.activityTypes.id, id));
+    await audit(`Jenis aktivitas ${id} diubah`, `${channel}: ${name}`, "Marketing", String(id));
+  } else if (channel && name) {
+    await db.insert(schema.activityTypes).values({ companyId: 1, channel, name, active: true }).onConflictDoNothing();
+    await audit("Jenis aktivitas ditambah", `${channel}: ${name}`, "Marketing");
+  }
+  reval("/marketing/campaigns");
+}
+
+export async function saveMarketingLeadTarget(formData: FormData): Promise<void> {
+  if (!db) return;
+  const period = str(formData.get("period"));
+  if (!/^\d{4}-\d{2}$/.test(period)) return;
+  const targetNew = Math.max(0, num(formData.get("targetNew")));
+  const targetExisting = Math.max(0, num(formData.get("targetExisting")));
+  const rows = await db.select().from(schema.marketingLeadTargets);
+  const existing = rows.find((r) => r.period === period);
+  if (existing) await db.update(schema.marketingLeadTargets).set({ targetNew, targetExisting }).where(eq(schema.marketingLeadTargets.id, existing.id));
+  else await db.insert(schema.marketingLeadTargets).values({ companyId: 1, period, targetNew, targetExisting });
+  await audit(`Target lead Marketing ${period} disimpan`, `New ${targetNew}, Eksisting ${targetExisting}`, "Marketing", period);
+  reval("/marketing/campaigns", "/marketing");
+}
+
+// ── Lead: verifikasi, follow-up ─────────────────────────────────────────
+export async function verifyLead(formData: FormData): Promise<void> {
+  if (!db) return;
+  const leadId = str(formData.get("leadId"));
+  const mode = str(formData.get("mode")); // new | customer
+  const customerId = str(formData.get("customerId"));
+  const [lead] = await db.select().from(schema.leads).where(eq(schema.leads.id, leadId));
+  if (!lead) return;
+  if (mode === "customer" && customerId && customerId !== "CUST-RETAIL") {
+    const [cust] = await db.select().from(schema.customers).where(eq(schema.customers.id, customerId));
+    if (!cust) return;
+    await db.update(schema.leads).set({ customerId, category: "eksisting", verificationStatus: "terverifikasi" }).where(eq(schema.leads.id, leadId));
+    await audit(`Lead ${leadId} diverifikasi`, `Dicocokkan ke customer lama ${cust.name} (${customerId}) — Lead Eksisting`, "Marketing", leadId, "perlu verifikasi", "Lead Eksisting");
+  } else {
+    await db.update(schema.leads).set({ category: "new", verificationStatus: "terverifikasi" }).where(eq(schema.leads.id, leadId));
+    await audit(`Lead ${leadId} diverifikasi`, "Identitas baru — Lead New", "Marketing", leadId, "perlu verifikasi", "Lead New");
+  }
+  reval("/marketing/leads", "/sales/pipeline", "/marketing/campaigns");
+}
+
+export async function updateLeadFollowUp(formData: FormData): Promise<void> {
+  if (!db) return;
+  const leadId = str(formData.get("leadId"));
+  const followUpDate = str(formData.get("followUpDate"));
+  const lostReason = str(formData.get("lostReason"));
+  const [lead] = await db.select().from(schema.leads).where(eq(schema.leads.id, leadId));
+  if (!lead) return;
+  await db.update(schema.leads).set({ followUpDate, lostReason }).where(eq(schema.leads.id, leadId));
+  await audit(`Follow-up lead ${leadId} diperbarui`, `Jadwal ${followUpDate || "-"}${lostReason ? `, alasan kalah: ${lostReason}` : ""}`, "Sales", leadId, lead.followUpDate ?? "", followUpDate);
+  reval("/sales/pipeline", "/marketing/leads");
+}
+
+// ── Asset & Maintenance ─────────────────────────────────────────────────
+export async function createAsset(formData: FormData): Promise<void> {
+  if (!db) return;
+  const name = str(formData.get("name"));
+  if (!name) return;
+  const cost = Math.max(0, num(formData.get("cost")));
+  const purchaseOrderId = str(formData.get("purchaseOrderId"));
+  let supplierId = str(formData.get("supplierId"));
+  if (purchaseOrderId) {
+    const [po] = await db.select().from(schema.purchaseOrders).where(eq(schema.purchaseOrders.id, purchaseOrderId));
+    if (po) supplierId = po.supplierId;
+  }
+  const rows = await db.select().from(schema.fixedAssets);
+  const code = str(formData.get("code")) || `AST-${String(rows.length + 1).padStart(3, "0")}`;
+  await db.insert(schema.fixedAssets).values({
+    companyId: 1, name, code, purchaseOrderId, supplierId,
+    purchaseDate: str(formData.get("purchaseDate")) || todayStr(),
+    cost, usefulLifeMonths: Math.max(1, num(formData.get("usefulLifeMonths")) || 60),
+    bookValue: cost, status: "aktif", location: str(formData.get("location")),
+    custodianEmployeeId: str(formData.get("custodianEmployeeId")) || null,
+  });
+  await audit(`Aset ${code} dicatat`, `${name} — perolehan ${cost.toLocaleString("id-ID")}${purchaseOrderId ? ` dari ${purchaseOrderId}` : ""}`, "Asset & Maintenance", code);
+  reval("/aset", "/finansial/assets");
+}
+
+export async function createAssetMaintenance(formData: FormData): Promise<{ ok: boolean; message: string }> {
+  if (!db) return { ok: false, message: "Database tidak tersedia." };
+  const assetId = num(formData.get("assetId"));
+  const [asset] = await db.select().from(schema.fixedAssets).where(eq(schema.fixedAssets.id, assetId));
+  if (!asset) return { ok: false, message: "Aset tidak ditemukan." };
+  const date = str(formData.get("date")) || todayStr();
+  const partProductId = str(formData.get("partProductId"));
+  const partQty = Math.max(0, num(formData.get("partQty")));
+  let partCost = 0;
+  if (partProductId && partQty > 0) {
+    const [part] = await db.select().from(schema.products).where(eq(schema.products.id, partProductId));
+    if (!part) return { ok: false, message: "Sparepart tidak ditemukan." };
+    partCost = part.costPrice * partQty;
+    const issued = await adjustStock(partProductId, -partQty, "maintenance", asset.code || String(assetId), `Sparepart perawatan ${asset.name}`);
+    if (!issued.ok) return { ok: false, message: issued.error ?? "Stok sparepart tidak cukup." };
+  }
+  const serviceCost = Math.max(0, num(formData.get("cost")));
+  const totalCost = serviceCost + partCost;
+  const rows = await db.select({ id: schema.assetMaintenance.id }).from(schema.assetMaintenance);
+  const id = await nextDocId("MNT", rows.map((r) => r.id));
+  let journalId = "";
+  if (totalCost > 0) {
+    journalId = await nextJournalId();
+    const lines: { accountCode: string; debit?: number; kredit?: number }[] = [{ accountCode: "6701", debit: totalCost }];
+    if (serviceCost > 0) lines.push({ accountCode: "1101", kredit: serviceCost });
+    if (partCost > 0) lines.push({ accountCode: "1301", kredit: partCost });
+    const posted = await postJournal({ id: journalId, date, sourceType: "maintenance", sourceId: id, description: `Perawatan aset ${asset.name}`, lines });
+    if (!posted.ok) return { ok: false, message: posted.error ?? "Jurnal perawatan gagal." };
+  }
+  await db.insert(schema.assetMaintenance).values({
+    id, companyId: 1, assetId, date,
+    technicianEmployeeId: str(formData.get("technicianEmployeeId")) || null,
+    description: str(formData.get("description")), cost: totalCost, status: "selesai", journalEntryId: journalId,
+  });
+  if (partProductId && partQty > 0) {
+    await db.insert(schema.assetMaintenanceParts).values({ maintenanceId: id, productId: partProductId, qty: partQty, cost: partCost });
+  }
+  await audit(`Perawatan aset ${id} dicatat`, `${asset.name} — biaya ${totalCost.toLocaleString("id-ID")}`, "Asset & Maintenance", id);
+  reval("/aset", "/produksi/stock", "/finansial/journals");
+  return { ok: true, message: `Perawatan ${id} tercatat${journalId ? ` dan terjurnal ${journalId}` : ""}.` };
+}
+
+export async function runDepreciation(formData: FormData): Promise<{ ok: boolean; message: string }> {
+  if (!db) return { ok: false, message: "Database tidak tersedia." };
+  const period = str(formData.get("period")) || todayStr().slice(0, 7);
+  if (!/^\d{4}-\d{2}$/.test(period)) return { ok: false, message: "Periode tidak valid." };
+  const assets = await db.select().from(schema.fixedAssets);
+  let total = 0;
+  const updated: typeof assets = [];
+  for (const a of assets) {
+    if ((a.status ?? "aktif") !== "aktif" || a.lastDepreciationPeriod === period || a.bookValue <= 0) continue;
+    const monthly = Math.min(a.bookValue, Math.round(a.cost / Math.max(1, a.usefulLifeMonths)));
+    if (monthly <= 0) continue;
+    total += monthly;
+    updated.push({ ...a, bookValue: a.bookValue - monthly, accumulatedDepreciation: (a.accumulatedDepreciation ?? 0) + monthly, lastDepreciationPeriod: period });
+  }
+  if (total <= 0) return { ok: false, message: `Tidak ada aset yang perlu didepresiasi untuk ${period} (sudah dijalankan atau nilai buku habis).` };
+  const journalId = await nextJournalId();
+  const posted = await postJournal({
+    id: journalId, date: `${period}-28`, sourceType: "depresiasi", sourceId: period,
+    description: `Depresiasi aset ${period}`,
+    lines: [{ accountCode: "6601", debit: total }, { accountCode: "1502", kredit: total }],
+  });
+  if (!posted.ok) return { ok: false, message: posted.error ?? "Jurnal depresiasi gagal." };
+  for (const a of updated) {
+    await db.update(schema.fixedAssets).set({ bookValue: a.bookValue, accumulatedDepreciation: a.accumulatedDepreciation, lastDepreciationPeriod: period }).where(eq(schema.fixedAssets.id, a.id));
+  }
+  await audit(`Depresiasi ${period} dijalankan`, `${updated.length} aset — ${total.toLocaleString("id-ID")}, jurnal ${journalId}`, "Asset & Maintenance", period);
+  reval("/aset", "/finansial/assets", "/finansial/journals", "/finansial/reports");
+  return { ok: true, message: `Depresiasi ${period}: ${updated.length} aset, ${total.toLocaleString("id-ID")}, jurnal ${journalId}.` };
+}
+
+// ── Project Management ──────────────────────────────────────────────────
+export async function createProject(formData: FormData): Promise<void> {
+  if (!db) return;
+  const name = str(formData.get("name"));
+  if (!name) return;
+  const rows = await db.select({ id: schema.projects.id }).from(schema.projects);
+  const id = await nextDocId("PRJ", rows.map((r) => r.id));
+  await db.insert(schema.projects).values({
+    id, companyId: 1, name,
+    customerId: str(formData.get("customerId")) || null,
+    managerEmployeeId: str(formData.get("managerEmployeeId")) || null,
+    status: "berjalan", budget: Math.max(0, num(formData.get("budget"))),
+    startDate: str(formData.get("startDate")), endDate: str(formData.get("endDate")),
+    notes: str(formData.get("notes")),
+  });
+  await audit(`Proyek ${id} dibuat`, name, "Project Management", id);
+  reval("/project");
+}
+
+export async function createProjectTask(formData: FormData): Promise<void> {
+  if (!db) return;
+  const projectId = str(formData.get("projectId"));
+  const title = str(formData.get("title"));
+  if (!projectId || !title) return;
+  await db.insert(schema.projectTasks).values({
+    companyId: 1, projectId, title,
+    assigneeEmployeeId: str(formData.get("assigneeEmployeeId")) || null,
+    status: "belum", dueDate: str(formData.get("dueDate")), progress: 0,
+  });
+  await audit(`Tugas proyek ${projectId} ditambah`, title, "Project Management", projectId);
+  reval("/project");
+}
+
+export async function updateProjectTask(formData: FormData): Promise<void> {
+  if (!db) return;
+  const id = num(formData.get("id"));
+  const status = str(formData.get("status"));
+  const progress = Math.min(100, Math.max(0, num(formData.get("progress"))));
+  if (!id || !["belum", "berjalan", "selesai"].includes(status)) return;
+  await db.update(schema.projectTasks).set({ status, progress: status === "selesai" ? 100 : progress }).where(eq(schema.projectTasks.id, id));
+  await audit(`Tugas proyek ${id} diperbarui`, `${status} ${progress}%`, "Project Management", String(id));
+  reval("/project");
+}
+
+// ── Modul & Paket ───────────────────────────────────────────────────────
+export async function saveModulePackage(formData: FormData): Promise<void> {
+  if (!db) return;
+  const user = await getSessionUser();
+  if (user && user.role !== "Owner" && user.role !== "Direktur") return;
+  const pkg = str(formData.get("package")) || "custom";
+  let keys: Set<string>;
+  if (pkg === "custom") {
+    keys = withDependencies(HANDBOOK_MODULES.filter((m) => str(formData.get(`mod_${m.key}`)) === "1").map((m) => m.key));
+  } else {
+    keys = withDependencies(packageKeys(pkg));
+  }
+  for (const m of HANDBOOK_MODULES) {
+    const active = keys.has(m.key);
+    const rows = await db.select().from(schema.moduleActivations);
+    const existing = rows.find((r) => r.moduleKey === m.key);
+    if (existing) await db.update(schema.moduleActivations).set({ active }).where(eq(schema.moduleActivations.id, existing.id));
+    else await db.insert(schema.moduleActivations).values({ companyId: 1, moduleKey: m.key, active });
+  }
+  await audit(`Paket modul diubah: ${pkg}`, `Modul aktif: ${[...keys].join(", ")}`, "Pengaturan", pkg);
+  reval("/pengaturan/modul-paket", "/", "/marketing", "/sales");
+}

@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { loadQuotations, loadCustomers, loadProducts, loadLeads, loadEmployees } from "@/lib/data";
-import { stageLabel } from "@/lib/catalog";
+import { CHANNELS, stageLabel } from "@/lib/catalog";
 import { SalesSelect } from "@/components/SalesSelect";
 import { loadSalesOptions, currentLoginSalesSelection, salesAssignmentLabel } from "@/lib/sales";
 import { hasDb } from "@/db";
@@ -13,7 +13,8 @@ async function setStatus(formData: FormData) {
   await setQuotationStatus(String(formData.get("quotationId")), String(formData.get("status")));
 }
 
-export default async function QuotationsPage() {
+export default async function QuotationsPage({ searchParams }: { searchParams: Promise<{ lead?: string }> }) {
+  const sp = await searchParams;
   await connection();
   const [quotes, customers, products, canEdit, leads, employees, salesOptions, defaultSales] = await Promise.all([
     loadQuotations(),
@@ -36,7 +37,7 @@ export default async function QuotationsPage() {
           <CardHeader title="Buat penawaran baru" sub="Pilih lead ATAU customer (lead yang sudah terhubung customer otomatis memakai customer-nya). Satu item per penawaran di versi ini." />
           <form action={createQuotation} className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
             <Field label="Lead (calon pelanggan)" hint="Bila lead dipilih, customer boleh dikosongkan dan sales mengikuti lead.">
-              <select name="leadId" defaultValue="" className={inputCls}>
+              <select name="leadId" defaultValue={sp.lead ?? ""} className={inputCls}>
                 <option value="">— tanpa lead / langsung customer —</option>
                 {leads.map((l) => (
                   <option key={l.id} value={l.id}>{l.name} ({l.id}) · {stageLabel(l.stage)} · Sales: {salesAssignmentLabel(l, l.salesEmployeeId ? employeeById.get(l.salesEmployeeId)?.name : null)}{l.customerId ? ` · Customer ${l.customerId}` : ""}</option>
@@ -63,6 +64,12 @@ export default async function QuotationsPage() {
             </Field>
             <Field label="Jumlah"><input name="item0_qty" type="number" min="1" defaultValue="1" required className={inputCls} /></Field>
             <Field label="Harga satuan (Rp)" hint="Kosongkan (0) untuk memakai harga jual produk."><input name="item0_price" type="number" min="0" className={inputCls} placeholder="Harga produk" /></Field>
+            <Field label="Channel" hint="Kosongkan untuk mewarisi channel lead.">
+              <select name="channel" defaultValue="" className={inputCls}>
+                <option value="">— ikuti lead —</option>
+                {CHANNELS.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </Field>
             <Field label="Berlaku sampai"><input name="validUntil" type="date" className={inputCls} /></Field>
             <Field label="Catatan"><input name="notes" className={inputCls} placeholder="Mis. Termasuk ongkir" /></Field>
             <Field label="Kode voucher (opsional)" hint="Harga member & voucher dihitung saat quotation dibuat."><input name="voucherCode" className={inputCls} placeholder="Mis. LEBARAN10" /></Field>

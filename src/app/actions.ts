@@ -1,6 +1,11 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { writeAudit } from "@/lib/audit";
+import { revalidatePath as revalidatePathRaw } from "next/cache";
+
+function revalidatePath(path: string, type?: "page" | "layout"): void {
+  try { revalidatePathRaw(path, type); } catch { /* di luar konteks request (skrip uji) */ }
+}
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { eq } from "drizzle-orm";
@@ -17,7 +22,7 @@ import { updateCustomer as updateCustomerLib } from "@/lib/customers";
 import { calcPpn, issueTaxInvoice } from "@/lib/tax";
 import { requestApproval, hasApproved } from "@/lib/approvals";
 import { COA_GROUPS } from "@/lib/coa";
-import { LEAD_SOURCES, LEAD_STAGES, stageLabel } from "@/lib/catalog";
+import { CHANNELS, LEAD_SOURCES, LEAD_STAGES, OPPORTUNITY_SOURCES, OPPORTUNITY_TYPES, stageLabel } from "@/lib/catalog";
 import { todayStr } from "@/lib/data";
 import { lockedPeriodError } from "@/lib/periods";
 
@@ -31,11 +36,8 @@ function str(v: FormDataEntryValue | null): string {
   return typeof v === "string" ? v.trim() : "";
 }
 
-async function logAudit(actor: string, action: string, note: string) {
-  if (!db) return;
-  try {
-    await db.insert(schema.auditLogs).values({ companyId: 1, actor, action, note });
-  } catch { /* audit tidak boleh menggagalkan aksi utama */ }
+async function logAudit(actor: string, action: string, note: string, extra?: { menu?: string; entity?: string; beforeValue?: string; afterValue?: string }) {
+  await writeAudit({ actor, action, note, ...extra });
 }
 
 async function cashAccountId(name: string): Promise<number | null> {
@@ -84,54 +86,105 @@ export async function createLead(formData: FormData): Promise<void> {
   const phone = str(formData.get("phone"));
   const contactHandle = str(formData.get("contactHandle")).replace(/^@+/, "").trim();
   const source = str(formData.get("source"));
-  if (!name || !source || !LEAD_SOURCES.includes(source)) return; // Nama + Sumber wajib
-  // Aturan kontak (2026-12-11): nomor WA TIDAK wajib — yang wajib minimal
-  // SATU jalur kontak: nomor WA/telepon ATAU nama akun/username.
+  if (!name || !source || !LEAD_SOURCES.includes(source)) return;
   if (!phone && !contactHandle) return;
-  // Sales WAJIB dipilih (keputusan 2026-12-16): karyawan sales aktif atau
-  // pilihan eksplisit "Tanpa sales". Kosong ditolak server.
   const sales = await parseSalesSelection(str(formData.get("salesEmployeeId")));
   if (!sales.ok) return;
   const campaignId = await validCampaignId(str(formData.get("campaignId")));
   if (campaignId === undefined) return;
   const referredByCustomerId = await validReferrerId(str(formData.get("referredByCustomerId")));
   if (referredByCustomerId === undefined) return;
-  // Anti-dobel: nomor WA sama dengan customer lama. Bila pengguna memilih
-  // tempel (default di form), lead langsung terhubung sebagai order ulang;
-  // bila tidak, lead tetap ditandai di daftar dan bisa ditempel belakangan.
-  const phoneNorm = normalizePhone(phone);
+  const activityIdRaw = str(formData.get("activityId"));
+  let activityId: string | null = null;
+  if (activityIdRaw) {
+    const [act] = await db.select().from(schema.marketingActivities).where(eq(schema.marketingActivities.id, activityIdRaw));
+    if (!act) return;
+    activityId = act.id;
+  }
+  const productIdRaw = str(formData.get("productId"));
+  let productId: string | null = null;
+  if (productIdRaw) {
+    const [prod] = await db.select().from(schema.products).where(eq(schema.products.id, productIdRaw));
+    if (!prod) return;
+    productId = prod.id;
+  }
+  const notes = str(formData.get("notes"));
+  const needKey = (productId ?? notes.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()).slice(0, 120);
   const customers = await db.select().from(schema.customers);
-  const existingCustomer = phoneNorm
-    ? customers.find((c) => c.phone && normalizePhone(c.phone) === phoneNorm)
-    : undefined;
+  const phoneNorm = normalizePhone(phone);
+  const byPhone = phoneNorm ? customers.find((c) => c.phone && normalizePhone(c.phone) === phoneNorm) : undefined;
+  const byHandle = contactHandle ? customers.find((c) => c.contactHandle && c.contactHandle.replace(/^@+/, "").toLowerCase() === contactHandle.toLowerCase()) : undefined;
+  const chosenCustomerId = str(formData.get("customerId"));
+  const chosenCustomer = chosenCustomerId ? customers.find((c) => c.id === chosenCustomerId && c.id !== "CUST-RETAIL") : undefined;
   const attachExisting = str(formData.get("attachExistingCustomer")) === "1";
+  const existingCustomer = chosenCustomer ?? (attachExisting ? (byPhone ?? byHandle) : undefined);
+  const categoryInput = str(formData.get("category"));
+  const category = existingCustomer ? "eksisting" : categoryInput === "eksisting" ? "eksisting" : "new";
+  // Identitas belum ketemu: diklaim eksisting tapi tidak cocok customer mana
+  // pun, atau nama sangat umum tanpa nomor — antrean Perlu Verifikasi.
+  const verificationStatus =
+    str(formData.get("verificationStatus")) === "perlu_verifikasi" || (category === "eksisting" && !existingCustomer)
+      ? "perlu_verifikasi"
+      : "terverifikasi";
+  const touchType = str(formData.get("touchType")) === "personal" ? "personal" : "non_personal";
+  let opportunitySource = str(formData.get("opportunitySource"));
+  if (!(OPPORTUNITY_SOURCES as readonly { id: string }[]).some((o) => o.id === opportunitySource)) {
+    opportunitySource = campaignId || activityId ? "program_marketing" : touchType === "personal" ? "aktivitas_sales" : "datang_sendiri";
+  }
+  // Peluang personal Sales tidak menempel ke campaign.
+  const effectiveCampaignId = opportunitySource === "aktivitas_sales" && touchType === "personal" ? null : campaignId;
+  let opportunityType = str(formData.get("opportunityType"));
+  if (!(OPPORTUNITY_TYPES as readonly { id: string }[]).some((o) => o.id === opportunityType)) {
+    opportunityType = referredByCustomerId ? "referral" : category === "eksisting" ? "beli_lagi" : "order_baru";
+  }
+  // Satu peluang aktif per orang per kebutuhan: sentuhan berikutnya tercatat
+  // sebagai sentuhan tambahan, tidak menambah lead/target/KPI/pipeline.
+  const allLeads = await db.select().from(schema.leads);
+  const samePerson = (l: (typeof allLeads)[number]) =>
+    (existingCustomer && l.customerId === existingCustomer.id) ||
+    (phoneNorm && l.phone && normalizePhone(l.phone) === phoneNorm) ||
+    (contactHandle && l.contactHandle.replace(/^@+/, "").toLowerCase() === contactHandle.toLowerCase());
+  const activeDuplicate = needKey
+    ? allLeads.find((l) => samePerson(l) && (l.needKey ?? "") === needKey && !["menang", "kalah"].includes(l.stage))
+    : undefined;
+  if (activeDuplicate) {
+    await db.insert(schema.leadTouches).values({
+      companyId: 1, leadId: activeDuplicate.id, channel: source,
+      campaignId: effectiveCampaignId, activityId, note: notes,
+    });
+    await logAudit(await currentActor(), `Sentuhan tambahan lead ${activeDuplicate.id}`,
+      `${name} — ${source}, kebutuhan sama; tidak menambah target/KPI/pipeline.`,
+      { menu: "Marketing", entity: activeDuplicate.id });
+    revalidatePath("/marketing/leads");
+    revalidatePath("/sales/pipeline");
+    revalidatePath("/marketing/campaigns");
+    return;
+  }
   const rows = await db.select({ id: schema.leads.id }).from(schema.leads);
   const id = await nextDocId("LD", rows.map((r) => r.id));
   await db.insert(schema.leads).values({
-    id,
-    companyId: 1,
-    name,
-    source,
-    phone,
-    contactHandle,
-    email: str(formData.get("email")),
-    address: str(formData.get("address")),
-    notes: str(formData.get("notes")),
-    stage: "baru",
+    id, companyId: 1, name, source, phone, contactHandle,
+    email: str(formData.get("email")), address: str(formData.get("address")), notes,
+    stage: touchType === "personal" ? "kualifikasi" : "baru",
     value: num(formData.get("value")),
-    campaignId,
-    customerId: existingCustomer && attachExisting ? existingCustomer.id : null,
+    campaignId: effectiveCampaignId,
+    customerId: existingCustomer ? existingCustomer.id : null,
     salesEmployeeId: sales.assignment.salesEmployeeId,
     salesNoSales: sales.assignment.salesNoSales,
     referredByCustomerId,
+    category, opportunitySource, opportunityType, activityId, productId, needKey,
+    verificationStatus, touchType,
+    followUpDate: str(formData.get("followUpDate")),
   });
-  await logAudit(
-    await currentActor(),
-    `Lead ${id} dibuat`,
-    `${name} — ${source} (${phone || contactHandle}), sales: ${salesAssignmentLabel(sales.assignment, sales.employeeName)}${existingCustomer ? `, nomor sama dengan customer ${existingCustomer.id}${attachExisting ? " (ditempel sebagai order ulang)" : " (belum ditempel)"}` : ""}.`,
-  );
+  await db.insert(schema.leadTouches).values({
+    companyId: 1, leadId: id, channel: source, campaignId: effectiveCampaignId, activityId, note: "Sentuhan pertama",
+  });
+  await logAudit(await currentActor(), `Lead ${id} dibuat`,
+    `${name} — ${category === "eksisting" ? "Lead Eksisting" : "Lead New"}, ${source}, sumber peluang ${opportunitySource}, sales: ${salesAssignmentLabel(sales.assignment, sales.employeeName)}${verificationStatus === "perlu_verifikasi" ? ", PERLU VERIFIKASI" : ""}.`,
+    { menu: touchType === "personal" ? "Sales" : "Marketing", entity: id });
   revalidatePath("/marketing/leads");
-  revalidatePath("/marketing/pipeline");
+  revalidatePath("/sales/pipeline");
+  revalidatePath("/marketing/campaigns");
   revalidatePath("/marketing/omnichat");
   revalidatePath("/");
   return;
@@ -197,11 +250,16 @@ export async function updateLeadStage(leadId: string, stage: string): Promise<vo
   if (!(LEAD_STAGES as readonly string[]).includes(stage)) {
     throw new Error(`Tahap tidak dikenal: ${stage}.`);
   }
+  const [before] = await db.select().from(schema.leads).where(eq(schema.leads.id, leadId));
   await db
     .update(schema.leads)
-    .set({ stage: stage as "baru" | "kualifikasi" | "penawaran" | "negosiasi" | "menang" | "kalah" })
+    .set({
+      stage: stage as "baru" | "kualifikasi" | "penawaran" | "negosiasi" | "menang" | "kalah",
+      ...(stage === "kualifikasi" && before && !before.handedOverAt ? { handedOverAt: new Date() } : {}),
+    })
     .where(eq(schema.leads.id, leadId));
-  await logAudit(await currentActor(), `Lead ${leadId} pindah tahap`, `Tahap: ${stageLabel(stage)}.`);
+  await logAudit(await currentActor(), `Lead ${leadId} pindah tahap`, `Tahap: ${stageLabel(stage)}.`,
+    { menu: "Sales", entity: leadId, beforeValue: before ? stageLabel(before.stage) : "", afterValue: stageLabel(stage) });
   revalidatePath("/marketing/leads");
   revalidatePath("/marketing/pipeline");
   revalidatePath("/");
@@ -377,6 +435,7 @@ export async function createQuotation(formData: FormData): Promise<void> {
     dpp,
     ppn,
     notes: str(formData.get("notes")),
+    channel: CHANNELS.includes(str(formData.get("channel"))) ? str(formData.get("channel")) : lead?.source ?? "",
   });
   for (const it of items) {
     await db.insert(schema.quotationItems).values({ quotationId: id, productId: it.productId, qty: it.qty, price: it.price, subtotal: it.qty * it.price });
@@ -490,6 +549,7 @@ export async function createSalesOrder(
     dpp: q.dpp,
     ppn: q.ppn,
     deliveryDate: "",
+    channel: q.channel ?? "",
   });
   for (const it of items) {
     await db.insert(schema.salesOrderItems).values({ salesOrderId: id, productId: it.productId, qty: it.qty, price: it.price, subtotal: it.subtotal });
@@ -568,6 +628,7 @@ export async function createProduct(formData: FormData): Promise<void> {
     costPrice: num(formData.get("costPrice")),
     minStock: num(formData.get("minStock")),
     notes: str(formData.get("notes")),
+    incomeStreamId: str(formData.get("incomeStreamId")) || null,
   });
   await logAudit(await currentActor(), `Produk ${id} dibuat`, `${str(formData.get("name"))}.`);
   revalidatePath("/produksi/products");

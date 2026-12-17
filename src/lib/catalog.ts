@@ -8,7 +8,7 @@
 // kosong tanpa halaman/logika/relasi) — modul sungguhan dikaji dulu lalu
 // dikembangkan beneran (halaman, tabel, logika, relasi, entri matriks).
 
-export type PillarId = "marketing" | "sales" | "purchasing" | "produksi" | "finansial" | "hr";
+export type PillarId = "marketing" | "sales" | "purchasing" | "inventory" | "produksi" | "logistik" | "finansial" | "hr" | "aset" | "project" | "bi";
 export type Level = "none" | "lihat" | "kelola" | "approve" | "penuh";
 
 /** Tahap pipeline penjualan (enum leads.stage). */
@@ -21,7 +21,7 @@ export const LEAD_STAGES = ["baru", "kualifikasi", "penawaran", "negosiasi", "me
  * tetap dihitung Warm di pipeline/Distribusi Target Omzet.
  */
 export const STAGE_LABELS: Record<string, string> = {
-  baru: "Baru",
+  baru: "Tertarik",
   kualifikasi: "Prospek",
   penawaran: "Penawaran",
   negosiasi: "Negosiasi",
@@ -35,7 +35,35 @@ export function stageLabel(stage: string): string {
 }
 
 /** Sumber lead (dipakai di form tambah lead). */
-export const LEAD_SOURCES = ["WhatsApp", "Instagram", "Facebook", "TikTok", "Referral", "Walk-in", "Marketplace", "Pameran", "Lainnya"];
+export const LEAD_SOURCES = ["WhatsApp", "Instagram", "Facebook", "TikTok", "Shopee", "Tokopedia", "Referral", "Walk-in", "Pameran", "Lainnya"];
+/** Channel transaksi/order (dropdown manual selama API belum terhubung). */
+export const CHANNELS = ["Offline/Toko", "WhatsApp", "Instagram", "Facebook", "TikTok", "Shopee", "Tokopedia", "Google Maps", "Pameran", "Referral", "Walk-in", "Lainnya"];
+export const LEAD_CATEGORIES = [{ id: "new", label: "Lead New" }, { id: "eksisting", label: "Lead Eksisting" }] as const;
+export const OPPORTUNITY_SOURCES = [
+  { id: "program_marketing", label: "Program Marketing" },
+  { id: "aktivitas_sales", label: "Aktivitas Sales" },
+  { id: "datang_sendiri", label: "Customer Datang Sendiri" },
+] as const;
+export const OPPORTUNITY_TYPES = [
+  { id: "order_baru", label: "Order baru" },
+  { id: "beli_lagi", label: "Beli lagi" },
+  { id: "beli_lebih_banyak", label: "Beli lebih banyak" },
+  { id: "produk_lain", label: "Produk lain" },
+  { id: "referral", label: "Referral" },
+] as const;
+export const ACTIVITY_CATEGORIES = [
+  "Awareness & Brand Reminder",
+  "Brand Activation",
+  "Komunikasi & Edukasi",
+  "Interest & Engagement",
+  "Campaign & Promosi",
+  "Retention & Reactivation",
+  "Recommendation & Advocacy",
+] as const;
+export const SALES_TEAMS = [{ id: "online", label: "Online" }, { id: "offline", label: "Offline" }] as const;
+export function labelOf(list: readonly { id: string; label: string }[], id: string): string {
+  return list.find((x) => x.id === id)?.label ?? id;
+}
 
 export interface CatalogModule {
   pillar: PillarId;
@@ -212,7 +240,7 @@ export const CATALOG_MODULES: CatalogModule[] = [
     outputs: "BOM menjadi dasar Perencanaan Produksi dan perhitungan HPP aktual di Finansial.",
   },
 {
-    pillar: "produksi",
+    pillar: "inventory",
     name: "Inventory & Gudang",
     description:
       "Stok bahan baku, barang dalam proses, dan barang jadi: masuk, keluar, mutasi, dan opname dengan kartu stok.",
@@ -264,7 +292,7 @@ export const CATALOG_MODULES: CatalogModule[] = [
     outputs: "Produk lolos QC boleh dikirim Sales; data reject menjadi evaluasi supplier & proses.",
   },
 {
-    pillar: "produksi",
+    pillar: "logistik",
     name: "Pengiriman & Distribusi",
     description:
       "Delivery Order dan bukti kirim yang menutup lingkaran penjualan: barang keluar hanya atas SO yang sah.",
@@ -497,6 +525,41 @@ export const CATALOG_MODULES: CatalogModule[] = [
     ],
     outputs: "Status kontrak memperbarui Data Karyawan; pencabutan akses menutup hak role karyawan keluar.",
   },
+{
+    pillar: "sales",
+    name: "Pipeline & Follow-up",
+    description: "Kacamata kerja Sales atas data lead yang sama: antrian serah terima, follow-up, penawaran, negosiasi sampai menang/kalah.",
+    workflow: ["Terima serah terima Prospek dari Marketing", "Follow-up terjadwal", "Buat Quotation dari lead yang sama", "Tutup menang/kalah dengan alasan"],
+    outputs: "Lead menang menjadi customer + Sales Order; kategori New/Eksisting menentukan kantong target.",
+  },
+{
+    pillar: "sales",
+    name: "Distribusi Target Omzet",
+    description: "Target top-down perusahaan, income stream, regu sales, dan realisasi New/Eksisting/Retail dari tanggal faktur.",
+    workflow: ["Tetapkan target perusahaan New + Eksisting", "Distribusikan ke income stream dan regu", "Pantau realisasi dan hutang target", "Evaluasi per channel dan strategi"],
+    outputs: "Rapot target satu angka omzet; kontribusi Marketing/Sales dibaca dari sumber peluang.",
+  },
+{
+    pillar: "aset",
+    name: "Asset & Maintenance",
+    description: "Aset terhubung penuh: pembelian PO, perawatan memakai sparepart Inventory dan teknisi HR, depresiasi menjurnal ke Finansial.",
+    workflow: ["Catat aset dari PO pembelian", "Jadwalkan dan catat perawatan", "Pakai sparepart dari gudang", "Depresiasi berkala menjurnal otomatis"],
+    outputs: "Nilai buku aset dan beban perawatan/penyusutan terbaca Finansial.",
+  },
+{
+    pillar: "project",
+    name: "Project Management",
+    description: "Proyek customer/internal: penanggung jawab, tugas, tenggat, progres, dan anggaran.",
+    workflow: ["Buat proyek dan penanggung jawab", "Pecah menjadi tugas", "Pantau progres dan tenggat", "Tutup proyek dan evaluasi anggaran"],
+    outputs: "Progres proyek terbaca owner; tugas terhubung karyawan HR.",
+  },
+{
+    pillar: "bi",
+    name: "Business Intelligence",
+    description: "Ringkasan analisis lintas menu: omzet, lead, campaign, stok, dan keuangan dari data yang sama.",
+    workflow: ["Pilih periode", "Baca indikator utama", "Telusur ke menu sumber", "Putuskan tindak lanjut"],
+    outputs: "Keputusan owner berbasis data operasional, bukan rekap manual.",
+  },
 ];
 
 export interface CatalogRole {
@@ -538,7 +601,7 @@ export function defaultLevel(roleName: string, pillar: PillarId, moduleName: str
       return "kelola";
     }
     case "Finance & Akuntansi":
-      if (pillar === "finansial") return "kelola";
+      if (pillar === "finansial" || pillar === "aset" || pillar === "bi") return "kelola";
       if (moduleName === "Payroll & Kompensasi") return "approve";
       if (moduleName === "Sales Order & Kontrak") return "lihat";
       if (moduleName === "Supplier & Purchasing") return "lihat";
@@ -546,16 +609,16 @@ export function defaultLevel(roleName: string, pillar: PillarId, moduleName: str
       if (moduleName === "Data Karyawan & Struktur Organisasi") return "lihat";
       return "none";
     case "HRD":
-      if (pillar === "hr") return "kelola";
+      if (pillar === "hr" || pillar === "project") return "kelola";
       return "none";
     case "Marketing & Sales":
-      if (pillar === "marketing" || pillar === "sales") return "kelola";
+      if (pillar === "marketing" || pillar === "sales" || pillar === "bi") return "kelola";
       if (moduleName === "Inventory & Gudang") return "lihat";
       if (moduleName === "Pengiriman & Distribusi") return "lihat";
       if (moduleName === "Piutang Usaha (AR)") return "lihat";
       return "none";
     case "Produksi & Gudang":
-      if (pillar === "purchasing" || pillar === "produksi") return "kelola";
+      if (["purchasing", "inventory", "produksi", "logistik", "aset", "project"].includes(pillar)) return "kelola";
       if (moduleName === "Sales Order & Kontrak") return "lihat";
       if (moduleName === "Target & Laporan Penjualan") return "none";
       return "none";
@@ -576,7 +639,12 @@ export const PILLARS: { id: PillarId; no: string; name: string; short: string; t
   { id: "purchasing", no: "03", name: "Purchasing", short: "Purchasing", tagline: "Mesin memastikan bahan tersedia dari supplier", question: "Bahan apa yang harus dibeli, dari supplier mana, dan kapan harus tiba?" },
   { id: "produksi", no: "04", name: "Produksi", short: "Produksi", tagline: "Mesin memenuhi janji ke customer", question: "Apakah stok, bahan, dan kapasitas cukup untuk memenuhi order tepat waktu?" },
   { id: "finansial", no: "05", name: "Finansial", short: "Finansial", tagline: "Mesin mencatat & menjaga uang", question: "Apakah setiap rupiah tercatat debit = kredit dan bisa ditelusur ke transaksinya?" },
+  { id: "inventory", no: "07", name: "Inventory", short: "Inventory", tagline: "Stok dan gudang yang bisa dipercaya", question: "Stok apa yang tersedia, di gudang mana, dan kapan harus diisi?" },
+  { id: "logistik", no: "08", name: "Logistik", short: "Logistik", tagline: "Pengiriman dan serah terima tepat waktu", question: "Order mana yang harus dikirim dan sudah diterima siapa?" },
   { id: "hr", no: "06", name: "HR", short: "HR", tagline: "Fondasi orang yang menjalankan semua menu", question: "Apakah orang yang tepat ada di posisi yang tepat, dengan kinerja yang terukur?" },
+  { id: "aset", no: "09", name: "Asset & Maintenance", short: "Aset", tagline: "Aset terawat, depresiasi tercatat", question: "Aset mana yang harus dirawat dan berapa nilai bukunya?" },
+  { id: "project", no: "10", name: "Project Management", short: "Project", tagline: "Proyek selesai sesuai tenggat dan anggaran", question: "Proyek mana yang tertinggal dari rencana?" },
+  { id: "bi", no: "11", name: "Business Intelligence", short: "BI", tagline: "Analisis lintas menu dari data yang sama", question: "Angka apa yang harus ditindaklanjuti minggu ini?" },
 ];
 
 export const LEVEL_META: { id: Level; label: string; hint: string }[] = [

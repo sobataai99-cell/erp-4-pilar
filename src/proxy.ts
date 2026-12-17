@@ -25,6 +25,11 @@ export function proxy(req: NextRequest) {
   // Redirect di sini (bukan di page) supaya selalu berupa 307 HTTP:
   // page memakai cacheComponents/PPR sehingga redirect() di page hanya
   // menghasilkan shell 200 + instruksi navigasi klien.
+  if (req.nextUrl.pathname === "/marketing/tujuh-jurus") {
+    const url = req.nextUrl.clone();
+    url.pathname = "/sales/distribusi-target";
+    return NextResponse.redirect(url);
+  }
   if (req.nextUrl.pathname === "/marketing/pipeline") {
     const url = req.nextUrl.clone();
     url.pathname = "/marketing/leads";

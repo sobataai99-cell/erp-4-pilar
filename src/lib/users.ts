@@ -1,3 +1,4 @@
+import { writeAudit } from "./audit";
 import { eq, and } from "drizzle-orm";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
@@ -50,12 +51,7 @@ function actorLabel(a: Actor): string {
 }
 
 async function logAudit(actor: string, action: string, note: string) {
-  if (!db) return;
-  try {
-    await db.insert(schema.auditLogs).values({ companyId: 1, actor, action, note });
-  } catch {
-    /* audit tidak boleh menggagalkan aksi utama */
-  }
+  await writeAudit({ actor, action, note });
 }
 
 export function canOpenUserManagement(role: string): boolean {

@@ -190,7 +190,7 @@ export default async function TargetsPage({
       </Card>
       <p className="mt-4 text-xs leading-relaxed text-slate-500">
         Kekurangan bulan lalu tercatat sebagai hutang target di{" "}
-        <Link href="/marketing/tujuh-jurus" className="font-semibold text-blue-800 hover:underline">
+        <Link href="/sales/distribusi-target" className="font-semibold text-blue-800 hover:underline">
           Distribusi Target Omzet
         </Link>
         . Bulan yang sudah ditutup di Finansial → Tutup Buku tidak menerima transaksi bertanggal bulan itu lagi.

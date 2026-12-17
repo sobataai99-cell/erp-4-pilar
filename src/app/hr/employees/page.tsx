@@ -59,6 +59,7 @@ export default async function EmployeesPage() {
                   <Td>{e.department}</Td>
                   <Td className="text-xs">{e.roleName}</Td>
                   <Td>
+                    {e.salesTeam ? <span className="block text-xs text-slate-500">Regu {e.salesTeam === "online" ? "Online" : "Offline"}</span> : null}
                     {e.isSales ? (
                       <span className="inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">Sales</span>
                     ) : (

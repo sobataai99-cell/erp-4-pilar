@@ -34,7 +34,7 @@ export default function TargetSplitForm({ targets }: { targets: SalesTarget[] })
       <h2 className="text-sm font-bold text-slate-900">Pembagian target — New / Eksisting</h2>
       <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
         Pecah target total satu periode menjadi Target New (pelanggan baru) + Target Eksisting (pelanggan lama). Keduanya harus
-        sama dengan Total — isi 0 + 0 berarti belum dipecah. Pembagian ini tampil per corong di Distribusi Target Omzet.
+        sama dengan Total — isi 0 + 0 berarti belum dipecah. Pembagian ini tampil di Distribusi Target Omzet.
       </p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <label className="block">

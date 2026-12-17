@@ -1,5 +1,6 @@
 "use server";
 
+import { writeAudit } from "@/lib/audit";
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -13,13 +14,8 @@ import { currentActor } from "@/lib/auth";
  * Master Produk (barcode, klasifikasi pajak, produk bernomor seri).
  */
 
-async function logAudit(actor: string, action: string, note: string): Promise<void> {
-  if (!db) return;
-  try {
-    await db.insert(schema.auditLogs).values({ companyId: 1, actor, action, note });
-  } catch {
-    /* audit tidak boleh menggagalkan aksi utama */
-  }
+async function logAudit(actor: string, action: string, note: string, extra?: { menu?: string; entity?: string; beforeValue?: string; afterValue?: string }) {
+  await writeAudit({ actor, action, note, ...extra });
 }
 
 /** Ubah barcode, klasifikasi pajak, dan penanda serialized satu produk. */

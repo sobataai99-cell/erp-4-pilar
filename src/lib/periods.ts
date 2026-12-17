@@ -1,3 +1,4 @@
+import { writeAudit } from "./audit";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
@@ -107,12 +108,7 @@ export async function lockedPeriodError(dateStr: string): Promise<string | null>
 }
 
 async function logAudit(actor: string, action: string, note: string) {
-  if (!db) return;
-  try {
-    await db.insert(schema.auditLogs).values({ companyId: 1, actor, action, note });
-  } catch {
-    /* audit tidak boleh menggagalkan aksi utama */
-  }
+  await writeAudit({ actor, action, note });
 }
 
 export type PeriodActionResult = { ok: boolean; message: string };

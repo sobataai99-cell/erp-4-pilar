@@ -35,16 +35,18 @@ const EXPECTED: Record<PillarId, string[]> = {
     "Member & Voucher",
     "Retur Penjualan",
     "Target & Laporan Penjualan",
+    "Pipeline & Follow-up",
+    "Distribusi Target Omzet",
   ],
   purchasing: ["Supplier & Purchasing", "Retur Pembelian"],
+  inventory: ["Inventory & Gudang"],
   produksi: [
     "Master Produk & BOM",
-    "Inventory & Gudang",
     "Perencanaan Produksi",
     "Work Order / SPK",
     "Quality Control",
-    "Pengiriman & Distribusi",
   ],
+  logistik: ["Pengiriman & Distribusi"],
   finansial: [
     "Chart of Accounts (COA)",
     "Jurnal Umum & Double-Entry",
@@ -66,18 +68,27 @@ const EXPECTED: Record<PillarId, string[]> = {
     "Training & Pengembangan",
     "Kontrak, SOP & Administrasi HR",
   ],
+  aset: ["Asset & Maintenance"],
+  project: ["Project Management"],
+  bi: ["Business Intelligence"],
 };
 
 const EXPECTED_VISIBLE_MENU = [
+  "Campaign & Promosi",
   "Lead & Pipeline",
   "OmniChat",
-  "Campaign & Promosi",
+  "Pipeline & Follow-up",
   "Distribusi Target Omzet",
-  ...EXPECTED.sales,
+  ...EXPECTED.sales.filter((n) => n !== "Pipeline & Follow-up" && n !== "Distribusi Target Omzet"),
   ...EXPECTED.purchasing,
+  ...EXPECTED.inventory,
   ...EXPECTED.produksi,
+  ...EXPECTED.logistik,
   ...EXPECTED.finansial,
   ...EXPECTED.hr,
+  ...EXPECTED.aset,
+  ...EXPECTED.project,
+  ...EXPECTED.bi,
 ];
 
 async function main() {
@@ -86,21 +97,21 @@ async function main() {
   console.log("1) Katalog + metadata menu");
   check(
     "urutan menu Marketing, Sales, Purchasing, Produksi, Finansial, HR",
-    JSON.stringify(PILLARS.map((p) => p.id)) === JSON.stringify(["marketing", "sales", "purchasing", "produksi", "finansial", "hr"]),
+    JSON.stringify(PILLARS.map((p) => p.id)) === JSON.stringify(["marketing", "sales", "purchasing", "produksi", "finansial", "inventory", "logistik", "hr", "aset", "project", "bi"]),
     PILLARS.map((p) => p.id).join(","),
   );
   check(
     "nama menu persis keputusan pemilik",
-    JSON.stringify(PILLARS.map((p) => p.short)) === JSON.stringify(["Marketing", "Sales", "Purchasing", "Produksi", "Finansial", "HR"]),
+    JSON.stringify(PILLARS.map((p) => p.short)) === JSON.stringify(["Marketing", "Sales", "Purchasing", "Produksi", "Finansial", "Inventory", "Logistik", "HR", "Aset", "Project", "BI"]),
   );
   for (const pillar of PILLARS) {
     const names = CATALOG_MODULES.filter((m) => m.pillar === pillar.id).map((m) => m.name);
     check(`katalog ${pillar.short} persis`, JSON.stringify(names) === JSON.stringify(EXPECTED[pillar.id]), names.join(" | "));
   }
-  check("Pipeline Penjualan tetap di katalog Marketing (tersembunyi dari sidebar)", EXPECTED.marketing.includes("Pipeline Penjualan"));
+  check("Pipeline Penjualan tetap di katalog Marketing (tersembunyi dari sidebar)", CATALOG_MODULES.some((m) => (m.name as string) === "Pipeline Penjualan"));
   check(
     "urutan sub-menu tampil persis (OmniChat + Distribusi bukan modul DB)",
-    JSON.stringify(MODULE_MENU_ORDER.filter((name) => name !== "Pengguna" && name !== "Pipeline Penjualan")) === JSON.stringify(EXPECTED_VISIBLE_MENU),
+    JSON.stringify(MODULE_MENU_ORDER.filter((name) => name !== "Pengguna")) === JSON.stringify(EXPECTED_VISIBLE_MENU),
     MODULE_MENU_ORDER.join(" | "),
   );
   check(
@@ -231,7 +242,7 @@ async function main() {
   console.log("4) Loader tampilan unik + terurut");
   const [loadedModules, loadedRoles, loadedPermissions] = await Promise.all([loadModules(), loadRoles(), loadPermissions()]);
   check(
-    "loadModules unik: 34 katalog + Pengguna, urutan menu",
+    "loadModules unik: 41 katalog + Pengguna, urutan menu",
     loadedModules.length === CATALOG_MODULES.length + 1 &&
       JSON.stringify(loadedModules.map((m) => m.name)) ===
         JSON.stringify([...CATALOG_MODULES.map((m) => m.name), "Pengguna"].sort((a, b) => moduleMenuIndex(a) - moduleMenuIndex(b))),

@@ -818,3 +818,38 @@ yang sama).
 - Uji baru `test-master-orang` 32/32 dan `test-master-orang-http` 18/18
   (tampilan + default POS Agus); regresi lead/OmniChat/target/POS/menu/
   pengguna/pipeline dijalankan lokal, data uji dibersihkan.
+
+## Paket live keputusan pratinjau 2026-12-17 (ACC "livekan semuanya")
+
+- Status: kode selesai + migrasi diterapkan ke Neon + teruji lokal.
+  BELUM push/deploy — menunggu Amir konfirmasi pegang HP (kartu Allow
+  sekali, ±30 menit). Head remote terakhir sebelum paket ini:
+  `97a022caf018ac59efbb63ef772662c058e6f14d`, sync record 31 entri.
+  Cek head remote sebelum push; jangan menimpa perubahan chat lain.
+- Migrasi SUDAH diterapkan manual via HTTP driver (jangan drizzle-kit
+  migrate): `0009_paket-live-2026-12-17.sql`,
+  `0010_modul-handbook.sql`, `0011_urutan-menu-hak-akses.sql`,
+  `0012_lead-touches-cascade.sql`. Terverifikasi: 13 tabel baru,
+  11 kolom lead baru, 4 income stream template (residual nonaktif),
+  14 modul aktif, 27 jenis aktivitas, target Desember 2026 tetap
+  Rp35.000.000 = New Rp5.000.000 + Eksisting Rp30.000.000.
+- Isi: income stream + target stream×New/Eksisting + regu online/offline
+  + residual pendapatan lain-lain; Lead New/Eksisting + sumber/jenis
+  peluang + satu peluang aktif per orang per kebutuhan (sentuhan
+  tambahan) + antrean Perlu Verifikasi + pencarian master tanpa
+  droplist; kepemilikan Marketing/Sales + Sales Pipeline & Follow-up +
+  Distribusi Target Omzet di menu Sales (route lama redirect 307);
+  Campaign per channel + rapot + Input Aktivitas Marketing + KPI
+  terpisah; Audit Log pusat; Inventory/Logistik menu sendiri;
+  Asset & Maintenance terhubung PO/Inventory/HR/Finansial; Project
+  Management; Business Intelligence; Pengaturan Modul & Paket +
+  Aturan & Keputusan; channel Shopee/Tokopedia; kata corong dihapus.
+- Uji: `test-paket-live` 24/24, tsc bersih, `npm run build` bersih,
+  HTTP halaman baru 200 + redirect 307, regresi menu 38/38,
+  pipeline 24/24, distribusi 67/67, leads 24/24, kontak 30/30,
+  target omzet 32/32, master orang 32/32. Cleanup data uji
+  terverifikasi; target Desember tidak berubah.
+- Push: snapshot file teks UTF-8, kecualikan sync record + 3 biner
+  remote (`public/logo.png`, `public/rancang-alur.png`,
+  `src/app/icon.png`). Sesudah push catat SHA + daftar path ke sync
+  record atomik. Vercel auto-deploy dari push.

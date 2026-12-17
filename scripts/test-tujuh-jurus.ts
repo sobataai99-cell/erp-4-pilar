@@ -36,7 +36,7 @@ const empty = {
 };
 
 function mkLead(id: string, stage: string, value: number, source = "WhatsApp"): Lead {
-  return { id, name: id, source, phone: "", contactHandle: "", email: "", address: "", notes: "", stage, value, campaignId: "", customerId: "", salesEmployeeId: null, salesNoSales: false, referredByCustomerId: null, createdAt: "" };
+  return { id, name: id, source, phone: "", contactHandle: "", email: "", address: "", notes: "", stage, value, campaignId: "", customerId: "", salesEmployeeId: null, salesNoSales: false, referredByCustomerId: null, createdAt: "", category: "new", opportunitySource: "datang_sendiri", opportunityType: "order_baru", activityId: "", productId: "", verificationStatus: "terverifikasi", touchType: "non_personal", followUpDate: "", lostReason: "" };
 }
 
 async function main() {
@@ -136,7 +136,7 @@ async function main() {
       { id: "INV-S2", customerId: "C1", customerName: "Satu", salesOrderId: "S2", amount: 20000000, paid: 0, dueDate: "", status: "belum_lunas", invoiceDate: "2026-12-20" },
       { id: "INV-S3", customerId: "C2", customerName: "Dua", salesOrderId: "S3", amount: 5000000, paid: 0, dueDate: "", status: "belum_lunas", invoiceDate: "2026-11-10" },
     ],
-    campaigns: [{ id: "K1", name: "Tanpa lead", channel: "TikTok", budget: 1000000, startDate: "2026-12-01", endDate: "2026-12-31", status: "Aktif" }],
+    campaigns: [{ id: "K1", name: "Tanpa lead", channel: "TikTok", budget: 1000000, targetOmzet: 0, startDate: "2026-12-01", endDate: "2026-12-31", status: "Aktif" }],
     targets: [{ id: 1, period: "2026-12", ownerName: "Agus", target: 30000000, targetNew: 10000000, targetExisting: 20000000 }],
     period: "2026-12",
   });

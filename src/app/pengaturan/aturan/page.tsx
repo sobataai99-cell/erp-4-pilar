@@ -1,0 +1,75 @@
+import { Card, CardHeader, PageHeader } from "@/components/ui";
+
+const SECTIONS: { title: string; items: string[] }[] = [
+  {
+    title: "Lead New, Lead Eksisting, dan sumber peluang",
+    items: [
+      "Lead lahir di tahap Tertarik: sudah berinteraksi dan meninggalkan kontak. Tahu, like/follow, dan sapaan tanpa permintaan bukan lead.",
+      "Lead New = orang baru belum punya ID customer; menang → ID customer lahir, omzet masuk kantong New.",
+      "Lead Eksisting = customer lama yang kecantol; langsung menempel ID customer, omzet masuk kantong Eksisting.",
+      "Sumber peluang dicatat saat lahir: Program Marketing, Aktivitas Sales, atau Customer Datang Sendiri. Jenis peluang: order baru, beli lagi, beli lebih banyak, produk lain, referral.",
+      "Satu peluang aktif per orang per kebutuhan: sentuhan channel berikutnya tercatat sebagai sentuhan tambahan di lead yang sama dan tidak menambah target lead, KPI, rapot campaign, atau pipeline.",
+      "Identitas belum ketemu masuk antrean Perlu Verifikasi: tidak otomatis New, belum dihitung target/KPI/rapot, belum diserahkan ke Sales sebelum diverifikasi.",
+      "Nomor WA tidak wajib; wajib minimal satu jalur kontak jelas sesuai channel. Semua jalur kontak tampil sebagai tombol urut channel sumber dulu.",
+      "Pencarian data master tidak menampilkan daftar sebelum diketik; ketik sebagian nama/ID/nomor/akun/SKU.",
+    ],
+  },
+  {
+    title: "Kepemilikan Marketing vs Sales",
+    items: [
+      "Garisnya cara menyentuh, bukan lama-barunya customer. Sentuhan program/non-personal (campaign, promo, awareness, Status WA, Reels, konten marketplace/sosmed, brand activation, edukasi, broadcast segmen) milik Marketing di tahap Tertarik, lalu serah terima ke Sales.",
+      "Kontak personal langsung (WA personal, telepon, kunjungan ke customer tertentu) milik Sales sejak awal sebagai Prospek.",
+      "Lead satu data dua tampilan: Marketing menilai sumber dan kualitas sampai Menang/Kalah; Sales menggarap pipeline dan follow-up. Perubahan tahap tercermin dua arah.",
+      "KPI Marketing dan Sales terpisah; omzet dihitung satu kali di target perusahaan. Peluang personal Sales tidak menempel ke campaign belakangan.",
+      "QC independen dari Produksi; pembuat PO tidak menyetujui PO sendiri; penerima barang tidak membayar supplier; sales menjanjikan harga, Finansial menerbitkan invoice; kasir menerima uang, akuntansi mencatat.",
+    ],
+  },
+  {
+    title: "Campaign, aktivitas, dan rapot",
+    items: [
+      "Form Input Campaign dan Promosi hanya: Nama Campaign, Target Omzet, Tanggal Mulai, Tanggal Selesai, Channel yang Digunakan.",
+      "Tiap channel punya aktivitas (diketik manual), anggaran, biaya terpakai, dan Target Lead. Channel bisa ditambah/dihentikan/diaktifkan lagi di tengah campaign tanpa menghapus riwayat.",
+      "Rapot per channel: anggaran, biaya terpakai, sisa, Target Lead vs masuk, lead masuk, menang + omzet, biaya per lead. Lead dari channel yang belum dicatat tetap tampil.",
+      "Semua aktivitas Marketing dicatat lewat Input Aktivitas Marketing: Nama, Kategori Tujuan, Campaign (opsional), Channel, Jenis Aktivitas, Biaya, Catatan. Biaya 0 = organik, terisi = berbayar.",
+      "Hasil aktivitas terbaca dari lead yang menempel aktivitas itu; jumlah lead tidak diinput ulang.",
+    ],
+  },
+  {
+    title: "Income stream dan target omzet",
+    items: [
+      "Target top-down: perusahaan New/Eksisting → income stream → produk → regu sales online/offline. Jumlah pecahan tidak boleh melebihi induk; sisa tampil belum terdistribusi.",
+      "Satu produk menunjuk tepat satu income stream; produk belum dipetakan masuk Belum terkelompok supaya total ketemu.",
+      "Residual bukan produk: sisa bahan yang dijual dicatat pendapatan lain-lain di bawah garis omzet, di luar kantong New/Eksisting.",
+      "Realisasi dari tanggal faktur; POS dari tanggal struk. Pelanggan Retail tanpa ID punya kantong laporan sendiri.",
+      "Hutang target per kantong dan per stream; reset tiap Januari; cut-off manual Tutup Bulan di Finansial.",
+      "Channel wajib dipilih manual di lead/order/POS selama API belum terhubung; order dari lead mewarisi channel lead, POS Offline/Toko.",
+    ],
+  },
+  {
+    title: "Modul, aset, dan log",
+    items: [
+      "Inventory dan Logistik menu sendiri. Asset & Maintenance terhubung penuh: beli via PO → perawatan memakai sparepart Inventory dan teknisi HR → depresiasi menjurnal ke Finansial.",
+      "Modul diaktifkan selektif per customer di Pengaturan › Modul & Paket (Lite/Operasional/Lengkap/Custom); ketergantungan dijaga.",
+      "Satu log pusat di Pengaturan › Audit Log: hanya perubahan data dicatat, membuka halaman tidak. Log tidak bisa diedit/dihapus pengguna.",
+      "Modul baru tidak boleh hanya judul: dikaji dulu (data, dokumen, relasi, jurnal, hak akses) lalu dikembangkan beneran.",
+    ],
+  },
+];
+
+export default function AturanPage() {
+  return (
+    <div>
+      <PageHeader title="Aturan & Keputusan" sub="Aturan lengkap yang berlaku di aplikasi ini (SOP ringkas)." />
+      <div className="space-y-4">
+        {SECTIONS.map((section) => (
+          <Card key={section.title}>
+            <CardHeader title={section.title} />
+            <ul className="list-disc space-y-2 p-5 pl-9 text-sm leading-relaxed text-slate-700">
+              {section.items.map((item) => <li key={item}>{item}</li>)}
+            </ul>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}

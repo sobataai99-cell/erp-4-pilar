@@ -5,7 +5,11 @@ export const MODULE_ROUTES: Record<string, string> = {
   "Lead & Pipeline": "/marketing/leads",
   "OmniChat": "/marketing/omnichat",
   "Campaign & Promosi": "/marketing/campaigns",
-  "Distribusi Target Omzet": "/marketing/tujuh-jurus",
+  "Distribusi Target Omzet": "/sales/distribusi-target",
+  "Pipeline & Follow-up": "/sales/pipeline",
+  "Asset & Maintenance": "/aset",
+  "Project Management": "/project",
+  "Business Intelligence": "/bi",
   "Pipeline Penjualan": "/marketing/pipeline",
   "Quotation & Penawaran": "/marketing/quotations",
   "Sales Order & Kontrak": "/marketing/sales-orders",
@@ -43,10 +47,10 @@ export const MODULE_ROUTES: Record<string, string> = {
 
 /** Urutan sub-menu yang tampil, termasuk dua entri sidebar bukan modul DB. */
 export const MODULE_MENU_ORDER = [
-  "Lead & Pipeline",
-  "Pipeline Penjualan",
-  "OmniChat",
   "Campaign & Promosi",
+  "Lead & Pipeline",
+  "OmniChat",
+  "Pipeline & Follow-up",
   "Distribusi Target Omzet",
   "Quotation & Penawaran",
   "Sales Order & Kontrak",
@@ -57,8 +61,8 @@ export const MODULE_MENU_ORDER = [
   "Target & Laporan Penjualan",
   "Supplier & Purchasing",
   "Retur Pembelian",
-  "Master Produk & BOM",
   "Inventory & Gudang",
+  "Master Produk & BOM",
   "Perencanaan Produksi",
   "Work Order / SPK",
   "Quality Control",
@@ -80,6 +84,9 @@ export const MODULE_MENU_ORDER = [
   "KPI & Penilaian Kinerja",
   "Training & Pengembangan",
   "Kontrak, SOP & Administrasi HR",
+  "Asset & Maintenance",
+  "Project Management",
+  "Business Intelligence",
   "Pengguna",
 ] as const;
 
@@ -92,9 +99,14 @@ export const PILLAR_ROUTES: Record<PillarId, string> = {
   marketing: "/marketing",
   sales: "/sales",
   purchasing: "/purchasing",
+  inventory: "/inventory",
   produksi: "/produksi",
+  logistik: "/logistik",
   finansial: "/finansial",
   hr: "/hr",
+  aset: "/aset",
+  project: "/project",
+  bi: "/bi",
 };
 
 /** Warna aksen tiap menu (dipakai di sidebar & kartu). */
@@ -102,9 +114,14 @@ export const PILLAR_STYLE: Record<PillarId, { dot: string; chip: string; bar: st
   marketing: { dot: "bg-rose-500", chip: "bg-rose-50 text-rose-700", bar: "bg-rose-500" },
   sales: { dot: "bg-sky-500", chip: "bg-sky-50 text-sky-700", bar: "bg-sky-500" },
   purchasing: { dot: "bg-orange-600", chip: "bg-orange-50 text-orange-700", bar: "bg-orange-600" },
+  inventory: { dot: "bg-teal-600", chip: "bg-teal-50 text-teal-700", bar: "bg-teal-600" },
   produksi: { dot: "bg-amber-500", chip: "bg-amber-50 text-amber-700", bar: "bg-amber-500" },
+  logistik: { dot: "bg-indigo-600", chip: "bg-indigo-50 text-indigo-700", bar: "bg-indigo-600" },
   finansial: { dot: "bg-emerald-500", chip: "bg-emerald-50 text-emerald-700", bar: "bg-emerald-500" },
   hr: { dot: "bg-violet-500", chip: "bg-violet-50 text-violet-700", bar: "bg-violet-500" },
+  aset: { dot: "bg-cyan-700", chip: "bg-cyan-50 text-cyan-700", bar: "bg-cyan-700" },
+  project: { dot: "bg-fuchsia-600", chip: "bg-fuchsia-50 text-fuchsia-700", bar: "bg-fuchsia-600" },
+  bi: { dot: "bg-blue-700", chip: "bg-blue-50 text-blue-700", bar: "bg-blue-700" },
 };
 
 /**
