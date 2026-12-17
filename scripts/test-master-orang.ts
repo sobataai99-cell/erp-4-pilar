@@ -50,7 +50,8 @@ function leadForm(over: Record<string, string>): FormData {
     address: "",
     source: "WhatsApp",
     salesEmployeeId: "KRY-005",
-    campaignId: "",
+    campaignId: "__tanpa__",
+    activityId: "AKT-UJI-MO",
     referredByCustomerId: "",
     value: "1000000",
     notes: "uji master orang",
@@ -94,6 +95,10 @@ async function main() {
     check("sales nonaktif ditolak server", !(await parseSalesSelection(tempEmployeeId)).ok);
     check("sales nonaktif tidak di dropdown", !(await loadSalesOptions()).some((o) => o.id === tempEmployeeId));
 
+    // Aktivitas uji: lead Marketing wajib campaign + aktivitas live (2026-12-18).
+    await db.insert(schema.marketingActivities).values({ id: "AKT-UJI-MO", companyId: 1, name: "Aktivitas Uji Master Orang", category: "Awareness & Brand Reminder", campaignId: null, channel: "WhatsApp", activityType: "Status WA", cost: 0, notes: "uji" }).onConflictDoNothing();
+    const camp0 = (await db.select().from(schema.campaigns))[0];
+    if (camp0) await db.insert(schema.marketingActivities).values({ id: "AKT-UJI-MO-C", companyId: 1, name: "Aktivitas Uji Campaign MO", category: "Campaign & Promosi", campaignId: camp0.id, channel: "WhatsApp", activityType: "Broadcast", cost: 0, notes: "uji" }).onConflictDoNothing();
     console.log("2) Lead: sales kosong ditolak; Tanpa sales + campaign + referral tersimpan");
     const leadsBefore = (await db.select().from(schema.leads)).length;
     await createLead(leadForm({ name: "Uji Tanpa Pilihan Sales", phone: "081900001602", salesEmployeeId: "" }));
@@ -101,7 +106,7 @@ async function main() {
     const campaigns = await db.select().from(schema.campaigns);
     await callAction(() => createLead(leadForm({
       name: "Uji Lead Tanpa Sales", phone: "081900001603", salesEmployeeId: NO_SALES_VALUE,
-      campaignId: campaigns[0]?.id ?? "", referredByCustomerId: "CUST-001",
+      campaignId: campaigns[0]?.id ?? "__tanpa__", activityId: campaigns[0] ? "AKT-UJI-MO-C" : "AKT-UJI-MO", referredByCustomerId: "CUST-001",
     })));
     const [leadNoSales] = await db.select().from(schema.leads).where(eq(schema.leads.name, "Uji Lead Tanpa Sales"));
     if (leadNoSales) createdLeadIds.push(leadNoSales.id);
@@ -121,7 +126,7 @@ async function main() {
     })));
     const [unattached] = await db.select().from(schema.leads).where(eq(schema.leads.name, "Uji Belum Tempel Ibu Sari"));
     if (unattached) createdLeadIds.push(unattached.id);
-    check("tanpa tempel: lead lepas tapi terdeteksi", !!unattached && !unattached.customerId, JSON.stringify(unattached));
+    check("identitas otomatis: kontak+nama mirip langsung menempel CUST-001", !!unattached && unattached.customerId === "CUST-001", JSON.stringify(unattached));
     const attachResult = unattached ? await attachLeadToExistingCustomer(unattached.id, "Uji") : { ok: false, message: "lead tidak ada" };
     const [afterAttach] = unattached
       ? await db.select().from(schema.leads).where(eq(schema.leads.id, unattached.id))
@@ -245,7 +250,11 @@ async function main() {
     if (createdCustomerIds.length) {
       await db.delete(schema.members).where(inArray(schema.members.customerId, createdCustomerIds));
     }
-    if (createdLeadIds.length) await db.delete(schema.leads).where(inArray(schema.leads.id, createdLeadIds));
+    if (createdLeadIds.length) {
+      await db.delete(schema.leadTouches).where(inArray(schema.leadTouches.leadId, createdLeadIds));
+      await db.delete(schema.leads).where(inArray(schema.leads.id, createdLeadIds));
+    }
+    await db.delete(schema.marketingActivities).where(inArray(schema.marketingActivities.id, ["AKT-UJI-MO", "AKT-UJI-MO-C"]));
     if (createdCustomerIds.length) await db.delete(schema.customers).where(inArray(schema.customers.id, createdCustomerIds));
     if (tempEmployeeId) await db.delete(schema.employees).where(eq(schema.employees.id, tempEmployeeId));
   }

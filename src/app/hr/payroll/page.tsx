@@ -73,7 +73,7 @@ export default async function PayrollPage() {
       </Card>
 
       {runs.length > 0 && (
-        <Card className="mt-4">
+        <Card className="mt-3">
           <CardHeader title={`Rincian gaji — ${runs[0].period}`} sub="Periode terakhir. BPJS 4%, PPh 21 5% dari gaji pokok." />
           <TableWrap>
             <table className="w-full min-w-[560px] border-collapse">
@@ -99,9 +99,9 @@ export default async function PayrollPage() {
       )}
 
       {canEdit && (
-        <Card className="mt-4">
+        <Card className="mt-3">
           <CardHeader title="Buat periode gaji baru" sub="Dihitung otomatis dari semua karyawan aktif. Periode format YYYY-MM." />
-          <form action={createPayrollRun} className="flex flex-wrap items-end gap-4 p-5">
+          <form action={createPayrollRun} className="flex flex-wrap items-end gap-3 p-3">
             <Field label="Periode"><input name="period" required pattern="[0-9]{4}-[0-9]{2}" className={inputCls} placeholder="2026-12" /></Field>
             <SubmitButton label="Buat payroll" />
           </form>

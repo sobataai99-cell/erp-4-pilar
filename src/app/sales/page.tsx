@@ -28,9 +28,9 @@ export default async function SalesPage() {
         <Stat label="Member" value={String(memberData.members.length)} sub={`${memberData.members.reduce((s, m) => s + m.pointsBalance, 0).toLocaleString("id-ID")} poin beredar`} variant="green" />
       </div>
       <ModuleCards title="Modul Sales" modules={modules} />
-      <Card className="mt-4">
+      <Card className="mt-3">
         <CardHeader title="Pelanggan" sub={`${customers.length} pelanggan tercatat.`} />
-        <ul className="space-y-2 px-5 py-4 text-sm">
+        <ul className="space-y-2 px-3 py-2.5 text-sm">
           {customers.map((c) => (
             <li key={c.id} className="flex items-center justify-between gap-2">
               <span className="text-slate-700">{c.name}</span>

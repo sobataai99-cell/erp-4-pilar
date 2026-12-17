@@ -27,10 +27,10 @@ export default async function JournalsPage({ searchParams }: { searchParams: Pro
       <PageHeader title="Jurnal Umum & Double-Entry" sub="Buku harian resmi perusahaan. Setiap transaksi dicatat dua sisi: debit dan kredit harus sama besar. Jurnal dari penjualan, pembelian, produksi, dan gaji terbentuk otomatis — di sini bisa ditambah jurnal manual." />
       {!hasDb && <NoDbNote />}
       {params.pesan === "ok" && (
-        <div className="mb-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{params.detail ?? "Berhasil."}</div>
+        <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{params.detail ?? "Berhasil."}</div>
       )}
       {params.pesan === "gagal" && (
-        <div className="mb-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{params.detail ?? "Gagal."}</div>
+        <div className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{params.detail ?? "Gagal."}</div>
       )}
       <Card>
         <CardHeader title="Semua jurnal" sub={`${journals.length} jurnal tercatat. Semua seimbang (debit = kredit).`} />
@@ -67,10 +67,10 @@ export default async function JournalsPage({ searchParams }: { searchParams: Pro
       </Card>
 
       {canEdit && (
-        <Card className="mt-4">
+        <Card className="mt-3">
           <CardHeader title="Jurnal manual" sub="Isi minimal 2 baris akun. Total debit harus sama dengan total kredit — kalau tidak sama, sistem menolak." />
-          <form action={createJournal} className="space-y-4 p-5">
-            <div className="grid gap-4 sm:grid-cols-2">
+          <form action={createJournal} className="space-y-4 p-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Tanggal"><input name="date" type="date" className={inputCls} /></Field>
               <Field label="Keterangan"><input name="description" required className={inputCls} placeholder="Mis. Koreksi pencatatan" /></Field>
             </div>

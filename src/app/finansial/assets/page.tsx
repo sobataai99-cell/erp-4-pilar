@@ -37,7 +37,7 @@ export default async function AssetsPage() {
           {assets.length === 0 && <Empty text="Belum ada aset tetap." />}
         </TableWrap>
       </Card>
-      <p className="mt-4 text-xs leading-relaxed text-slate-500">
+      <p className="mt-3 text-xs leading-relaxed text-slate-500">
         Penyusutan dihitung garis lurus: harga beli ÷ umur pakai. Nilai buku = harga beli − penyusutan yang sudah berjalan.
         Jurnal penyusutan bulanan dicatat di modul Jurnal (Dr Beban penyusutan / Cr Akumulasi penyusutan).
       </p>

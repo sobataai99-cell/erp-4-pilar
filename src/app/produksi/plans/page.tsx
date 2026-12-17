@@ -41,9 +41,9 @@ export default async function PlansPage() {
         </TableWrap>
       </Card>
       {canEdit && (
-        <Card className="mt-4">
+        <Card className="mt-3">
           <CardHeader title="Buat rencana produksi" sub="Rencana dipakai sebagai dasar pembuatan Work Order." />
-          <form action={createProductionPlan} className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
+          <form action={createProductionPlan} className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-3">
             <Field label="Produk">
               <select name="productId" required className={inputCls}>
                 {products.filter((p) => p.type === "barang_jadi").map((p) => (

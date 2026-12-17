@@ -1,4 +1,7 @@
-import { NO_SALES_VALUE, type SalesOption } from "@/lib/sales";
+// Konstanta lokal (nilai sama dengan lib/sales) supaya komponen ini aman
+// dipakai dari client component tanpa menarik modul server.
+export const NO_SALES_VALUE = "__tanpa_sales__";
+export type SalesOption = { id: string; name: string; position: string };
 
 /**
  * Dropdown Sales wajib: karyawan sales aktif + pilihan eksplisit

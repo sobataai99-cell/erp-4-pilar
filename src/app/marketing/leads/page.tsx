@@ -14,6 +14,7 @@ import { contactButtons } from "@/lib/kontak";
 import { MasterSearch } from "@/components/MasterSearch";
 import { verifyLead } from "@/app/actions-live";
 import StageSelect from "./StageSelect";
+import { LeadForm } from "./LeadForm";
 import PipelineView from "./PipelineView";
 import { Card, CardHeader, PageHeader, TableWrap, Th, Td, StatusBadge, Money, Empty, Field, inputCls, SubmitButton, NoDbNote, RowButton } from "@/components/ui";
 
@@ -220,14 +221,14 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
       <PageHeader title="Lead & Pipeline" sub="Lead New dan Lead Eksisting dari semua channel. Sapaan tanpa permintaan bukan lead." />
       {!hasDb && <NoDbNote />}
       {params.pesan === "ok" && (
-        <div className="mb-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{params.detail ?? "Berhasil."}</div>
+        <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{params.detail ?? "Berhasil."}</div>
       )}
       {params.pesan === "gagal" && (
-        <div className="mb-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{params.detail ?? "Gagal."}</div>
+        <div className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{params.detail ?? "Gagal."}</div>
       )}
 
       {/* ── Tab Daftar / Pipeline ─────────────────────────────────────── */}
-      <div className="mb-4 flex gap-2" role="tablist" aria-label="Tampilan Lead & Pipeline">
+      <div className="mb-3 flex gap-2" role="tablist" aria-label="Tampilan Lead & Pipeline">
         <Link
           href="/marketing/leads"
           role="tab"
@@ -253,91 +254,30 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
       {view === "daftar" ? (
         <>
       {canEdit && (
-        <Card className="mb-4">
-          <CardHeader title="Tambah Lead" sub="Nama, Sumber/Channel, dan minimal satu jalur kontak wajib. Sales terisi Tanpa sales bila tidak diubah." />
-          <form action={createLead} className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
-            <Field label="Nama *"><input name="name" required className={inputCls} placeholder="Nama calon pelanggan" /></Field>
-            <Field label="Kategori Lead">
-              <select name="category" defaultValue="new" className={inputCls}>
-                <option value="new">Lead New (orang baru)</option>
-                <option value="eksisting">Lead Eksisting (customer lama)</option>
-              </select>
-            </Field>
-            <Field label="Customer lama (untuk Lead Eksisting)" hint="Ketik sebagian nama/ID/nomor untuk mencari.">
-              <MasterSearch name="customerId" placeholder="Ketik nama / ID / nomor customer…" options={customers.filter((c) => c.id !== "CUST-RETAIL").map((c) => ({ id: c.id, label: c.name, hint: [c.phone, c.contactHandle].filter(Boolean).join(" · ") }))} />
-            </Field>
-            <Field label="Sumber peluang">
-              <select name="opportunitySource" defaultValue="program_marketing" className={inputCls}>
-                {OPPORTUNITY_SOURCES.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-              </select>
-            </Field>
-            <Field label="Jenis peluang">
-              <select name="opportunityType" defaultValue="order_baru" className={inputCls}>
-                {OPPORTUNITY_TYPES.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-              </select>
-            </Field>
-            <Field label="Cara menyentuh">
-              <select name="touchType" defaultValue="non_personal" className={inputCls}>
-                <option value="non_personal">Non-personal / program (Marketing — Tertarik)</option>
-                <option value="personal">Personal langsung (Sales — Prospek)</option>
-              </select>
-            </Field>
-            <Field label="Produk diminati" hint="Ketik sebagian nama/SKU untuk mencari.">
-              <MasterSearch name="productId" placeholder="Ketik nama / SKU produk…" options={products.map((x) => ({ id: x.id, label: x.name, hint: rp(x.salePrice) }))} />
-            </Field>
-            <Field label="Aktivitas Marketing">
-              <select name="activityId" defaultValue="" className={inputCls}>
-                <option value="">— tanpa aktivitas —</option>
-                {activities.map((a) => <option key={a.id} value={a.id}>{a.name} ({a.channel})</option>)}
-              </select>
-            </Field>
-            <label className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
-              <input name="verificationStatus" value="perlu_verifikasi" type="checkbox" className="mt-1 h-4 w-4" />
-              <span><strong>Identitas belum ketemu</strong> — masuk antrean Perlu Verifikasi, belum dihitung target/KPI.</span>
-            </label>
-            <Field label="No. WA / Telepon"><input name="phone" className={inputCls} placeholder="08xxxxxxxxxx" /></Field>
-            <Field label="Nama akun / username" hint="Wajib bila tidak ada nomor WA — isi sesuai sumber: username IG/FB/TikTok, atau nama akun marketplace."><input name="contactHandle" className={inputCls} placeholder="Mis. @toko.kita atau nama akun Shopee" /></Field>
-            <Field label="Email"><input name="email" type="email" className={inputCls} placeholder="email@contoh.id" /></Field>
-            <Field label="Alamat"><input name="address" className={inputCls} placeholder="Jl. Contoh No. 1, Kota" /></Field>
-            <Field label="Sumber / Channel *">
-              <select name="source" required defaultValue="" className={inputCls}>
-                <option value="" disabled>Pilih sumber…</option>
-                {LEAD_SOURCES.map((s) => (
-                  <option key={s} value={s}>{s}</option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Sales penanggung jawab *" hint="Wajib dipilih. “Tanpa sales” hanya bila memang ditangani owner langsung / walk-in tanpa sales.">
-              <SalesSelect options={salesOptions} defaultValue={defaultSales || NO_SALES_VALUE} className={inputCls} />
-            </Field>
-            <Field label="Campaign">
-              <select name="campaignId" defaultValue="" className={inputCls}>
-                <option value="">— tanpa campaign —</option>
-                {campaigns.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name} ({c.id})</option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Direferensikan oleh" hint="Ketik sebagian nama/ID untuk mencari.">
-              <MasterSearch name="referredByCustomerId" placeholder="Ketik nama / ID customer…" options={customers.filter((c) => c.id !== "CUST-RETAIL").map((c) => ({ id: c.id, label: c.name, hint: memberCustomerIds.has(c.id) ? "member" : c.phone }))} />
-            </Field>
-            <Field label="Perkiraan nilai (Rp)"><input name="value" type="number" min="0" className={inputCls} placeholder="0" /></Field>
-            <Field label="Catatan"><input name="notes" className={inputCls} placeholder="Mis. tanya harga meja, butuh 20 unit" /></Field>
-            <label className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 sm:col-span-2 lg:col-span-3">
-              <input name="attachExistingCustomer" value="1" type="checkbox" defaultChecked className="mt-1 h-4 w-4" />
-              <span><strong>Anti-dobel:</strong> bila nomor WA sama dengan customer lama, tempel lead ini ke customer itu sebagai order ulang (bukan lead lepas).</span>
-            </label>
-            <div className="sm:col-span-2 lg:col-span-3"><SubmitButton label="Simpan lead" /></div>
-          </form>
+        <Card className="mb-3">
+          <CardHeader title="Tambah Lead — wajib terhubung ke aktivitas marketing yang lagi live" />
+          <LeadForm
+            action={createLead}
+            sources={LEAD_SOURCES}
+            customers={customers.filter((c) => c.id !== "CUST-RETAIL").map((c) => ({ id: c.id, name: c.name, phone: c.phone, contactHandle: c.contactHandle }))}
+            campaigns={campaigns.filter((c) => !/dihentikan|selesai|nonaktif/i.test(c.status ?? "")).map((c) => ({ id: c.id, name: c.name }))}
+            activities={activities
+              .filter((a) => !a.campaignId || campaigns.some((c) => c.id === a.campaignId && !/dihentikan|selesai|nonaktif/i.test(c.status ?? "")))
+              .map((a) => ({ id: a.id, name: a.name, campaignId: a.campaignId, channel: a.channel }))}
+            salesOptions={salesOptions}
+            defaultSales={defaultSales || NO_SALES_VALUE}
+            productOptions={products.map((x) => ({ id: x.id, label: x.name, hint: rp(x.salePrice) }))}
+            referrerOptions={customers.filter((c) => c.id !== "CUST-RETAIL").map((c) => ({ id: c.id, label: c.name, hint: memberCustomerIds.has(c.id) ? "member" : c.phone }))}
+          />
         </Card>
       )}
 
       {allLeads.some((l) => l.verificationStatus === "perlu_verifikasi") && (
-        <Card className="mb-4">
+        <Card className="mb-3">
           <CardHeader title="Antrean Perlu Verifikasi" sub="Identitas belum ketemu — belum dihitung target/KPI/rapot dan belum diserahkan ke Sales." />
-          <div className="space-y-3 p-5">
+          <div className="space-y-3 p-3">
             {allLeads.filter((l) => l.verificationStatus === "perlu_verifikasi").map((l) => (
-              <div key={l.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50/60 p-3">
+              <div key={l.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50/60 p-3">
                 <div className="min-w-48 flex-1">
                   <p className="font-bold text-slate-900">{l.name} <span className="text-xs font-normal text-slate-400">{l.id} · {l.source}</span></p>
                   <ContactLines lead={l} />
@@ -364,13 +304,13 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
       )}
       <Card>
         <CardHeader title="Daftar lead" sub={`${filtered.length} lead cocok${allLeads.length !== filtered.length ? ` dari ${allLeads.length} lead tercatat` : " tercatat"} — menampilkan ${from}–${to}.`} />
-        <form method="get" className="flex flex-wrap items-end gap-3 border-b border-slate-100 px-5 py-4">
+        <form method="get" className="flex flex-wrap items-end gap-3 border-b border-slate-100 px-3 py-2.5">
           <Field label="Cari">
             <input name="q" defaultValue={q} className={inputCls} placeholder="Nama / telepon / username / email / alamat" />
           </Field>
-          <Field label="Sumber">
+          <Field label="Channel Asal">
             <select name="sumber" defaultValue={sumber} className={inputCls}>
-              <option value="semua">Semua sumber</option>
+              <option value="semua">Semua channel asal</option>
               {LEAD_SOURCES.map((s) => (
                 <option key={s} value={s}>{s}</option>
               ))}
@@ -440,7 +380,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                 <SortTh label="ID" k="id" sort={sort} dir={dir} href={sortHref("id")} />
                 <SortTh label="Nama" k="nama" sort={sort} dir={dir} href={sortHref("nama")} />
                 <SortTh label="Tanggal" k="tanggal" sort={sort} dir={dir} href={sortHref("tanggal")} />
-                <SortTh label="Sumber" k="sumber" sort={sort} dir={dir} href={sortHref("sumber")} />
+                <SortTh label="Channel Asal" k="sumber" sort={sort} dir={dir} href={sortHref("sumber")} />
                 <SortTh label="Tahap" k="tahap" sort={sort} dir={dir} href={sortHref("tahap")} />
                 <SortTh label="Nilai" k="nilai" sort={sort} dir={dir} href={sortHref("nilai")} />
                 <Th>Sales</Th>
@@ -455,7 +395,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                   <Td className="font-mono text-xs">{l.id}</Td>
                   <Td className="font-semibold text-slate-900">
                     {l.name}{" "}
-                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${l.category === "eksisting" ? "bg-violet-50 text-violet-700 ring-violet-200" : "bg-sky-50 text-sky-700 ring-sky-200"}`}>{l.category === "eksisting" ? "Lead Eksisting" : "Lead New"}</span>
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${l.category === "eksisting" ? "bg-emerald-600 text-white ring-emerald-700" : "bg-blue-600 text-white ring-blue-700"}`}>{l.category === "eksisting" ? "Lead Eksisting" : "Lead New"}</span>
                     {l.verificationStatus === "perlu_verifikasi" && <span className="ml-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">Perlu Verifikasi</span>}
                     <ContactLines lead={l} />
                     {!l.customerId && normalizePhone(l.phone) && customerByPhone.has(normalizePhone(l.phone)) && (
@@ -524,7 +464,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
           {shown.length === 0 && <Empty text={filtered.length === 0 && allLeads.length > 0 ? "Tidak ada lead yang cocok dengan filter." : "Belum ada lead."} />}
         </TableWrap>
         {filtered.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-3 py-2.5">
             <span className="text-xs text-slate-500">Menampilkan {from}–{to} dari {filtered.length} lead · {perPage === "all" ? "Semua data" : `${perPage} per halaman`}</span>
             {perPage !== "all" && (
             <div className="flex items-center gap-1.5">

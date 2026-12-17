@@ -102,7 +102,7 @@ export default function PenggunaClient({
     ) : null;
 
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-3">
       {/* Daftar pengguna */}
       <Card>
         <CardHeader
@@ -139,11 +139,11 @@ export default function PenggunaClient({
         </TableWrap>
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-3 lg:grid-cols-2">
         {/* Buat pengguna baru */}
         <Card>
           <CardHeader title="Buat pengguna baru" sub="Pengguna baru mulai dengan 2FA mati. Beri tahu kata sandi awalnya, lalu minta ia menggantinya setelah login pertama (menu Keamanan)." />
-          <form onSubmit={submitCreate} className="grid gap-4 p-5">
+          <form onSubmit={submitCreate} className="grid gap-3 p-3">
             <Field label="Nama lengkap">
               <input name="name" required placeholder="Mis. Siti Aminah" autoComplete="name" className={inputCls} />
             </Field>
@@ -175,7 +175,7 @@ export default function PenggunaClient({
         {/* Ubah pengguna */}
         <Card>
           <CardHeader title="Ubah pengguna" sub="Pilih akun, lalu ubah username, nama, role, atau status aktifnya. Akun sendiri tidak boleh dinonaktifkan dan role-nya tidak boleh diubah." />
-          <form onSubmit={submitEdit} className="grid gap-4 p-5">
+          <form onSubmit={submitEdit} className="grid gap-3 p-3">
             <Field label="Pilih akun">
               <select value={editId} onChange={(e) => pickEdit(e.target.value)} required className={inputCls}>
                 <option value="">— Pilih pengguna —</option>
@@ -223,7 +223,7 @@ export default function PenggunaClient({
       {/* Reset kata sandi */}
       <Card>
         <CardHeader title="Reset kata sandi pengguna lain" sub="Untuk pengguna yang lupa kata sandinya. Kata sandi baru langsung berlaku; beri tahu pengguna yang bersangkutan, lalu minta ia menggantinya lagi lewat menu Keamanan." />
-        <form onSubmit={submitReset} className="grid gap-4 p-5 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
+        <form onSubmit={submitReset} className="grid gap-3 p-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
           <Field label="Pilih akun">
             <select name="userId" required className={inputCls} defaultValue="">
               <option value="">— Pilih pengguna —</option>

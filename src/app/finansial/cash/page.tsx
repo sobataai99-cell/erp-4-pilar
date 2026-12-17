@@ -19,14 +19,14 @@ export default async function CashPage() {
       {!hasDb && <NoDbNote />}
       <div className="grid gap-3 sm:grid-cols-2">
         {accounts.map((a) => (
-          <Card key={a.id} className="p-5">
+          <Card key={a.id} className="p-3">
             <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{a.type === "kas" ? "Kas tunai" : "Bank"}</p>
             <p className="mt-1 text-lg font-bold tracking-tight text-slate-900">{a.name}</p>
             <p className="mt-1 font-mono text-xl font-bold text-emerald-700">{a.balance.toLocaleString("id-ID")}</p>
           </Card>
         ))}
       </div>
-      <Card className="mt-4">
+      <Card className="mt-3">
         <CardHeader title="Riwayat kas" sub={`${txs.length} transaksi tercatat.`} />
         <TableWrap>
           <table className="w-full min-w-[640px] border-collapse">
@@ -51,9 +51,9 @@ export default async function CashPage() {
         </TableWrap>
       </Card>
       {canEdit && (
-        <Card className="mt-4">
+        <Card className="mt-3">
           <CardHeader title="Catat kas masuk / keluar manual" sub="Masuk: Dr Kas / Cr Pendapatan lain-lain. Keluar: Dr Beban lain-lain / Cr Kas. Jurnal terbentuk otomatis." />
-          <form action={createCashTransaction} className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
+          <form action={createCashTransaction} className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
             <Field label="Jenis">
               <select name="type" className={inputCls}>
                 <option value="masuk">Kas masuk</option>

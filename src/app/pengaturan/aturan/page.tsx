@@ -6,12 +6,15 @@ const SECTIONS: { title: string; items: string[] }[] = [
     items: [
       "Lead lahir di tahap Tertarik: sudah berinteraksi dan meninggalkan kontak. Tahu, like/follow, dan sapaan tanpa permintaan bukan lead.",
       "Lead New = orang baru belum punya ID customer; menang → ID customer lahir, omzet masuk kantong New.",
-      "Lead Eksisting = customer lama yang kecantol; langsung menempel ID customer, omzet masuk kantong Eksisting.",
+      "Lead Eksisting = customer lama yang masuk dari aktivitas marketing; langsung menempel ID customer, omzet masuk kantong Eksisting.",
       "Sumber peluang dicatat saat lahir: Program Marketing, Aktivitas Sales, atau Customer Datang Sendiri. Jenis peluang: order baru, beli lagi, beli lebih banyak, produk lain, referral.",
       "Satu peluang aktif per orang per kebutuhan: sentuhan channel berikutnya tercatat sebagai sentuhan tambahan di lead yang sama dan tidak menambah target lead, KPI, rapot campaign, atau pipeline.",
       "Identitas belum ketemu masuk antrean Perlu Verifikasi: tidak otomatis New, belum dihitung target/KPI/rapot, belum diserahkan ke Sales sebelum diverifikasi.",
       "Nomor WA tidak wajib; wajib minimal satu jalur kontak jelas sesuai channel. Semua jalur kontak tampil sebagai tombol urut channel sumber dulu.",
       "Pencarian data master tidak menampilkan daftar sebelum diketik; ketik sebagian nama/ID/nomor/akun/SKU.",
+      "Form lead sederhana: wajib Nama, nomor WA atau username salah satu, Channel Asal (tempat dia dapat info), Campaign (Tanpa campaign pilihan eksplisit), dan Aktivitas Marketing yang lagi live dari daftar terdaftar tersaring campaign terpilih — supaya jelas lead ini benar-benar dari aktivitas marketing yang mana. Sales bawaannya Tanpa sales.",
+      "Status identitas terbaca otomatis dari nomor WA/username: cocok master customer menjadi Lead Eksisting menempel ID; tidak cocok menjadi Lead New; kontak terdaftar tetapi nama berbeda boleh menjadi Lead New berpenanda kontak bersama; nama mirip customer lama tetapi kontak tidak cocok masuk Perlu Verifikasi otomatis. Kategori, sumber peluang, jenis peluang, dan cara sentuh dibaca sistem.",
+      "Channel Asal saja tidak cukup menggantikan atribusi campaign/aktivitas: channel menjawab tempat info/kontak, campaign/aktivitas menghubungkan lead ke rapot campaign, biaya per lead, KPI Marketing, dan target lead per channel.",
     ],
   },
   {
@@ -32,6 +35,8 @@ const SECTIONS: { title: string; items: string[] }[] = [
       "Rapot per channel: anggaran, biaya terpakai, sisa, Target Lead vs masuk, lead masuk, menang + omzet, biaya per lead. Lead dari channel yang belum dicatat tetap tampil.",
       "Semua aktivitas Marketing dicatat lewat Input Aktivitas Marketing: Nama, Kategori Tujuan, Campaign (opsional), Channel, Jenis Aktivitas, Biaya, Catatan. Biaya 0 = organik, terisi = berbayar.",
       "Hasil aktivitas terbaca dari lead yang menempel aktivitas itu; jumlah lead tidak diinput ulang.",
+      "Campaign & Promosi bersub-menu Input, Dashboard Campaign (aktif teratas, dihentikan terbawah, history + rapot per channel), dan Aktivitas Marketing (dashboard + history). Channel campaign tombol kecil berkotak centang; kartu isian hanya muncul bila dicentang. Jenis Aktivitas hanya menampilkan milik channel terpilih.",
+      "Master Jenis Aktivitas per Channel ada di Pengaturan paling bawah (Master Aktivitas). KPI Marketing vs Sales disembunyikan sementara dari tampilan; data dan hitungannya tetap ada.",
     ],
   },
   {
@@ -64,7 +69,7 @@ export default function AturanPage() {
         {SECTIONS.map((section) => (
           <Card key={section.title}>
             <CardHeader title={section.title} />
-            <ul className="list-disc space-y-2 p-5 pl-9 text-sm leading-relaxed text-slate-700">
+            <ul className="list-disc space-y-2 p-3 pl-9 text-sm leading-relaxed text-slate-700">
               {section.items.map((item) => <li key={item}>{item}</li>)}
             </ul>
           </Card>

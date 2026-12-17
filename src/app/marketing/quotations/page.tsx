@@ -33,9 +33,9 @@ export default async function QuotationsPage({ searchParams }: { searchParams: P
       <PageHeader title="Quotation & Penawaran" sub="Penawaran boleh menempel ke lead dulu — ID customer baru lahir saat deal menjadi Sales Order. Sales mengikuti penanggung jawab lead." />
       {!hasDb && <NoDbNote />}
       {canEdit && (
-        <Card className="mb-4">
+        <Card className="mb-3">
           <CardHeader title="Buat penawaran baru" sub="Pilih lead ATAU customer (lead yang sudah terhubung customer otomatis memakai customer-nya). Satu item per penawaran di versi ini." />
-          <form action={createQuotation} className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
+          <form action={createQuotation} className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-3">
             <Field label="Lead (calon pelanggan)" hint="Bila lead dipilih, customer boleh dikosongkan dan sales mengikuti lead.">
               <select name="leadId" defaultValue={sp.lead ?? ""} className={inputCls}>
                 <option value="">— tanpa lead / langsung customer —</option>

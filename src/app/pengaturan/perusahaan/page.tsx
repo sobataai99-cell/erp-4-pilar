@@ -16,7 +16,7 @@ export default async function PerusahaanPage() {
     return (
       <div>
         <PageHeader title="Pengaturan Perusahaan" sub="PKP, ambang approval, faktur pajak, QRIS, dan rekening POS." />
-        <div className="rounded-2xl border border-slate-200 bg-white px-5 py-8 text-center text-sm text-slate-500 shadow-[0_1px_3px_rgba(15,23,42,0.08)]">
+        <div className="rounded-xl border border-slate-200 bg-white px-5 py-8 text-center text-sm text-slate-500 shadow-[0_1px_3px_rgba(15,23,42,0.08)]">
           Maaf, halaman ini hanya boleh dibuka Owner, Direktur, atau Finance.
           Anda masuk sebagai <strong className="text-slate-700">{user.name} ({user.role})</strong>.
         </div>

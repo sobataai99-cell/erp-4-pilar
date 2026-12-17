@@ -16,9 +16,9 @@ export default async function EmployeesPage() {
       <PageHeader title="Data Karyawan & Struktur Organisasi" sub="Data master karyawan: jabatan, departemen, role sistem, penanda sales, tanggal masuk, gaji pokok, dan sisa cuti. Karyawan bertanda Sales muncul di dropdown Sales lead, sales order, dan POS." />
       {!hasDb && <NoDbNote />}
       {canEdit && (
-        <Card className="mb-4">
+        <Card className="mb-3">
           <CardHeader title="Tambah karyawan" sub="Karyawan baru mendapat jatah cuti 12 hari per tahun." />
-          <form action={createEmployee} className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
+          <form action={createEmployee} className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-3">
             <Field label="Nama lengkap"><input name="name" required className={inputCls} placeholder="Nama karyawan" /></Field>
             <Field label="Jabatan"><input name="position" required className={inputCls} placeholder="Mis. Operator Produksi" /></Field>
             <Field label="Departemen"><input name="department" className={inputCls} placeholder="Produksi / Marketing / Finance / HR" /></Field>

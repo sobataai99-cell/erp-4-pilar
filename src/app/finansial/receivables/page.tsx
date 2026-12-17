@@ -40,9 +40,9 @@ export default async function ReceivablesPage() {
         </TableWrap>
       </Card>
       {canEdit && open.length > 0 && (
-        <Card className="mt-4">
+        <Card className="mt-3">
           <CardHeader title="Catat pembayaran pelanggan" sub="Pembayaran masuk ke Kas dan mengurangi piutang." />
-          <form action={recordReceivablePayment} className="flex flex-wrap items-end gap-4 p-5">
+          <form action={recordReceivablePayment} className="flex flex-wrap items-end gap-3 p-3">
             <Field label="Faktur">
               <select name="invoiceId" required className={inputCls}>
                 {open.map((r) => (

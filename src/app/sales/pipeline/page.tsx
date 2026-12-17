@@ -53,7 +53,7 @@ export default async function SalesPipelinePage({ searchParams }: { searchParams
     <div>
       <PageHeader title="Pipeline & Follow-up" sub="Penggarapan lead oleh Sales — data yang sama dengan Lead & Pipeline di Marketing." />
       {!hasDb && <NoDbNote />}
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Antrian serah terima" value={String(handover.length)} sub="tahap Tertarik dari Marketing" />
         <Stat label="Pipeline aktif" value={String(active.length)} sub={`New ${active.filter((l) => l.category !== "eksisting").length} · Eksisting ${active.filter((l) => l.category === "eksisting").length}`} />
         <Stat label="Follow-up jatuh tempo" value={String(dueFollowUp.length)} sub="jadwal hari ini / lewat" />
@@ -61,9 +61,9 @@ export default async function SalesPipelinePage({ searchParams }: { searchParams
       </div>
 
       {canEdit && (
-        <Card className="mb-4">
+        <Card className="mb-3">
           <CardHeader title="Tambah Lead Eksisting (kontak personal Sales)" sub="Lahir sebagai Prospek, sumber peluang Aktivitas Sales." />
-          <form action={createLead} className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
+          <form action={createLead} className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-3">
             <input type="hidden" name="category" value="eksisting" />
             <input type="hidden" name="touchType" value="personal" />
             <input type="hidden" name="opportunitySource" value="aktivitas_sales" />
@@ -74,7 +74,7 @@ export default async function SalesPipelinePage({ searchParams }: { searchParams
             <Field label="Nama kontak *"><input name="name" required className={inputCls} placeholder="Nama customer / PIC" /></Field>
             <Field label="No. WA / Telepon"><input name="phone" className={inputCls} placeholder="08xxxxxxxxxx" /></Field>
             <Field label="Nama akun / username"><input name="contactHandle" className={inputCls} /></Field>
-            <Field label="Channel *">
+            <Field label="Channel Asal *">
               <select name="source" required defaultValue="WhatsApp" className={inputCls}>
                 {LEAD_SOURCES.map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
@@ -100,7 +100,7 @@ export default async function SalesPipelinePage({ searchParams }: { searchParams
 
       <Card>
         <CardHeader title="Pipeline Sales" sub="Prospek sampai Menang/Kalah; perubahan tahap tercermin di Marketing." />
-        <form method="get" className="flex flex-wrap items-end gap-3 border-b border-slate-100 px-5 py-4">
+        <form method="get" className="flex flex-wrap items-end gap-3 border-b border-slate-100 px-3 py-2.5">
           <Field label="Kategori">
             <select name="kategori" defaultValue={kategori} className={inputCls}>
               <option value="semua">Semua (All)</option>
@@ -128,7 +128,7 @@ export default async function SalesPipelinePage({ searchParams }: { searchParams
         <TableWrap>
           <table className="w-full min-w-[980px] border-collapse">
             <thead><tr className="border-b border-slate-100 bg-slate-50/60">
-              <Th>Lead</Th><Th>Kategori / Jenis</Th><Th>Channel</Th><Th>Nilai</Th><Th>Sales / Regu</Th><Th>Follow-up</Th><Th>Tahap</Th><Th>Aksi</Th>
+              <Th>Lead</Th><Th>Kategori / Jenis</Th><Th>Channel Asal</Th><Th>Nilai</Th><Th>Sales / Regu</Th><Th>Follow-up</Th><Th>Tahap</Th><Th>Aksi</Th>
             </tr></thead>
             <tbody>
               {filtered.map((l) => {

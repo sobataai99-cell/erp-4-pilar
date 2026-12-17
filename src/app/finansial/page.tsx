@@ -34,10 +34,10 @@ export default async function FinansialPage() {
         title="Modul Finansial"
         modules={modules.map((m) => ({ id: m.id, name: m.name, description: m.description, href: MODULE_ROUTES[m.name] ?? "/finansial" }))}
       />
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      <div className="mt-3 grid gap-3 lg:grid-cols-2">
         <Card>
           <CardHeader title="Neraca singkat" sub={`Total aset ${bs.aset.toLocaleString("id-ID")} — harus sama dengan kewajiban + modal.`} />
-          <ul className="space-y-2 px-5 py-4 text-sm">
+          <ul className="space-y-2 px-3 py-2.5 text-sm">
             <li className="flex justify-between"><span className="text-slate-600">Total aset</span><span className="font-mono font-semibold">{bs.aset.toLocaleString("id-ID")}</span></li>
             <li className="flex justify-between"><span className="text-slate-600">Kewajiban</span><span className="font-mono">{bs.kewajiban.toLocaleString("id-ID")}</span></li>
             <li className="flex justify-between"><span className="text-slate-600">Ekuitas (modal + laba)</span><span className="font-mono">{bs.ekuitas.toLocaleString("id-ID")}</span></li>
@@ -46,7 +46,7 @@ export default async function FinansialPage() {
         </Card>
         <Card>
           <CardHeader title="Checklist tutup buku" sub="Tata cara menutup periode agar laporan bisa dipakai." />
-          <ol className="space-y-2 px-5 py-4 text-sm">
+          <ol className="space-y-2 px-3 py-2.5 text-sm">
             {CLOSING_CHECKLIST.map((c, i) => (
               <li key={c} className="flex gap-2 text-slate-700">
                 <span className="font-mono text-xs text-slate-400">{String(i + 1).padStart(2, "0")}</span>

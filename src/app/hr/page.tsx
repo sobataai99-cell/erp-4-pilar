@@ -32,9 +32,9 @@ export default async function HrPage() {
         title="Modul HR"
         modules={modules.map((m) => ({ id: m.id, name: m.name, description: m.description, href: MODULE_ROUTES[m.name] ?? "/hr" }))}
       />
-      <Card className="mt-4">
+      <Card className="mt-3">
         <CardHeader title="Lowongan terbuka" sub={`${jobs.filter((j) => j.status === "buka").length} lowongan sedang dibuka.`} />
-        <ul className="space-y-2 px-5 py-4 text-sm">
+        <ul className="space-y-2 px-3 py-2.5 text-sm">
           {jobs.map((j) => (
             <li key={j.id} className="flex items-center justify-between gap-2">
               <span className="text-slate-700">{j.title} — {j.department}</span>

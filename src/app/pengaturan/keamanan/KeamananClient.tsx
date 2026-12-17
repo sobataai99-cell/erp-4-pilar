@@ -87,11 +87,11 @@ export default function KeamananClient({
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid gap-3 lg:grid-cols-2">
       {/* Ganti kata sandi */}
       <Card>
         <CardHeader title="Ganti kata sandi" sub={`Akun ${user.name} (${user.username}, ${user.role}). Kata sandi baru minimal 8 karakter.`} />
-        <form onSubmit={submitPassword} className="grid gap-4 p-5">
+        <form onSubmit={submitPassword} className="grid gap-3 p-3">
           <Field label="Kata sandi lama">
             <input name="oldPassword" type="password" required autoComplete="current-password" className={inputCls} />
           </Field>
@@ -119,7 +119,7 @@ export default function KeamananClient({
           sub="Login jadi dua lapis: kata sandi + kode 6 digit dari aplikasi authenticator di HP."
           action={totpEnabled ? <Badge tone="emerald">2FA aktif</Badge> : <Badge tone="stone">2FA belum aktif</Badge>}
         />
-        <div className="grid gap-4 p-5">
+        <div className="grid gap-3 p-3">
           {!totpEnabled && !setup && (
             <>
               <p className="text-sm leading-relaxed text-slate-500">
@@ -145,9 +145,9 @@ export default function KeamananClient({
           )}
 
           {!totpEnabled && setup && (
-            <form onSubmit={submitSetup} className="grid gap-4">
+            <form onSubmit={submitSetup} className="grid gap-3">
               <div className="flex flex-col items-center gap-3">
-                <img src={setup.qr} alt="Kode QR untuk aplikasi authenticator" className="h-48 w-48 rounded-2xl border border-slate-200" />
+                <img src={setup.qr} alt="Kode QR untuk aplikasi authenticator" className="h-48 w-48 rounded-xl border border-slate-200" />
                 <p className="text-center text-xs leading-relaxed text-slate-500">
                   Bila QR tidak bisa dipindai, masukkan kode rahasia ini manual di aplikasi authenticator:
                 </p>

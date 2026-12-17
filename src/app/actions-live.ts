@@ -241,7 +241,7 @@ export async function saveActivityType(formData: FormData): Promise<void> {
     await db.insert(schema.activityTypes).values({ companyId: 1, channel, name, active: true }).onConflictDoNothing();
     await audit("Jenis aktivitas ditambah", `${channel}: ${name}`, "Marketing");
   }
-  reval("/marketing/campaigns");
+  reval("/marketing/campaigns", "/pengaturan/master-aktivitas");
 }
 
 export async function saveMarketingLeadTarget(formData: FormData): Promise<void> {
@@ -452,4 +452,18 @@ export async function saveModulePackage(formData: FormData): Promise<void> {
   }
   await audit(`Paket modul diubah: ${pkg}`, `Modul aktif: ${[...keys].join(", ")}`, "Pengaturan", pkg);
   reval("/pengaturan/modul-paket", "/", "/marketing", "/sales");
+}
+
+export async function setCampaignStatus(formData: FormData): Promise<void> {
+  if (!db) return;
+  const campaignId = str(formData.get("campaignId"));
+  const status = str(formData.get("status")) === "Dihentikan" ? "Dihentikan" : "Aktif";
+  const [campaign] = await db.select().from(schema.campaigns).where(eq(schema.campaigns.id, campaignId));
+  if (!campaign) return;
+  await db.update(schema.campaigns).set({ status }).where(eq(schema.campaigns.id, campaignId));
+  await audit(
+    status === "Dihentikan" ? `Campaign ${campaignId} dihentikan` : `Campaign ${campaignId} diaktifkan lagi`,
+    campaign.name, "Marketing", campaignId, campaign.status, status,
+  );
+  reval("/marketing/campaigns", "/marketing/leads");
 }

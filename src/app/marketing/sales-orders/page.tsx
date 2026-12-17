@@ -33,11 +33,11 @@ export default async function SalesOrdersPage() {
       <PageHeader title="Sales Order & Kontrak" sub="Pesanan yang sudah pasti. Sales wajib dipilih — mewarisi dari lead/quotation, bisa diganti termasuk “Tanpa sales”. Quotation dari lead melahirkan ID customer saat SO dibuat." />
       {!hasDb && <NoDbNote />}
       {canEdit && approved.length > 0 && (
-        <Card className="mb-4">
+        <Card className="mb-3">
           <CardHeader title="Buat Sales Order dari penawaran yang disetujui" sub="Nomor SO dibuat otomatis (SO-XXX). Sales terisi dari lead/quotation dan bisa diganti sebelum dibuat." />
           <div className="divide-y divide-slate-100">
             {approved.map((q) => (
-              <form key={q.id} action={fromQuotation} className="flex flex-wrap items-end gap-4 p-5">
+              <form key={q.id} action={fromQuotation} className="flex flex-wrap items-end gap-3 p-3">
                 <input type="hidden" name="quotationId" value={q.id} />
                 <div className="min-w-[220px] flex-1">
                   <div className="text-sm font-semibold text-slate-900">{q.id} — {q.customerName}</div>

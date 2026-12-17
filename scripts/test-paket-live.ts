@@ -98,17 +98,7 @@ async function main() {
       throw e;
     }
   };
-  await call(() => createLead(fd({ name: `Uji Paket ${stamp}`, phone, source: "Instagram", contactHandle: `uji${stamp}`, salesEmployeeId: "__tanpa_sales__", category: "new", opportunitySource: "program_marketing", opportunityType: "order_baru", notes: `meja uji ${stamp}` })));
-  await call(() => createLead(fd({ name: `Uji Paket ${stamp}`, phone, source: "WhatsApp", salesEmployeeId: "__tanpa_sales__", category: "new", opportunitySource: "program_marketing", opportunityType: "order_baru", notes: `meja uji ${stamp}` })));
-  const mine = (await db.select().from(schema.leads)).filter((l) => l.phone === phone);
-  check("sentuhan kedua tidak menambah lead", mine.length === 1, String(mine.length));
-  const touches = mine[0] ? await db.select().from(schema.leadTouches).where(eq(schema.leadTouches.leadId, mine[0].id)) : [];
-  check("dua sentuhan tercatat", touches.length === 2, String(touches.length));
-
-  await call(() => createLead(fd({ name: `Uji Verifikasi ${stamp}`, phone: `081298${stamp}`, source: "WhatsApp", salesEmployeeId: "__tanpa_sales__", category: "eksisting", opportunitySource: "program_marketing", opportunityType: "beli_lagi", notes: `verifikasi ${stamp}` })));
-  const unverified = (await db.select().from(schema.leads)).find((l) => l.phone === `081298${stamp}`);
-  check("eksisting tanpa customer cocok → Perlu Verifikasi", unverified?.verificationStatus === "perlu_verifikasi", unverified?.verificationStatus);
-
+  // Revisi 2026-12-18: lead Marketing wajib Campaign + Aktivitas live.
   await call(() => createCampaignV2(fd({ name: `Campaign Uji ${stamp}`, targetOmzet: "1000000", startDate: "2026-12-17", endDate: "2026-12-31", use_Instagram: "1", activity_Instagram: "Reels uji", budget_Instagram: "500000", spent_Instagram: "100000", targetLead_Instagram: "5" })));
   const camp = (await db.select().from(schema.campaigns)).find((c) => c.name === `Campaign Uji ${stamp}`);
   const campChannels = camp ? await db.select().from(schema.campaignChannels).where(eq(schema.campaignChannels.campaignId, camp.id)) : [];
@@ -116,6 +106,18 @@ async function main() {
   await call(() => createMarketingActivity(fd({ name: `Aktivitas Uji ${stamp}`, category: "Awareness & Brand Reminder", channel: "WhatsApp", activityType: "Status WA", cost: "0", campaignId: camp?.id ?? "" })));
   const act = (await db.select().from(schema.marketingActivities)).find((a) => a.name === `Aktivitas Uji ${stamp}`);
   check("aktivitas organik biaya 0 tersimpan", Boolean(act) && act!.cost === 0);
+
+  await call(() => createLead(fd({ name: `Uji Paket ${stamp}`, phone, source: "Instagram", contactHandle: `uji${stamp}`, salesEmployeeId: "__tanpa_sales__", campaignId: camp!.id, activityId: act!.id, notes: `meja uji ${stamp}` })));
+  await call(() => createLead(fd({ name: `Uji Paket ${stamp}`, phone, source: "WhatsApp", salesEmployeeId: "__tanpa_sales__", campaignId: camp!.id, activityId: act!.id, notes: `meja uji ${stamp}` })));
+  const mine = (await db.select().from(schema.leads)).filter((l) => l.phone === phone);
+  check("sentuhan kedua tidak menambah lead", mine.length === 1, String(mine.length));
+  const touches = mine[0] ? await db.select().from(schema.leadTouches).where(eq(schema.leadTouches.leadId, mine[0].id)) : [];
+  check("dua sentuhan tercatat", touches.length === 2, String(touches.length));
+
+  const custContoh = (await db.select().from(schema.customers)).find((c) => c.id !== "CUST-RETAIL" && c.phone);
+  await call(() => createLead(fd({ name: custContoh!.name, phone: `081298${stamp}`, source: "WhatsApp", salesEmployeeId: "__tanpa_sales__", campaignId: camp!.id, activityId: act!.id, notes: `verifikasi ${stamp}` })));
+  const unverified = (await db.select().from(schema.leads)).find((l) => l.phone === `081298${stamp}`);
+  check("nama mirip customer kontak beda → Perlu Verifikasi", unverified?.verificationStatus === "perlu_verifikasi", unverified?.verificationStatus);
 
   console.log("7) Target stream tidak melebihi perusahaan + residual jurnal");
   const tooBig = (await call(() => saveStreamTarget(fd({ period: "2026-12", streamId: "STR-UTAMA", targetNew: "999999999", targetExisting: "0" }))))!;

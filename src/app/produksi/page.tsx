@@ -30,9 +30,9 @@ export default async function ProduksiPage() {
         <Stat label="Pemeriksaan QC" value={String(qc.length)} sub="Hasil QC tercatat" variant="green" />
       </div>
       <ModuleCards title="Modul Produksi" modules={modules} />
-      <Card className="mt-4">
+      <Card className="mt-3">
         <CardHeader title="Hasil QC terakhir" sub={`${qc.length} pemeriksaan tercatat.`} />
-        <ul className="space-y-2 px-5 py-4 text-sm">
+        <ul className="space-y-2 px-3 py-2.5 text-sm">
           {qc.slice(-5).reverse().map((q, i) => (
             <li key={`${q.workOrderId}-${i}`} className="flex items-center justify-between gap-2">
               <span className="text-slate-700">{q.workOrderId} — {q.notes || "Pemeriksaan QC"}</span>

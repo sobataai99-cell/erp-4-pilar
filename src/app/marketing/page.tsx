@@ -38,9 +38,9 @@ export default async function MarketingPage() {
         <Stat label="Budget campaign" value={rp(campaigns.reduce((s, c) => s + c.budget, 0))} sub="Total semua campaign" variant="purple" />
       </div>
       <ModuleCards title="Modul Marketing" modules={modules} />
-      <Card className="mt-4">
+      <Card className="mt-3">
         <CardHeader title="Campaign berjalan" sub={`${campaigns.length} campaign tercatat.`} />
-        <ul className="space-y-2 px-5 py-4 text-sm">
+        <ul className="space-y-2 px-3 py-2.5 text-sm">
           {campaigns.map((c) => (
             <li key={c.id} className="flex items-center justify-between gap-2">
               <span className="text-slate-700">{c.name}</span>

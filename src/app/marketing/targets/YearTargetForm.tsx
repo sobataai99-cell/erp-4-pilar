@@ -60,7 +60,7 @@ export default function YearTargetForm({ year, rows }: { year: number; rows: Yea
   }
 
   return (
-    <div className="mb-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+    <div className="mb-3 rounded-xl border border-slate-200 bg-white p-4 sm:p-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-sm font-bold text-slate-900">Target omzet setahun — {year}</h2>
@@ -80,7 +80,7 @@ export default function YearTargetForm({ year, rows }: { year: number; rows: Yea
         </div>
       </div>
 
-      <div className="mt-4 overflow-x-auto">
+      <div className="mt-3 overflow-x-auto">
         <table className="w-full min-w-[640px] border-collapse">
           <thead>
             <tr className="border-b border-slate-100 bg-slate-50/60 text-left">
@@ -144,7 +144,7 @@ export default function YearTargetForm({ year, rows }: { year: number; rows: Yea
         </table>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-3">
+      <div className="mt-3 flex flex-wrap items-center gap-3">
         <button
           onClick={save}
           disabled={busy}

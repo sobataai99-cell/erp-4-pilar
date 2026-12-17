@@ -60,6 +60,7 @@ const PENGATURAN_ICONS: Record<string, IconName> = {
   "/pengaturan/hak-akses": "key",
   "/pengaturan/modul-paket": "package",
   "/pengaturan/aturan": "scroll",
+  "/pengaturan/master-aktivitas": "megaphone",
 };
 
 /** Simbol kecil sub-menu pilar tertentu (yang lain teks saja agar tidak ramai). */
@@ -134,6 +135,7 @@ export default function Sidebar({
     ...(canManageAccess ? [{ href: "/pengaturan/hak-akses", label: "Hak Akses" }] : []),
     ...(canManageAccess ? [{ href: "/pengaturan/modul-paket", label: "Modul & Paket" }] : []),
     { href: "/pengaturan/aturan", label: "Aturan & Keputusan" },
+    { href: "/pengaturan/master-aktivitas", label: "Master Aktivitas" },
   ];
   const pengaturanOpen = openPillar === "pengaturan";
 

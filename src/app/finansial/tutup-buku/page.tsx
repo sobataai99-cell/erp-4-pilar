@@ -98,14 +98,14 @@ export default async function TutupBukuPage({
       />
 
       {prevNotClosed && (
-        <div className="mb-4 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3">
+        <div className="mb-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3">
           <p className="text-sm font-semibold text-amber-900">
             {periodLabel(prevPeriod)} belum ditutup — angka bulan lalu masih bisa berubah bila ada input terlambat.
           </p>
         </div>
       )}
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Bulan berjalan" value={periodLabel(currentPeriod)} sub={closingByPeriod.get(currentPeriod)?.status === "terkunci" ? "Sudah terkunci" : "Masih terbuka"} variant="blue" />
         <Stat label={`Bulan terkunci ${year}`} value={`${lockedCount} dari 12`} sub="Sisanya masih terbuka" />
         <Stat label="Yang boleh menutup" value="Owner · Finance" sub="Dengan layar konfirmasi angka final" />
@@ -132,11 +132,11 @@ export default async function TutupBukuPage({
       </Card>
 
       {!canClose && (
-        <p className="mt-4 text-xs leading-relaxed text-slate-500">
+        <p className="mt-3 text-xs leading-relaxed text-slate-500">
           Role Anda ({role || "-"}) hanya melihat status periode. Menutup bulan dilakukan Owner atau Finance &amp; Akuntansi.
         </p>
       )}
-      <p className="mt-4 text-xs leading-relaxed text-slate-500">
+      <p className="mt-3 text-xs leading-relaxed text-slate-500">
         Transaksi yang diinput terlambat tetap masuk ke bulan tanggal transaksinya selama bulan itu belum ditutup. Setelah ditutup,
         penerbitan faktur, penjualan POS, jurnal manual, dan retur bertanggal bulan itu ditolak di server dengan pesan jelas.
       </p>

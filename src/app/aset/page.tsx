@@ -32,7 +32,7 @@ export default async function AsetPage() {
     <div>
       <PageHeader title="Asset & Maintenance" sub="Aset dari pembelian, perawatan memakai sparepart Inventory dan teknisi HR, depresiasi menjurnal ke Finansial." />
       {!hasDb && <NoDbNote />}
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Total aset" value={String(assets.length)} />
         <Stat label="Nilai perolehan" value={`Rp${assets.reduce((s, a) => s + a.cost, 0).toLocaleString("id-ID")}`} />
         <Stat label="Nilai buku" value={`Rp${assets.reduce((s, a) => s + a.bookValue, 0).toLocaleString("id-ID")}`} />
@@ -40,9 +40,9 @@ export default async function AsetPage() {
       </div>
 
       {canEdit && (
-        <Card className="mb-4">
+        <Card className="mb-3">
           <CardHeader title="Tambah aset" sub="Pilih PO pembelian bila aset dibeli lewat Purchasing." />
-          <form action={createAsset} className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
+          <form action={createAsset} className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
             <Field label="Nama aset *"><input name="name" required className={inputCls} placeholder="Mis. Mesin potong kayu" /></Field>
             <Field label="Kode aset"><input name="code" className={inputCls} placeholder="AST-001" /></Field>
             <Field label="PO pembelian">
@@ -66,7 +66,7 @@ export default async function AsetPage() {
         </Card>
       )}
 
-      <Card className="mb-4">
+      <Card className="mb-3">
         <CardHeader title="Daftar aset" />
         <TableWrap>
           <table className="w-full min-w-[860px] border-collapse">
@@ -91,7 +91,7 @@ export default async function AsetPage() {
           {assets.length === 0 && <Empty text="Belum ada aset." />}
         </TableWrap>
         {canEdit && (
-          <form action={depreciationAction} className="flex flex-wrap items-end gap-3 border-t border-slate-100 p-5">
+          <form action={depreciationAction} className="flex flex-wrap items-end gap-3 border-t border-slate-100 p-3">
             <Field label="Periode depresiasi"><input name="period" type="month" defaultValue={period} className={inputCls} /></Field>
             <SubmitButton label="Jalankan depresiasi + jurnal" />
           </form>
@@ -99,9 +99,9 @@ export default async function AsetPage() {
       </Card>
 
       {canEdit && (
-        <Card className="mb-4">
+        <Card className="mb-3">
           <CardHeader title="Catat perawatan" sub="Sparepart mengurangi stok Inventory; biaya menjurnal beban perawatan." />
-          <form action={maintenanceAction} className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
+          <form action={maintenanceAction} className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
             <Field label="Aset *">
               <select name="assetId" required defaultValue="" className={inputCls}>
                 <option value="" disabled>Pilih aset…</option>

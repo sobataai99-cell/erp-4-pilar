@@ -63,16 +63,16 @@ export default function LoginForm() {
       <div className="w-full max-w-sm">
         {/* Brand */}
         <div className="mb-6 text-center">
-          <div className="mx-auto w-[140px] rounded-2xl bg-white p-2">
+          <div className="mx-auto w-[140px] rounded-xl bg-white p-2">
             <img src="/logo.png" alt="Logo ERP 4 Pilar" className="h-auto w-full rounded-xl object-cover" />
           </div>
-          <h1 className="mt-4 text-2xl font-bold tracking-tight text-white">ERP 4 Pilar</h1>
+          <h1 className="mt-3 text-2xl font-bold tracking-tight text-white">ERP 4 Pilar</h1>
           <p className="mt-1 text-sm text-blue-200/80">Marketing, Sales, Purchasing, Produksi, Finansial &amp; HR — dalam satu sistem.</p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xl sm:p-6">
+        <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-xl sm:p-6">
           {step === 1 ? (
-            <form onSubmit={submitStep1} className="grid gap-4">
+            <form onSubmit={submitStep1} className="grid gap-3">
               <h2 className="text-base font-bold text-slate-900">Masuk</h2>
               <label className="block">
                 <span className="mb-1 block text-xs font-semibold tracking-wide text-slate-500 uppercase">Username</span>
@@ -114,7 +114,7 @@ export default function LoginForm() {
               </button>
             </form>
           ) : (
-            <form onSubmit={submitStep2} className="grid gap-4">
+            <form onSubmit={submitStep2} className="grid gap-3">
               <h2 className="text-base font-bold text-slate-900">Kode authenticator</h2>
               <p className="text-sm leading-relaxed text-slate-500">
                 Akun <strong className="text-slate-700">{username}</strong> memakai autentikator dua langkah. Buka aplikasi

@@ -10,7 +10,7 @@
 }
 
 body {
-  background: #dbe3ef;
+  background: #e8eef7;
   color: #0f1930;
   font-family: var(--font-geist-sans, system-ui, -apple-system, "Segoe UI", sans-serif);
 }
@@ -19,3 +19,8 @@ body {
   background: #1e40af;
   color: #ffffff;
 }
+
+/* Placeholder dropdown abu-abu: tulisan penuntun "Pilih …" tidak ikut
+   menjadi pilihan di droplist (opsi placeholder hidden+disabled). */
+select:has(> option[value=""]:checked) { color: #94a3b8; }
+select option { color: #0f1930; }

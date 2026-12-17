@@ -6,7 +6,6 @@ import {
 } from "@/lib/data";
 import { hasDb } from "@/db";
 import { channelReport, realizationLines, residualTotal, streamReport, teamReport } from "@/lib/income-stream";
-import { marketingSalesKpi } from "@/lib/marketing-report";
 import { Card, CardHeader, PageHeader, Stat, TableWrap, Th, Td, Money, Empty, NoDbNote } from "@/components/ui";
 
 export default async function BiPage() {
@@ -22,7 +21,7 @@ export default async function BiPage() {
   const report = streamReport({ period, streams, streamTargets, lines, companyTarget });
   const teams = teamReport({ period, lines, employees, targets });
   const channelRows = channelReport(period, lines);
-  const kpi = marketingSalesKpi(leads, channels, activities);
+  void leads; void channels; void activities; // KPI Marketing vs Sales disembunyikan sementara (2026-12-17), hitungan tetap di marketing-report.
   const actualNew = report.rows.reduce((s, r) => s + r.actualNew, 0);
   const actualEks = report.rows.reduce((s, r) => s + r.actualExisting, 0);
   const actualRetail = report.rows.reduce((s, r) => s + r.actualRetail, 0);
@@ -30,13 +29,13 @@ export default async function BiPage() {
     <div>
       <PageHeader title="Business Intelligence" sub={`Ringkasan lintas menu periode ${period} dari data yang sama.`} />
       {!hasDb && <NoDbNote />}
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Omzet New" value={rp(actualNew)} sub={`target ${rp(companyTarget?.targetNew ?? 0)}`} />
         <Stat label="Omzet Eksisting" value={rp(actualEks)} sub={`target ${rp(companyTarget?.targetExisting ?? 0)}`} />
         <Stat label="Retail tanpa ID" value={rp(actualRetail)} />
         <Stat label="Residual lain-lain" value={rp(residualTotal(period, otherIncome))} sub="di luar omzet" />
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-3 lg:grid-cols-2">
         <Card>
           <CardHeader title="Per Income Stream" />
           <TableWrap>
@@ -85,29 +84,6 @@ export default async function BiPage() {
               </tbody>
             </table>
           </TableWrap>
-        </Card>
-        <Card>
-          <CardHeader title="KPI Marketing vs Sales" sub="Omzet dihitung satu kali di target perusahaan." />
-          <div className="grid gap-4 p-5 sm:grid-cols-2 text-sm">
-            <div>
-              <p className="mb-2 font-bold text-slate-900">Marketing</p>
-              <ul className="space-y-1 text-slate-600">
-                <li>Lead New program: <strong>{kpi.marketing.leadNew}</strong></li>
-                <li>Lead Eksisting campaign: <strong>{kpi.marketing.campaignExisting}</strong></li>
-                <li>Lead Eksisting awareness: <strong>{kpi.marketing.awarenessExisting}</strong></li>
-                <li>Konversi campaign: <strong>{kpi.marketing.campaignConversion}%</strong></li>
-              </ul>
-            </div>
-            <div>
-              <p className="mb-2 font-bold text-slate-900">Sales</p>
-              <ul className="space-y-1 text-slate-600">
-                <li>Lead ditangani: <strong>{kpi.sales.handled}</strong></li>
-                <li>Tingkat closing: <strong>{kpi.sales.closingRate}%</strong></li>
-                <li>Menang: <strong>{kpi.sales.won}</strong></li>
-                <li>Beli lagi {kpi.sales.repeat} · lebih banyak {kpi.sales.upsell} · produk lain {kpi.sales.crossSell}</li>
-              </ul>
-            </div>
-          </div>
         </Card>
       </div>
     </div>

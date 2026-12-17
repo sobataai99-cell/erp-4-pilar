@@ -75,16 +75,16 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
       <PageHeader title="Inventory & Gudang" sub="Stok bahan dan barang jadi per gudang. Stok tidak pernah diubah manual sembarangan — setiap perubahan tercatat sebagai mutasi (masuk/keluar)." />
       {!hasDb && <NoDbNote />}
       {params.pesan === "ok" && (
-        <div className="mb-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{params.detail ?? "Berhasil."}</div>
+        <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{params.detail ?? "Berhasil."}</div>
       )}
       {params.pesan === "gagal" && (
-        <div className="mb-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{params.detail ?? "Gagal."}</div>
+        <div className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{params.detail ?? "Gagal."}</div>
       )}
 
       {expiring.length > 0 && (
-        <Card className="mb-4 border-amber-200">
+        <Card className="mb-3 border-amber-200">
           <CardHeader title="Segera kadaluarsa (< 30 hari)" sub="Batch di bawah ini mendekati tanggal kadaluarsa — pakai dulu (FEFO sudah mengambil batch terdekat kadaluarsanya)." />
-          <ul className="space-y-2 px-5 py-4 text-sm">
+          <ul className="space-y-2 px-3 py-2.5 text-sm">
             {expiring.map((b) => (
               <li key={b.id} className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-slate-700">
@@ -160,7 +160,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
       </Card>
 
       {serializedProducts.length > 0 && (
-        <Card className="mt-4">
+        <Card className="mt-3">
           <CardHeader title="Nomor seri (produk serialized)" sub="Satu unit = satu nomor seri. Nomor yang sudah terjual tercatat referensi penjualannya." />
           <TableWrap>
             <table className="w-full min-w-[520px] border-collapse">
@@ -187,10 +187,10 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
         </Card>
       )}
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      <div className="mt-3 grid gap-3 lg:grid-cols-2">
         <Card>
           <CardHeader title="Mutasi terakhir" sub="Riwayat masuk/keluar stok." />
-          <ul className="space-y-2 px-5 py-4 text-sm">
+          <ul className="space-y-2 px-3 py-2.5 text-sm">
             {moves.slice(-8).reverse().map((m, i) => (
               <li key={`${m.productId}-${m.refType}-${m.refId}-${i}`} className="flex items-center justify-between gap-2">
                 <span className="text-slate-700">{products.find((p) => p.id === m.productId)?.name ?? m.productId} — {m.note} ({m.refType} {m.refId})</span>
@@ -205,7 +205,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
         {canEdit && (
           <Card>
             <CardHeader title="Penyesuaian stok" sub="Untuk opname / koreksi. Alasan wajib ditulis agar tercatat di mutasi." />
-            <form action={adjustStockAction} className="space-y-4 p-5">
+            <form action={adjustStockAction} className="space-y-4 p-3">
               <Field label="Produk">
                 <select name="productId" required className={inputCls}>
                   {products.map((p) => (
@@ -224,9 +224,9 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
       </div>
 
       {canEdit && hasDb && (
-        <Card className="mt-4">
+        <Card className="mt-3">
           <CardHeader title="Transfer stok antar gudang" sub="Stok diambil dari gudang asal memakai FEFO (batch terdekat kadaluarsa dulu) dan masuk ke gudang tujuan dengan nomor batch yang sama." />
-          <form action={submitTransfer} className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
+          <form action={submitTransfer} className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
             <Field label="Produk">
               <select name="productId" required className={inputCls}>
                 {products.map((p) => (

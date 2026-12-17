@@ -40,10 +40,10 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
       <PageHeader title="Master Produk & BOM" sub="Daftar produk jadi dan bahan baku, beserta resepnya (BOM): 1 meja = 4 kaki + 1 papan atas + 12 sekrup + cat." />
       {!hasDb && <NoDbNote />}
       {params.pesan === "ok" && (
-        <div className="mb-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{params.detail ?? "Berhasil."}</div>
+        <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{params.detail ?? "Berhasil."}</div>
       )}
       {params.pesan === "gagal" && (
-        <div className="mb-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{params.detail ?? "Gagal."}</div>
+        <div className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{params.detail ?? "Gagal."}</div>
       )}
       <Card>
         <CardHeader title="Produk jadi & bahan baku" sub={`${products.length} produk tercatat.`} />
@@ -80,9 +80,9 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         </TableWrap>
       </Card>
       {canEdit && hasDb && (
-        <Card className="mt-4">
+        <Card className="mt-3">
           <CardHeader title="Ubah barcode, pajak & nomor seri" sub="Barcode dipakai pencarian cepat di kasir (POS). Klasifikasi pajak menentukan PPn di faktur. Produk serialized memakai satu nomor seri per unit." />
-          <form action={submitProductTax} className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
+          <form action={submitProductTax} className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
             <Field label="Produk">
               <select name="productId" required className={inputCls}>
                 {enriched.map((p) => (
@@ -109,9 +109,9 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         </Card>
       )}
       {canEdit && (
-        <Card className="mt-4">
+        <Card className="mt-3">
           <CardHeader title="Tambah produk" sub="BOM (resep) produk baru ditambahkan lewat data master perusahaan." />
-          <form action={createProduct} className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
+          <form action={createProduct} className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-3">
             <Field label="Kode produk" hint="Mis. PRD-MEJA-02 — huruf besar, tanpa spasi."><input name="id" required className={inputCls} placeholder="PRD-..." /></Field>
             <Field label="Nama produk"><input name="name" required className={inputCls} placeholder="Mis. Meja Kayu" /></Field>
             <Field label="Jenis">

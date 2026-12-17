@@ -61,12 +61,12 @@ export default async function PajakPage({ searchParams }: { searchParams: Promis
       />
       {!hasDb && <NoDbNote />}
       {params.pesan === "ok" && (
-        <div className="mb-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{params.detail ?? "Berhasil."}</div>
+        <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{params.detail ?? "Berhasil."}</div>
       )}
       {params.pesan === "gagal" && (
-        <div className="mb-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{params.detail ?? "Gagal."}</div>
+        <div className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{params.detail ?? "Gagal."}</div>
       )}
-      <div className="mb-4 flex flex-wrap items-center gap-3">
+      <div className="mb-3 flex flex-wrap items-center gap-3">
         <form method="get" className="flex flex-wrap items-end gap-3">
           <Field label="Periode">
             <input name="periode" type="month" required defaultValue={periode} className={inputCls} />
@@ -76,7 +76,7 @@ export default async function PajakPage({ searchParams }: { searchParams: Promis
         {pkp ? <Badge tone="emerald">PKP aktif — PPn 11% dipungut</Badge> : <Badge tone="amber">Bukan PKP — PPn tidak dipungut</Badge>}
       </div>
 
-      <div className="mb-4 grid gap-4 sm:grid-cols-3">
+      <div className="mb-3 grid gap-3 sm:grid-cols-3">
         <Stat label="PPn Keluaran" value={rp(summary.keluaran)} sub={`Faktur pajak terbit periode ${periode}`} variant="blue" />
         <Stat label="PPn Masukan" value={rp(summary.masukan)} sub="PPn dari pembelian periode ini" variant="green" />
         <Stat label="PPn harus dibayar" value={rp(summary.bayar)} sub="Keluaran − masukan (bila positif)" variant={summary.bayar > 0 ? "red" : "green"} />
@@ -119,7 +119,7 @@ export default async function PajakPage({ searchParams }: { searchParams: Promis
         </TableWrap>
       </Card>
 
-      <Card className="mt-4">
+      <Card className="mt-3">
         <CardHeader title="PPn Masukan (pembelian)" sub={`${inputs.length} catatan pada periode ${periode}.`} />
         <TableWrap>
           <table className="w-full min-w-[560px] border-collapse">

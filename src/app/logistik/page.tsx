@@ -11,7 +11,7 @@ export default async function LogistikPage() {
     <div>
       <PageHeader title="Logistik & Pengiriman" sub="Surat jalan dan pengiriman ke customer." />
       {!hasDb && <NoDbNote />}
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
+      <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-3">
         <Stat label="Total pengiriman" value={String(deliveries.length)} />
         <Stat label="Terkirim" value={String(deliveries.filter((d) => d.status === "terkirim").length)} />
         <Stat label="Belum terkirim" value={String(deliveries.filter((d) => d.status !== "terkirim").length)} />

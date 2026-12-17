@@ -44,9 +44,9 @@ export default async function PayablesPage() {
         </TableWrap>
       </Card>
       {canEdit && open.length > 0 && (
-        <Card className="mt-4">
+        <Card className="mt-3">
           <CardHeader title="Bayar hutang ke supplier" sub="Pembayaran keluar dari Kas dan mengurangi hutang." />
-          <form action={recordPayablePayment} className="flex flex-wrap items-end gap-4 p-5">
+          <form action={recordPayablePayment} className="flex flex-wrap items-end gap-3 p-3">
             <Field label="Hutang">
               <select name="payableId" required className={inputCls}>
                 {open.map((p) => (

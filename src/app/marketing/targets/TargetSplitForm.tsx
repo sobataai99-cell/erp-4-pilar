@@ -30,13 +30,13 @@ export default function TargetSplitForm({ targets }: { targets: SalesTarget[] })
   if (targets.length === 0) return null;
 
   return (
-    <div className="mb-4 rounded-2xl border border-slate-200 bg-white p-5">
+    <div className="mb-3 rounded-xl border border-slate-200 bg-white p-3">
       <h2 className="text-sm font-bold text-slate-900">Pembagian target — New / Eksisting</h2>
       <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
         Pecah target total satu periode menjadi Target New (pelanggan baru) + Target Eksisting (pelanggan lama). Keduanya harus
         sama dengan Total — isi 0 + 0 berarti belum dipecah. Pembagian ini tampil di Distribusi Target Omzet.
       </p>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <label className="block">
           <span className="text-xs font-semibold text-slate-600">Periode target</span>
           <select

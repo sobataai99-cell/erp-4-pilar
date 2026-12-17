@@ -47,7 +47,7 @@ export default async function ApprovalPage({
     return (
       <div>
         <PageHeader title="Approval" sub="Permintaan persetujuan yang menunggu keputusan." />
-        <div className="rounded-2xl border border-slate-200 bg-white px-5 py-8 text-center text-sm text-slate-500 shadow-[0_1px_3px_rgba(15,23,42,0.08)]">
+        <div className="rounded-xl border border-slate-200 bg-white px-5 py-8 text-center text-sm text-slate-500 shadow-[0_1px_3px_rgba(15,23,42,0.08)]">
           Maaf, halaman ini hanya boleh dibuka Owner, Direktur, atau Manajer.
           Anda masuk sebagai <strong className="text-slate-700">{user.name} ({user.role})</strong>.
         </div>
@@ -63,7 +63,7 @@ export default async function ApprovalPage({
         title="Approval"
         sub="Permintaan persetujuan: diskon besar, PO besar, jual di bawah HPP, retur, dan penyesuaian stok. Level 1 disetujui Manajer, level 2 disetujui Direktur/Owner."
       />
-      <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Filter status">
+      <div className="mb-3 flex flex-wrap gap-2" role="tablist" aria-label="Filter status">
         {FILTERS.map((f) => (
           <Link
             key={f.id}

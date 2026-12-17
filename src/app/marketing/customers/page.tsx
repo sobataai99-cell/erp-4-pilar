@@ -61,15 +61,15 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
       <PageHeader title="Customer & After-Sales" sub="Satu wajah, dua catatan: customer lahir saat lead menang/order masuk, riwayat lead-nya tetap tampil di sini. Semua customer berpotensi member — tinggal diaktifkan. Lengkapi data pelanggan DI SINI." />
       {!hasDb && <NoDbNote />}
       {params.pesan === "ok" && (
-        <div className="mb-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{params.detail ?? "Berhasil."}</div>
+        <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{params.detail ?? "Berhasil."}</div>
       )}
       {params.pesan === "gagal" && (
-        <div className="mb-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{params.detail ?? "Gagal."}</div>
+        <div className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{params.detail ?? "Gagal."}</div>
       )}
       {canEdit && (
-        <Card className="mb-4">
+        <Card className="mb-3">
           <CardHeader title="Tambah pelanggan" sub="Pelanggan baru langsung bisa dipakai di penawaran." />
-          <form action={createCustomer} className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
+          <form action={createCustomer} className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-3">
             <Field label="Nama"><input name="name" required className={inputCls} placeholder="Nama / perusahaan" /></Field>
             <Field label="Kontak (nama orang)"><input name="contact" className={inputCls} placeholder="Nama penanggung jawab" /></Field>
             <Field label="No. WA / Telepon"><input name="phone" className={inputCls} placeholder="08xxxxxxxxxx" /></Field>
@@ -99,7 +99,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
       )}
       <Card>
         <CardHeader title="Semua pelanggan" sub={`${shownCustomers.length} pelanggan tampil dari ${customers.length} tercatat.`} />
-        <form method="get" className="flex flex-wrap items-end gap-3 border-b border-slate-100 px-5 py-4">
+        <form method="get" className="flex flex-wrap items-end gap-3 border-b border-slate-100 px-3 py-2.5">
           <Field label="Kategori customer">
             <select name="kategori" defaultValue={kategoriCustomer} className={inputCls}>
               <option value="semua">Semua (All)</option>

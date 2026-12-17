@@ -24,10 +24,10 @@ export default async function SuppliersPage() {
     <div>
       <PageHeader title="Supplier & Purchasing" sub="Pemasok bahan baku dan pesanan pembelian (PO). Barang diterima → stok bertambah, hutang ke supplier dan jurnal otomatis terbentuk." />
       {!hasDb && <NoDbNote />}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-3 lg:grid-cols-2">
         <Card>
           <CardHeader title="Supplier" sub={`${suppliers.length} supplier tercatat.`} />
-          <ul className="space-y-2 px-5 py-4 text-sm">
+          <ul className="space-y-2 px-3 py-2.5 text-sm">
             {suppliers.map((s) => (
               <li key={s.id} className="flex items-center justify-between gap-2">
                 <span className="font-semibold text-slate-900">{s.name}</span>
@@ -37,7 +37,7 @@ export default async function SuppliersPage() {
             {suppliers.length === 0 && <li className="py-3 text-center text-xs text-slate-400">Belum ada supplier.</li>}
           </ul>
           {canEdit && (
-            <form action={createSupplier} className="grid gap-3 border-t border-slate-100 p-5 sm:grid-cols-2">
+            <form action={createSupplier} className="grid gap-3 border-t border-slate-100 p-3 sm:grid-cols-2">
               <Field label="Nama supplier"><input name="name" required className={inputCls} placeholder="Nama toko / perusahaan" /></Field>
               <Field label="Kontak"><input name="contact" className={inputCls} placeholder="Nama orang" /></Field>
               <Field label="Telepon"><input name="phone" className={inputCls} placeholder="08xxxxxxxxxx" /></Field>
@@ -50,7 +50,7 @@ export default async function SuppliersPage() {
         <Card>
           <CardHeader title="Buat Purchase Order" sub="Pesan bahan ke supplier. Satu item per PO di versi ini." />
           {canEdit ? (
-            <form action={createPurchaseOrder} className="grid gap-4 p-5 sm:grid-cols-2">
+            <form action={createPurchaseOrder} className="grid gap-3 p-3 sm:grid-cols-2">
               <Field label="Supplier">
                 <select name="supplierId" required className={inputCls}>
                   {suppliers.map((s) => (
@@ -71,12 +71,12 @@ export default async function SuppliersPage() {
               <div className="sm:col-span-2"><SubmitButton label="Buat PO" /></div>
             </form>
           ) : (
-            <p className="p-5 text-sm text-slate-500">Role Anda hanya bisa melihat. Minta role dengan hak Kelola untuk membuat PO.</p>
+            <p className="p-3 text-sm text-slate-500">Role Anda hanya bisa melihat. Minta role dengan hak Kelola untuk membuat PO.</p>
           )}
         </Card>
       </div>
 
-      <Card className="mt-4">
+      <Card className="mt-3">
         <CardHeader title="Purchase Order" sub={`${pos.length} PO tercatat.`} />
         <TableWrap>
           <table className="w-full min-w-[680px] border-collapse">

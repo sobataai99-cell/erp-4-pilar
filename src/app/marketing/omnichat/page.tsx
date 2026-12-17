@@ -57,14 +57,14 @@ export default async function OmniChatPage({ searchParams }: { searchParams: Pro
       />
       {!hasDb && <NoDbNote />}
       {params.pesan === "ok" && (
-        <div className="mb-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{params.detail ?? "Berhasil."}</div>
+        <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{params.detail ?? "Berhasil."}</div>
       )}
       {params.pesan === "gagal" && (
-        <div className="mb-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{params.detail ?? "Gagal."}</div>
+        <div className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{params.detail ?? "Gagal."}</div>
       )}
 
       {/* ── Banner: belum terhubung API ───────────────────────────────── */}
-      <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-900">
+      <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-900">
         <p className="font-bold">Belum terhubung API — chat dibuka di aplikasi aslinya.</p>
         <p>
           Halaman ini sudah siap dipakai: daftar percakapan di bawah adalah lead yang sudah ada, dan tombol klik-kontak
@@ -74,14 +74,14 @@ export default async function OmniChatPage({ searchParams }: { searchParams: Pro
       </div>
 
       {/* ── Ringkasan ─────────────────────────────────────────────────── */}
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
+      <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-3">
         <Stat label="Total percakapan" value={String(allLeads.length)} sub="satu lead = satu percakapan" />
         <Stat label="Perlu ditindaklanjuti" value={String(baru)} sub="lead tahap baru" />
         <Stat label="Sudah menang" value={String(menang)} sub="lead tahap menang" />
       </div>
 
       {/* ── Tab channel ───────────────────────────────────────────────── */}
-      <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Channel percakapan">
+      <div className="mb-3 flex flex-wrap gap-2" role="tablist" aria-label="Channel percakapan">
         {CHANNEL_TABS.map((ch) => (
           <Link
             key={ch}
@@ -97,12 +97,12 @@ export default async function OmniChatPage({ searchParams }: { searchParams: Pro
         ))}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-5">
+      <div className="grid gap-3 lg:grid-cols-5">
         {/* ── Daftar percakapan ─────────────────────────────────────── */}
         <Card className="lg:col-span-2">
           <CardHeader title={`Percakapan — ${CHANNEL_LABEL[channel]}`} sub={`${list.length} percakapan${channel === "lainnya" ? " dari sumber Walk-in, Pameran, Referral, dan lainnya" : ""}. Klik untuk melihat detail.`} />
           {list.length === 0 ? (
-            <div className="p-5">
+            <div className="p-3">
               <Empty text="Belum ada percakapan di channel ini." />
             </div>
           ) : (
@@ -201,7 +201,7 @@ export default async function OmniChatPage({ searchParams }: { searchParams: Pro
               </div>
             </>
           ) : (
-            <div className="p-5">
+            <div className="p-3">
               <Empty text="Pilih percakapan di sebelah kiri untuk melihat detail." />
             </div>
           )}

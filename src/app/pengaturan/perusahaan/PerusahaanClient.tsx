@@ -58,12 +58,12 @@ export default function PerusahaanClient({ settings }: { settings: Record<string
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-4">
-      <div className="grid gap-4 lg:grid-cols-2">
+    <form onSubmit={submit} className="grid gap-3">
+      <div className="grid gap-3 lg:grid-cols-2">
         {/* PKP + ambang approval */}
         <Card>
           <CardHeader title="Pajak & approval" sub="Status PKP menentukan apakah transaksi kena PPn. Ambang di bawah ini menentukan kapan sebuah aksi butuh persetujuan." />
-          <div className="grid gap-4 p-5">
+          <div className="grid gap-3 p-3">
             <label className="flex items-start gap-3 rounded-xl border border-slate-200 px-3 py-2.5">
               <input type="checkbox" checked={pkp} onChange={(e) => setPkp(e.target.checked)} className="mt-0.5 h-4 w-4 accent-blue-800" />
               <span>
@@ -91,7 +91,7 @@ export default function PerusahaanClient({ settings }: { settings: Record<string
         {/* Faktur pajak + rekening POS */}
         <Card>
           <CardHeader title="Faktur pajak & rekening POS" sub="Penomoran faktur pajak dan nama rekening yang dipakai kasir POS." />
-          <div className="grid gap-4 p-5">
+          <div className="grid gap-3 p-3">
             <Field label="Awalan nomor faktur pajak" hint="Mis. 010.000 — sesuai seri faktur perusahaan.">
               <input name="tax_invoice_prefix" defaultValue={settings.tax_invoice_prefix} required className={inputCls} />
             </Field>
@@ -114,12 +114,12 @@ export default function PerusahaanClient({ settings }: { settings: Record<string
           title="Gambar QRIS toko"
           sub="Satu gambar QRIS statis toko, diunggah sekali. Kasir menunjukkannya ke pembeli saat bayar QRIS, lalu mengonfirmasi pembayaran secara manual."
         />
-        <div className="grid gap-4 p-5 sm:grid-cols-[auto_1fr] sm:items-start">
+        <div className="grid gap-3 p-3 sm:grid-cols-[auto_1fr] sm:items-start">
           <div className="flex flex-col items-center gap-2">
             {qrisPreview && !removeQris ? (
-              <img src={qrisPreview} alt="QRIS toko saat ini" className="h-44 w-44 rounded-2xl border border-slate-200 object-contain bg-white" />
+              <img src={qrisPreview} alt="QRIS toko saat ini" className="h-44 w-44 rounded-xl border border-slate-200 object-contain bg-white" />
             ) : (
-              <div className="flex h-44 w-44 items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 text-center text-xs text-slate-400">
+              <div className="flex h-44 w-44 items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 text-center text-xs text-slate-400">
                 Belum ada gambar QRIS
               </div>
             )}
@@ -166,7 +166,7 @@ export default function PerusahaanClient({ settings }: { settings: Record<string
       </Card>
 
       {msg && (
-        <p className={`rounded-2xl px-4 py-3 text-sm font-medium ${msg.ok ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`} role="alert">
+        <p className={`rounded-xl px-4 py-3 text-sm font-medium ${msg.ok ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`} role="alert">
           {msg.text}
         </p>
       )}

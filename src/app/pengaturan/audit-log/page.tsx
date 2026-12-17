@@ -77,16 +77,16 @@ export default async function AuditLogPage({
     <div>
       <PageHeader title="Audit Log" sub="Satu log pusat perubahan data: siapa, peran, kapan, menu, aksi, sebelum → sesudah. Log tidak bisa diedit/dihapus pengguna." />
       {!hasDb && <NoDbNote />}
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Catatan cocok" value={String(filtered.length)} sub="50 per halaman" />
         <Stat label="Pengguna aktif" value={String(byUser.size)} />
         <Stat label="Menu tersentuh" value={String(byMenu.size)} />
         <Stat label="Halaman" value={`${page}/${totalPages}`} />
       </div>
-      <div className="mb-4 grid gap-4 lg:grid-cols-2">
+      <div className="mb-3 grid gap-3 lg:grid-cols-2">
         <Card>
           <CardHeader title="Rekap per pengguna" />
-          <ul className="space-y-1 p-5 text-sm text-slate-600">
+          <ul className="space-y-1 p-3 text-sm text-slate-600">
             {[...byUser.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([name, count]) => (
               <li key={name} className="flex justify-between"><span>{name}</span><strong>{count}</strong></li>
             ))}
@@ -95,7 +95,7 @@ export default async function AuditLogPage({
         </Card>
         <Card>
           <CardHeader title="Rekap per menu" />
-          <ul className="space-y-1 p-5 text-sm text-slate-600">
+          <ul className="space-y-1 p-3 text-sm text-slate-600">
             {[...byMenu.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([name, count]) => (
               <li key={name} className="flex justify-between"><span>{name}</span><strong>{count}</strong></li>
             ))}
@@ -105,7 +105,7 @@ export default async function AuditLogPage({
       </div>
       <Card>
         <CardHeader title="Jejak aktivitas" sub="Terbaru dulu." />
-        <form method="get" className="flex flex-wrap items-end gap-3 border-b border-slate-100 px-5 py-4">
+        <form method="get" className="flex flex-wrap items-end gap-3 border-b border-slate-100 px-3 py-2.5">
           <Field label="Kata kunci"><input name="q" defaultValue={sp.q ?? ""} className={inputCls} placeholder="Aksi / pelaku / dokumen" /></Field>
           <Field label="Menu">
             <select name="menu" defaultValue={menuFilter} className={inputCls}>
@@ -142,7 +142,7 @@ export default async function AuditLogPage({
           {shown.length === 0 && <Empty text="Tidak ada catatan yang cocok." />}
         </TableWrap>
         {filtered.length > perPage && (
-          <div className="flex items-center justify-between border-t border-slate-100 px-5 py-4 text-xs">
+          <div className="flex items-center justify-between border-t border-slate-100 px-3 py-2.5 text-xs">
             <span>Menampilkan {(page - 1) * perPage + 1}–{Math.min(page * perPage, filtered.length)} dari {filtered.length}</span>
             <span className="flex gap-2">
               <Link href={href(page - 1)} className={`rounded-lg px-3 py-1.5 font-semibold ring-1 ring-inset ring-slate-200 ${page <= 1 ? "pointer-events-none text-slate-300" : "bg-white text-slate-700"}`}>Sebelumnya</Link>

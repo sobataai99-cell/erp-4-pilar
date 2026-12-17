@@ -2,18 +2,45 @@ import type { ReactNode } from "react";
 import { rp } from "@/lib/data";
 import { STAGE_LABELS } from "@/lib/catalog";
 
-/** Komponen UI bersama — minimalis, kartu putih, sudut lembut. */
+/**
+ * Komponen UI bersama — arah desain disetujui Amir 2026-12-18 dari pratinjau:
+ * warna tegas tiap kartu (kepala card solid bergiliran, kartu statistik
+ * warna penuh), compact rapat supaya halaman tidak panjang ke bawah.
+ * New = biru, Eksisting = hijau konsisten.
+ */
+
+const HEADER_GRADIENTS = [
+  "bg-gradient-to-r from-[#1d4ed8] to-[#1e40af]", // biru
+  "bg-gradient-to-r from-[#ea580c] to-[#c2410c]", // oranye
+  "bg-gradient-to-r from-[#7c3aed] to-[#6d28d9]", // ungu
+  "bg-gradient-to-r from-[#059669] to-[#047857]", // hijau
+  "bg-gradient-to-r from-[#0891b2] to-[#0e7490]", // cyan
+  "bg-gradient-to-r from-[#e11d48] to-[#be123c]", // rose
+  "bg-gradient-to-r from-[#4f46e5] to-[#4338ca]", // indigo
+  "bg-gradient-to-r from-[#d97706] to-[#b45309]", // amber
+] as const;
+
+function hashOf(text: string): number {
+  let h = 0;
+  for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) >>> 0;
+  return h;
+}
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-2xl border border-slate-200 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.08)] ${className}`}>{children}</section>;
+  return (
+    <section className={`overflow-hidden rounded-xl border border-slate-300 bg-white shadow-[0_2px_8px_rgba(15,23,42,0.12)] ${className}`}>
+      {children}
+    </section>
+  );
 }
 
 export function CardHeader({ title, sub, action }: { title: string; sub?: string; action?: ReactNode }) {
+  const gradient = HEADER_GRADIENTS[hashOf(title) % HEADER_GRADIENTS.length];
   return (
-    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
-      <div>
-        <h2 className="text-base font-bold tracking-tight text-slate-900">{title}</h2>
-        {sub && <p className="mt-0.5 text-sm text-slate-500">{sub}</p>}
+    <div className={`flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-white ${gradient}`}>
+      <div className="min-w-0">
+        <h2 className="text-sm font-bold tracking-tight">{title}</h2>
+        {sub && <p className="text-xs text-white/85">{sub}</p>}
       </div>
       {action}
     </div>
@@ -22,33 +49,33 @@ export function CardHeader({ title, sub, action }: { title: string; sub?: string
 
 export function PageHeader({ title, sub, action }: { title: string; sub?: string; action?: ReactNode }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+    <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">{title}</h1>
-        {sub && <p className="mt-1 max-w-2xl text-sm leading-relaxed text-slate-500">{sub}</p>}
+        <h1 className="text-xl font-bold tracking-tight text-slate-900">{title}</h1>
+        {sub && <p className="mt-0.5 max-w-2xl text-xs leading-relaxed text-slate-600">{sub}</p>}
       </div>
       {action}
     </div>
   );
 }
 
-/** Gradien kartu statistik — palet "ERP Blue" navy, digelapkan satu tingkat lagi. */
+/** Gradien kartu statistik warna penuh tegas (bukan pastel). */
 const STAT_GRADIENTS = {
-  blue: "bg-gradient-to-br from-[#172554] to-[#1e3a8a]",
-  green: "bg-gradient-to-br from-[#14532d] to-[#166534]",
-  orange: "bg-gradient-to-br from-[#9a3412] to-[#c2410c]",
-  red: "bg-gradient-to-br from-[#7f1d1d] to-[#991b1b]",
-  cyan: "bg-gradient-to-br from-[#155e75] to-[#0e7490]",
-  purple: "bg-gradient-to-br from-[#581c87] to-[#6b21a8]",
+  blue: "bg-gradient-to-br from-[#2563eb] to-[#1e3a8a]",
+  green: "bg-gradient-to-br from-[#16a34a] to-[#14532d]",
+  orange: "bg-gradient-to-br from-[#f97316] to-[#9a3412]",
+  red: "bg-gradient-to-br from-[#e11d48] to-[#881337]",
+  cyan: "bg-gradient-to-br from-[#0891b2] to-[#164e63]",
+  purple: "bg-gradient-to-br from-[#9333ea] to-[#581c87]",
 } as const;
 
 export type StatVariant = keyof typeof STAT_GRADIENTS;
+const STAT_ORDER = Object.keys(STAT_GRADIENTS) as StatVariant[];
 
 export function Stat({
   label,
   value,
   sub,
-  tone = "text-slate-900",
   variant,
 }: {
   label: string;
@@ -57,24 +84,14 @@ export function Stat({
   tone?: string;
   variant?: StatVariant;
 }) {
-  if (variant) {
-    return (
-      <div className={`rounded-2xl p-4 sm:p-5 text-white shadow-[0_4px_14px_rgba(15,23,42,0.20)] ${STAT_GRADIENTS[variant]}`}>
-        <p className="text-xs font-semibold tracking-wide text-white/85 uppercase">{label}</p>
-        {/* Angka mengecil otomatis di layar kecil (clamp mengikuti lebar layar),
-            jadi nilai panjang tidak pernah keluar dari kartu di HP. */}
-        <p className="mt-1 text-[clamp(1rem,5vw,1.25rem)] leading-tight font-bold break-words tracking-tight text-white">{value}</p>
-        {sub && <p className="mt-0.5 text-xs text-white/85">{sub}</p>}
-      </div>
-    );
-  }
+  const v = variant ?? STAT_ORDER[hashOf(label) % STAT_ORDER.length];
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-[0_1px_3px_rgba(15,23,42,0.08)]">
-      <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{label}</p>
+    <div className={`rounded-xl p-4 sm:p-5 text-white shadow-[0_4px_14px_rgba(15,23,42,0.25)] ${STAT_GRADIENTS[v]}`}>
+      <p className="text-[11px] font-semibold tracking-wide text-white/85 uppercase">{label}</p>
       {/* Angka mengecil otomatis di layar kecil (clamp mengikuti lebar layar),
           jadi nilai panjang tidak pernah keluar dari kartu di HP. */}
-      <p className={`mt-1 text-[clamp(1rem,5vw,1.25rem)] leading-tight font-bold break-words tracking-tight ${tone}`}>{value}</p>
-      {sub && <p className="mt-0.5 text-xs text-slate-500">{sub}</p>}
+      <p className="mt-0.5 text-[clamp(1rem,5vw,1.25rem)] leading-tight font-bold break-words tracking-tight text-white">{value}</p>
+      {sub && <p className="mt-0.5 text-xs text-white/85">{sub}</p>}
     </div>
   );
 }
@@ -84,17 +101,17 @@ export function Money({ value, className = "" }: { value: number; className?: st
 }
 
 const BADGE_TONES: Record<string, string> = {
-  emerald: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  amber: "bg-amber-50 text-amber-700 ring-amber-200",
-  rose: "bg-rose-50 text-rose-700 ring-rose-200",
-  stone: "bg-slate-100 text-slate-600 ring-slate-200",
-  sky: "bg-sky-50 text-sky-700 ring-sky-200",
-  violet: "bg-violet-50 text-violet-700 ring-violet-200",
+  emerald: "bg-emerald-600 text-white ring-emerald-700",
+  amber: "bg-amber-500 text-white ring-amber-600",
+  rose: "bg-rose-600 text-white ring-rose-700",
+  stone: "bg-slate-500 text-white ring-slate-600",
+  sky: "bg-sky-600 text-white ring-sky-700",
+  violet: "bg-violet-600 text-white ring-violet-700",
 };
 
 export function Badge({ tone = "stone", children }: { tone?: keyof typeof BADGE_TONES; children: ReactNode }) {
   return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${BADGE_TONES[tone]}`}>
+    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${BADGE_TONES[tone]}`}>
       {children}
     </span>
   );
@@ -138,7 +155,7 @@ export function StatusBadge({ status }: { status: string }) {
 }
 
 export function Empty({ text }: { text: string }) {
-  return <p className="px-5 py-8 text-center text-sm text-slate-400">{text}</p>;
+  return <p className="px-4 py-6 text-center text-sm text-slate-400">{text}</p>;
 }
 
 /** Tabel responsif: di HP bisa di-scroll horizontal. */
@@ -147,47 +164,52 @@ export function TableWrap({ children }: { children: ReactNode }) {
 }
 
 export function Th({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <th className={`px-4 py-3 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase ${className}`}>{children}</th>;
+  return <th className={`px-3 py-2 text-left text-[11px] font-bold tracking-wide text-slate-600 uppercase ${className}`}>{children}</th>;
 }
 
 export function Td({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <td className={`px-4 py-3 align-top text-sm text-slate-700 ${className}`}>{children}</td>;
+  return <td className={`px-3 py-2 align-top text-sm text-slate-700 ${className}`}>{children}</td>;
 }
 
 /** Tombol aksi kecil di dalam tabel (form POST). */
 export function RowButton({ label, tone = "default" }: { label: string; tone?: "default" | "danger" | "primary" }) {
   const cls =
     tone === "primary"
-      ? "bg-blue-800 text-white hover:bg-blue-900"
+      ? "bg-blue-700 text-white hover:bg-blue-800"
       : tone === "danger"
-        ? "bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200 hover:bg-rose-100"
-        : "bg-white text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-50";
+        ? "bg-rose-600 text-white hover:bg-rose-700"
+        : "bg-white text-slate-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-50";
   return (
-    <button type="submit" className={`rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap ${cls}`}>
+    <button type="submit" className={`rounded-lg px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${cls}`}>
       {label}
     </button>
   );
 }
 
-/** Field formulir. */
+/** Field formulir. Bintang merah pada label = wajib diisi. */
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
+  const required = label.trimEnd().endsWith("*");
+  const text = required ? label.trimEnd().slice(0, -1).trimEnd() : label;
   return (
     <label className="block">
-      <span className="mb-1 block text-xs font-semibold tracking-wide text-slate-500 uppercase">{label}</span>
+      <span className="mb-0.5 block text-[11px] font-bold tracking-wide text-slate-600 uppercase">
+        {text}
+        {required && <span className="text-rose-600"> *</span>}
+      </span>
       {children}
-      {hint && <span className="mt-1 block text-xs text-slate-400">{hint}</span>}
+      {hint && <span className="mt-0.5 block text-xs text-slate-400">{hint}</span>}
     </label>
   );
 }
 
 export const inputCls =
-  "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-200";
+  "w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-200";
 
 export function SubmitButton({ label, className = "" }: { label: string; className?: string }) {
   return (
     <button
       type="submit"
-      className={`rounded-xl bg-blue-800 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-900 ${className}`}
+      className={`rounded-lg bg-gradient-to-r from-[#f97316] to-[#ea580c] px-3.5 py-1.5 text-sm font-bold text-white shadow-[0_2px_8px_rgba(234,88,12,0.4)] hover:from-[#ea580c] hover:to-[#c2410c] ${className}`}
     >
       {label}
     </button>
@@ -197,7 +219,7 @@ export function SubmitButton({ label, className = "" }: { label: string; classNa
 /** Pesan bila database belum terhubung (mode seed). */
 export function NoDbNote() {
   return (
-    <div className="mb-5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+    <div className="mb-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">
       Mode contoh — database belum terhubung. Data di halaman ini berasal dari data contoh (seed).
       Tombol tambah/ubah membutuhkan database Neon; ikuti DEPLOY_CHECKLIST.md untuk menghubungkannya.
     </div>

@@ -74,9 +74,9 @@ export default async function WorkOrdersPage() {
         </TableWrap>
       </Card>
       {canEdit && (
-        <Card className="mt-4">
+        <Card className="mt-3">
           <CardHeader title="Buat work order" sub="Nomor WO dibuat otomatis (WO-XXX). Membuat WO dari Sales Order otomatis mengubah SO jadi “diproses”. Bahan akan dipotong dari stok saat WO diselesaikan." />
-          <form action={createWorkOrder} className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
+          <form action={createWorkOrder} className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
             <Field label="Sales Order">
               <select name="salesOrderId" required className={inputCls}>
                 {openSos.map((s) => (

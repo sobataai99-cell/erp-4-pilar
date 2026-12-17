@@ -71,10 +71,10 @@ export default function PipelineView({
 
   return (
     <div>
-      <p className="mb-4 text-sm text-slate-500">Ringkasan per tahap — klik kartu untuk melihat detail lead-nya. Pindah tahap tetap dari tampilan Daftar.</p>
+      <p className="mb-3 text-sm text-slate-500">Ringkasan per tahap — klik kartu untuk melihat detail lead-nya. Pindah tahap tetap dari tampilan Daftar.</p>
 
       {/* ── Baris ringkasan ─────────────────────────────────────────── */}
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Lead aktif" value={`${summary.activeCount} lead`} sub="Belum kalah" variant="blue" />
         <Stat label="Total nilai pipeline" value={rp(summary.pipelineValue)} sub="Baru s.d. Negosiasi + Menang" />
         <Stat label="Nilai sudah menang" value={rp(summary.wonValue)} sub={`${summary.wonCount} lead menang`} variant="green" />
@@ -96,7 +96,7 @@ export default function PipelineView({
               key={stage}
               href={href(stage, 1)}
               aria-current={selected ? "true" : undefined}
-              className={`rounded-2xl border-t-4 bg-white p-4 text-left shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:shadow-md ${STAGE_TONE[stage]} ${
+              className={`rounded-xl border-t-4 bg-white p-4 text-left shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:shadow-md ${STAGE_TONE[stage]} ${
                 selected ? "bg-blue-50/70 ring-2 ring-blue-800 ring-inset" : ""
               }`}
             >
@@ -124,7 +124,7 @@ export default function PipelineView({
       <p className="mt-3 text-xs text-slate-500">Klik kartu tahap untuk melihat detailnya.</p>
 
       {/* ── Detail tahap yang dipilih ──────────────────────────────── */}
-      <Card className="mt-4">
+      <Card className="mt-3">
         <CardHeader
           title={`Detail lead — ${STAGE_LABEL[tahap]}`}
           sub={`${items.length} lead pada tahap ini — menampilkan ${from}–${to}.`}
@@ -168,7 +168,7 @@ export default function PipelineView({
           {shown.length === 0 && <Empty text="Belum ada lead pada tahap ini." />}
         </TableWrap>
         {items.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-3 py-2.5">
             <span className="text-xs text-slate-500">
               Menampilkan {from}–{to} dari {items.length} lead · {perPage} per halaman
             </span>

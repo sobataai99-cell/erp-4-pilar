@@ -59,16 +59,16 @@ export default async function ReturPembelianPage({ searchParams }: { searchParam
       />
       {!hasDb && <NoDbNote />}
       {params.pesan === "ok" && (
-        <div className="mb-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{params.detail ?? "Retur dibuat."}</div>
+        <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{params.detail ?? "Retur dibuat."}</div>
       )}
       {params.pesan === "gagal" && (
-        <div className="mb-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{params.detail ?? "Gagal membuat retur."}</div>
+        <div className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{params.detail ?? "Gagal membuat retur."}</div>
       )}
 
       {canEdit && hasDb && (
-        <Card className="mb-4">
+        <Card className="mb-3">
           <CardHeader title="Buat retur pembelian" sub="Pilih Purchase Order dulu, lalu isi jumlah barang yang dikembalikan ke supplier." />
-          <form method="get" className="flex flex-wrap items-end gap-4 px-5 pt-4">
+          <form method="get" className="flex flex-wrap items-end gap-3 px-3 pt-3">
             <Field label="Purchase Order">
               <select name="po" required defaultValue={params.po ?? ""} className={inputCls}>
                 <option value="" disabled>— Pilih PO —</option>
@@ -80,7 +80,7 @@ export default async function ReturPembelianPage({ searchParams }: { searchParam
             <SubmitButton label="Tampilkan item" />
           </form>
           {selectedPo && (
-            <form action={submitPurchaseReturn} className="space-y-4 p-5">
+            <form action={submitPurchaseReturn} className="space-y-4 p-3">
               <input type="hidden" name="purchaseOrderId" value={selectedPo.id} />
               <p className="text-sm text-slate-600">
                 {selectedPo.id} — {selectedPo.supplierName} — total {rp(selectedPo.total)}. Isi jumlah retur (tidak boleh melebihi jumlah di PO).

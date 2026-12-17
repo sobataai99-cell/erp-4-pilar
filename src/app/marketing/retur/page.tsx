@@ -61,16 +61,16 @@ export default async function ReturPenjualanPage({ searchParams }: { searchParam
       />
       {!hasDb && <NoDbNote />}
       {params.pesan === "ok" && (
-        <div className="mb-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{params.detail ?? "Retur dibuat."}</div>
+        <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{params.detail ?? "Retur dibuat."}</div>
       )}
       {params.pesan === "gagal" && (
-        <div className="mb-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{params.detail ?? "Gagal membuat retur."}</div>
+        <div className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{params.detail ?? "Gagal membuat retur."}</div>
       )}
 
       {canEdit && hasDb && (
-        <Card className="mb-4">
+        <Card className="mb-3">
           <CardHeader title="Buat retur penjualan" sub="Pilih Sales Order dulu, lalu isi jumlah barang yang dikembalikan." />
-          <form method="get" className="flex flex-wrap items-end gap-4 px-5 pt-4">
+          <form method="get" className="flex flex-wrap items-end gap-3 px-3 pt-3">
             <Field label="Sales Order">
               <select name="so" required defaultValue={params.so ?? ""} className={inputCls}>
                 <option value="" disabled>— Pilih SO —</option>
@@ -82,7 +82,7 @@ export default async function ReturPenjualanPage({ searchParams }: { searchParam
             <SubmitButton label="Tampilkan item" />
           </form>
           {selectedSo && (
-            <form action={submitSalesReturn} className="space-y-4 p-5">
+            <form action={submitSalesReturn} className="space-y-4 p-3">
               <input type="hidden" name="salesOrderId" value={selectedSo.id} />
               <p className="text-sm text-slate-600">
                 {selectedSo.id} — {selectedSo.customerName} — total {rp(selectedSo.total)}. Isi jumlah retur (tidak boleh melebihi jumlah di SO).
@@ -116,7 +116,7 @@ export default async function ReturPenjualanPage({ searchParams }: { searchParam
                   </tbody>
                 </table>
               </TableWrap>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Alasan retur"><input name="reason" required className={inputCls} placeholder="Mis. Meja cacat, kaki goyang" /></Field>
                 <Field label="Cara refund" hint="Kredit = kurangi piutang pelanggan. Tunai = kembalikan uang tunai.">
                   <select name="refundMethod" className={inputCls}>

@@ -36,9 +36,9 @@ export default async function ContractsPage() {
           {employees.length === 0 && <Empty text="Belum ada karyawan." />}
         </TableWrap>
       </Card>
-      <Card className="mt-4">
+      <Card className="mt-3">
         <CardHeader title="SOP yang berlaku" sub="Dokumen prosedur perusahaan disimpan sebagai data master." />
-        <ul className="space-y-2 px-5 py-4 text-sm text-slate-700">
+        <ul className="space-y-2 px-3 py-2.5 text-sm text-slate-700">
           <li>• SOP Produksi — alur Work Order, QC, dan pengiriman (lihat modul Produksi).</li>
           <li>• SOP Keuangan — semua transaksi lewat jurnal double-entry, tutup buku tiap akhir bulan.</li>
           <li>• SOP HR — cuti 12 hari/tahun, gaji dibayar tiap akhir bulan, penilaian KPI tiap kuartal.</li>

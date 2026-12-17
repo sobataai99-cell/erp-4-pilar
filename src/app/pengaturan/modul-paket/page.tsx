@@ -18,7 +18,7 @@ export default async function ModulPaketPage() {
     <div>
       <PageHeader title="Modul & Paket" sub="Aktivasi selektif 14 modul Handbook. Ketergantungan antar modul dijaga otomatis; menu samping mengikuti modul aktif." />
       {!hasDb && <NoDbNote />}
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Modul aktif" value={`${HANDBOOK_MODULES.filter((m) => activeOf(m.key)).length}/14`} />
         {MODULE_PACKAGES.filter((p) => p.id !== "custom").map((p) => (
           <Stat key={p.id} label={`Paket ${p.name}`} value={String(HANDBOOK_MODULES.filter((m) => p.id === "lite" ? m.lite : p.id === "operasional" ? m.operasional : true).length)} sub="modul" />
@@ -26,10 +26,10 @@ export default async function ModulPaketPage() {
       </div>
       <Card>
         <CardHeader title="Pilih paket atau atur custom" sub="Modul lengkap vs lite bisa dijual beda harga per customer." />
-        <form action={saveModulePackage} className="p-5">
-          <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <form action={saveModulePackage} className="p-3">
+          <div className="mb-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {MODULE_PACKAGES.map((p) => (
-              <label key={p.id} className="rounded-2xl border border-slate-200 p-4">
+              <label key={p.id} className="rounded-xl border border-slate-200 p-4">
                 <span className="flex items-center gap-2 font-bold text-slate-900">
                   <input type="radio" name="package" value={p.id} defaultChecked={p.id === "custom"} className="h-4 w-4" /> {p.name}
                 </span>
@@ -39,7 +39,7 @@ export default async function ModulPaketPage() {
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {HANDBOOK_MODULES.map((m) => (
-              <label key={m.key} className="rounded-2xl border border-slate-200 p-4">
+              <label key={m.key} className="rounded-xl border border-slate-200 p-4">
                 <span className="flex items-start gap-2 font-bold text-slate-900">
                   <input type="checkbox" name={`mod_${m.key}`} value="1" defaultChecked={activeOf(m.key)} disabled={!canEdit || m.key === "pengaturan"} className="mt-1 h-4 w-4" />
                   {m.name}
@@ -52,9 +52,9 @@ export default async function ModulPaketPage() {
             ))}
           </div>
           {canEdit ? (
-            <div className="mt-4"><SubmitButton label="Simpan paket modul" /></div>
+            <div className="mt-3"><SubmitButton label="Simpan paket modul" /></div>
           ) : (
-            <p className="mt-4 text-sm text-slate-500">Hanya Owner/Direktur yang bisa mengubah paket modul.</p>
+            <p className="mt-3 text-sm text-slate-500">Hanya Owner/Direktur yang bisa mengubah paket modul.</p>
           )}
           <Field label="Catatan"><input className={inputCls} placeholder="Pilih Custom untuk memakai centang di atas" readOnly /></Field>
         </form>

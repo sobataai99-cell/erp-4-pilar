@@ -22,7 +22,7 @@ export default async function ReportsPage() {
   return (
     <div>
       <PageHeader title="Laporan Keuangan" sub="Tiga laporan utama, semuanya dihitung langsung dari jurnal — bukan angka yang diketik manual. Periode laporan: semua transaksi yang tercatat." />
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-3 lg:grid-cols-2">
         <Card>
           <CardHeader title="Laba Rugi" sub="Pendapatan − HPP − beban = laba bersih." />
           <TableWrap>
@@ -53,7 +53,7 @@ export default async function ReportsPage() {
               </tbody>
             </table>
           </TableWrap>
-          <div className="border-t border-slate-100 px-5 py-4">
+          <div className="border-t border-slate-100 px-3 py-2.5">
             <p className="text-sm font-bold text-slate-900">Arus Kas</p>
             <ul className="mt-2 space-y-1 text-sm">
               <li className="flex justify-between"><span className="text-slate-600">Kas masuk</span><span className="font-mono">{rp(cashIn)}</span></li>
@@ -63,7 +63,7 @@ export default async function ReportsPage() {
           </div>
         </Card>
       </div>
-      <Card className="mt-4">
+      <Card className="mt-3">
         <CardHeader title="Neraca saldo (trial balance)" sub="Saldo tiap akun dari jurnal. Total debit harus sama dengan total kredit." />
         <TableWrap>
           <table className="w-full min-w-[560px] border-collapse">

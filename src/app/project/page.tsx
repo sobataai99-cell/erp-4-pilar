@@ -21,15 +21,15 @@ export default async function ProjectPage() {
     <div>
       <PageHeader title="Project Management" sub="Proyek customer/internal, tugas, penanggung jawab, dan progres." />
       {!hasDb && <NoDbNote />}
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
+      <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-3">
         <Stat label="Total proyek" value={String(projects.length)} />
         <Stat label="Berjalan" value={String(projects.filter((p) => p.status === "berjalan").length)} />
         <Stat label="Tugas selesai" value={`${tasks.filter((t) => t.status === "selesai").length}/${tasks.length}`} />
       </div>
       {canEdit && (
-        <Card className="mb-4">
+        <Card className="mb-3">
           <CardHeader title="Tambah proyek" />
-          <form action={createProject} className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
+          <form action={createProject} className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
             <Field label="Nama proyek *"><input name="name" required className={inputCls} /></Field>
             <Field label="Customer" hint="Ketik sebagian nama/ID untuk mencari.">
               <MasterSearch name="customerId" placeholder="Ketik nama / ID customer…" options={customers.filter((c) => c.id !== "CUST-RETAIL").map((c) => ({ id: c.id, label: c.name, hint: c.phone }))} />
@@ -48,7 +48,7 @@ export default async function ProjectPage() {
           </form>
         </Card>
       )}
-      <Card className="mb-4">
+      <Card className="mb-3">
         <CardHeader title="Daftar proyek" />
         <TableWrap>
           <table className="w-full min-w-[760px] border-collapse">
@@ -71,9 +71,9 @@ export default async function ProjectPage() {
         </TableWrap>
       </Card>
       {canEdit && projects.length > 0 && (
-        <Card className="mb-4">
+        <Card className="mb-3">
           <CardHeader title="Tambah tugas" />
-          <form action={createProjectTask} className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
+          <form action={createProjectTask} className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
             <Field label="Proyek *">
               <select name="projectId" required defaultValue="" className={inputCls}>
                 <option value="" disabled>Pilih proyek…</option>

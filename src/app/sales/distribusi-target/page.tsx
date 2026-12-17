@@ -56,7 +56,7 @@ export default async function DistribusiTargetPage({ searchParams }: { searchPar
     <div>
       <PageHeader title="Distribusi Target Omzet" sub={`Target top-down perusahaan → income stream → produk → regu. Periode ${periodLabel(period)}.`} />
       {!hasDb && <NoDbNote />}
-      <form method="get" className="mb-4 flex flex-wrap items-end gap-3">
+      <form method="get" className="mb-3 flex flex-wrap items-end gap-3">
         <Field label="Periode"><input name="periode" type="month" defaultValue={period} className={inputCls} /></Field>
         <Field label="Customer">
           <select name="customer" defaultValue={customerFilter} className={inputCls}>
@@ -70,14 +70,14 @@ export default async function DistribusiTargetPage({ searchParams }: { searchPar
         <Link href="/marketing/targets" className="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-50">Target perusahaan per bulan</Link>
       </form>
 
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Target perusahaan" value={rp((companyTarget?.targetNew ?? 0) + (companyTarget?.targetExisting ?? 0))} sub={`New ${rp(companyTarget?.targetNew ?? 0)} · Eksisting ${rp(companyTarget?.targetExisting ?? 0)}`} />
         <Stat label="Realisasi New" value={rp(actualNew)} sub={`capaian ${pct(actualNew, companyTarget?.targetNew ?? 0)}`} />
         <Stat label="Realisasi Eksisting" value={rp(actualEks)} sub={`capaian ${pct(actualEks, companyTarget?.targetExisting ?? 0)}`} />
         <Stat label="Retail tanpa ID" value={rp(actualRetail)} sub="kantong laporan sendiri" />
       </div>
 
-      <Card className="mb-4">
+      <Card className="mb-3">
         <CardHeader title="Income Stream × New / Eksisting" sub={`Belum terdistribusi: New ${rp(report.undistributedNew)} · Eksisting ${rp(report.undistributedExisting)}.`} />
         <TableWrap>
           <table className="w-full min-w-[980px] border-collapse">
@@ -124,7 +124,7 @@ export default async function DistribusiTargetPage({ searchParams }: { searchPar
           </table>
         </TableWrap>
         {canEdit && (
-          <form action={otherIncomeAction} className="grid gap-3 border-t border-slate-100 p-5 sm:grid-cols-4">
+          <form action={otherIncomeAction} className="grid gap-3 border-t border-slate-100 p-3 sm:grid-cols-4">
             <Field label="Catat residual / pendapatan lain-lain"><input name="description" className={inputCls} placeholder="Mis. jual sisa potongan kayu" /></Field>
             <Field label="Tanggal"><input name="date" type="date" defaultValue={todayStr()} className={inputCls} /></Field>
             <Field label="Jumlah (Rp)"><input name="amount" type="number" min="0" className={inputCls} placeholder="0" /></Field>
@@ -133,7 +133,7 @@ export default async function DistribusiTargetPage({ searchParams }: { searchPar
         )}
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-3 lg:grid-cols-2">
         <Card>
           <CardHeader title="Target per Regu Sales" sub="Pecahan dari target perusahaan, tidak menggandakan total." />
           <TableWrap>
@@ -164,7 +164,7 @@ export default async function DistribusiTargetPage({ searchParams }: { searchPar
             </table>
           </TableWrap>
           {canEdit && (
-            <div className="space-y-2 border-t border-slate-100 p-5">
+            <div className="space-y-2 border-t border-slate-100 p-3">
               <p className="text-sm font-bold text-slate-900">Anggota regu</p>
               {employees.filter((e) => e.status === "aktif").map((e) => (
                 <form key={e.id} action={setEmployeeTeam} className="flex flex-wrap items-center gap-2 text-sm">
@@ -201,10 +201,10 @@ export default async function DistribusiTargetPage({ searchParams }: { searchPar
         </Card>
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      <div className="mt-3 grid gap-3 lg:grid-cols-2">
         <Card>
           <CardHeader title="Master Income Stream" sub="Template bisa diganti nama, ditambah custom, diaktifkan/nonaktifkan." />
-          <div className="space-y-3 p-5">
+          <div className="space-y-3 p-3">
             {streams.map((s) => (
               <form key={s.id} action={saveIncomeStream} className="flex flex-wrap items-center gap-2">
                 <input type="hidden" name="id" value={s.id} />
@@ -229,7 +229,7 @@ export default async function DistribusiTargetPage({ searchParams }: { searchPar
 
         <Card>
           <CardHeader title="Produk → Income Stream" sub="Satu produk menunjuk tepat satu stream." />
-          <div className="max-h-96 space-y-2 overflow-auto p-5">
+          <div className="max-h-96 space-y-2 overflow-auto p-3">
             {products.map((p) => (
               <form key={p.id} action={setProductStream} className="flex flex-wrap items-center gap-2 text-sm">
                 <input type="hidden" name="productId" value={p.id} />

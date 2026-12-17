@@ -31,7 +31,7 @@ export default async function MemberPage() {
       <PageHeader title="Member & Voucher" sub="Semua customer berpotensi member — tinggal diaktifkan. Tier, poin, voucher, harga member & quantity, plus jejak referral siapa membawa siapa." />
       {!hasDb && <NoDbNote />}
 
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Member aktif" value={String(data.members.length)} />
         <Stat label="Total poin beredar" value={totalPoints.toLocaleString("id-ID")} sub="1 poin = Rp100" />
         <Stat label="Voucher aktif" value={`${activeVouchers} dari ${data.vouchers.length}`} />
@@ -67,9 +67,9 @@ export default async function MemberPage() {
       </Card>
 
       {canEdit && data.nonMembers.length > 0 && (
-        <Card className="mt-4">
+        <Card className="mt-3">
           <CardHeader title="Aktifkan member" sub="Pilih customer yang membernya belum aktif. Tier awal Regular, naik otomatis dari total belanja." />
-          <form action={createMemberForm} className="flex flex-wrap items-end gap-3 p-5">
+          <form action={createMemberForm} className="flex flex-wrap items-end gap-3 p-3">
             <Field label="Customer">
               <select name="customerId" required className={inputCls}>
                 {data.nonMembers.map((c) => (
@@ -83,7 +83,7 @@ export default async function MemberPage() {
       )}
 
       {/* ── Riwayat poin ── */}
-      <Card className="mt-4">
+      <Card className="mt-3">
         <CardHeader title="Riwayat poin" sub="Poin masuk (dapat) dan poin ditukar (pakai) — terbaru dulu, 100 terakhir." />
         <TableWrap>
           <table className="w-full min-w-[720px] border-collapse">
@@ -110,7 +110,7 @@ export default async function MemberPage() {
       </Card>
 
       {/* ── Voucher ── */}
-      <Card className="mt-4">
+      <Card className="mt-3">
         <CardHeader title="Voucher" sub="Kode diskon untuk kasir & penjualan. Potongan persen dihitung dari subtotal; nominal potongan tetap." />
         <TableWrap>
           <table className="w-full min-w-[760px] border-collapse">
@@ -148,9 +148,9 @@ export default async function MemberPage() {
       </Card>
 
       {canEdit && (
-        <Card className="mt-4">
+        <Card className="mt-3">
           <CardHeader title="Buat voucher baru" sub="Kode ditulis huruf besar otomatis. Kadaluarsa kosong = tidak ada batas waktu." />
-          <form action={createVoucher} className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
+          <form action={createVoucher} className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-3">
             <Field label="Kode"><input name="code" required className={inputCls} placeholder="Mis. HEMAT10" /></Field>
             <Field label="Nama"><input name="name" className={inputCls} placeholder="Mis. Diskon Hemat 10%" /></Field>
             <Field label="Jenis">
@@ -169,7 +169,7 @@ export default async function MemberPage() {
       )}
 
       {/* ── Harga member & quantity ── */}
-      <Card className="mt-4">
+      <Card className="mt-3">
         <CardHeader title="Harga member & harga quantity" sub="Harga khusus per tier dan harga lebih murah bila beli banyak — dipakai otomatis di Quotation, Sales Order, dan POS." />
         <TableWrap>
           <table className="w-full min-w-[640px] border-collapse">
@@ -217,10 +217,10 @@ export default async function MemberPage() {
       </Card>
 
       {canEdit && (
-        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <div className="mt-3 grid gap-3 lg:grid-cols-2">
           <Card>
             <CardHeader title="Atur harga member" sub="Harga khusus satu tier untuk satu produk. Bila sudah ada, harganya diperbarui." />
-            <form action={setMemberPrice} className="grid gap-4 p-5 sm:grid-cols-2">
+            <form action={setMemberPrice} className="grid gap-3 p-3 sm:grid-cols-2">
               <Field label="Produk">
                 <select name="productId" required className={inputCls}>
                   {data.products.map((p) => (
@@ -242,7 +242,7 @@ export default async function MemberPage() {
           </Card>
           <Card>
             <CardHeader title="Atur harga quantity" sub="Beli minimal sekian pcs, harganya turun. Bila sudah ada, harganya diperbarui." />
-            <form action={setQtyPrice} className="grid gap-4 p-5 sm:grid-cols-2">
+            <form action={setQtyPrice} className="grid gap-3 p-3 sm:grid-cols-2">
               <Field label="Produk">
                 <select name="productId" required className={inputCls}>
                   {data.products.map((p) => (

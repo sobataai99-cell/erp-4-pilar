@@ -22,7 +22,7 @@ export default async function CoaPage() {
         const accounts = coa.filter((a) => a.groupCode === g.code);
         if (accounts.length === 0) return null;
         return (
-          <Card key={g.code} className="mb-4">
+          <Card key={g.code} className="mb-3">
             <CardHeader title={`${g.code} — ${g.name}`} sub={`Saldo normal ${g.normal}. Contoh: ${g.examples.join(", ")}.`} />
             <TableWrap>
               <table className="w-full min-w-[560px] border-collapse">
@@ -50,7 +50,7 @@ export default async function CoaPage() {
       {canEdit && (
         <Card>
           <CardHeader title="Tambah akun baru" sub="Kode 4 angka mengikuti kelompoknya (mis. 1102 untuk Kas kecil)." />
-          <form action={createAccount} className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
+          <form action={createAccount} className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
             <Field label="Kode akun"><input name="code" required pattern="[0-9]{4}" className={inputCls} placeholder="1102" /></Field>
             <Field label="Nama akun"><input name="name" required className={inputCls} placeholder="Kas Kecil" /></Field>
             <Field label="Kelompok">

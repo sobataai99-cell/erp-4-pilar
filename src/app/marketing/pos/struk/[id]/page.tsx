@@ -47,10 +47,10 @@ export default function StrukPage({ params }: { params: Promise<{ id: string }> 
       {!data ? (
         <p className="py-10 text-center text-sm text-slate-400">Memuat struk…</p>
       ) : !data.ok ? (
-        <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{data.error}</div>
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{data.error}</div>
       ) : (
         <>
-          <div className="no-print mb-4">
+          <div className="no-print mb-3">
             <button
               type="button"
               onClick={() => window.print()}
@@ -60,7 +60,7 @@ export default function StrukPage({ params }: { params: Promise<{ id: string }> 
             </button>
           </div>
 
-          <div id="struk" className="mx-auto w-full max-w-[340px] rounded-2xl border border-slate-200 bg-white px-5 py-6 font-mono text-sm text-slate-900 shadow-[0_1px_3px_rgba(15,23,42,0.08)]">
+          <div id="struk" className="mx-auto w-full max-w-[340px] rounded-xl border border-slate-200 bg-white px-5 py-6 font-mono text-sm text-slate-900 shadow-[0_1px_3px_rgba(15,23,42,0.08)]">
             <div className="text-center">
               <p className="text-base font-bold">PT Meubel Sari Jaya</p>
               <p className="text-xs text-slate-500">Toko Meubel & Furnitur</p>

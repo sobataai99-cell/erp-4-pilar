@@ -39,7 +39,7 @@ export default async function HakAksesPage() {
       />
       {!hasDb && <NoDbNote />}
       {!canManage && (
-        <div className="mb-5 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+        <div className="mb-5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
           Anda masuk sebagai <strong>{activeRole}</strong> — halaman ini hanya bisa dibaca. Masuk dengan akun Owner atau Direktur untuk mengedit hak akses.
         </div>
       )}
@@ -103,9 +103,9 @@ export default async function HakAksesPage() {
 
       {canManage && (
         <>
-          <Card className="mt-4">
+          <Card className="mt-3">
             <CardHeader title="Aktif / nonaktifkan modul" sub="Modul yang dimatikan hilang dari sidebar semua role." />
-            <div className="flex flex-wrap gap-2 p-5">
+            <div className="flex flex-wrap gap-2 p-3">
               {modules.map((m) => (
                 <form key={m.id} action={toggle}>
                   <input type="hidden" name="moduleId" value={m.id} />

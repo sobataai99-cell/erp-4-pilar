@@ -853,3 +853,43 @@ yang sama).
   remote (`public/logo.png`, `public/rancang-alur.png`,
   `src/app/icon.png`). Sesudah push catat SHA + daftar path ke sync
   record atomik. Vercel auto-deploy dari push.
+
+## Revisi pratinjau pasca-live dilivekan (ACC Amir 2026-12-18 04:58)
+
+- Status: kode selesai + teruji lokal. BELUM push/deploy — menunggu
+  Amir pegang HP (kartu Allow sekali, ±30 menit). Tanpa migrasi DB
+  baru; data live tidak diubah (data dummy pratinjau tidak diterapkan).
+- Isi persis pratinjau: warna tegas tiap kartu + compact semua menu/
+  modul (kepala card solid bergiliran, statistik warna penuh, tabel/
+  form rapat; Dashboard dua kolom New Customer biru / Eksisting
+  Customer hijau); Campaign & Promosi bersub-menu Input / Dashboard
+  Campaign (aktif teratas, dihentikan terbawah, history dari Audit
+  Log, dashboard pantau compact) / Aktivitas Marketing (dashboard +
+  history); channel campaign tombol kecil berkotak centang, kartu
+  isian hanya bila dicentang; Jenis Aktivitas hanya milik channel
+  terpilih (terkunci sebelum channel dipilih); keterangan fungsi
+  panjang Campaign tidak ditampilkan; KPI Marketing vs Sales
+  disembunyikan sementara (Dashboard/Campaign/Pipeline/BI, hitungan
+  tetap); card Target Lead Marketing dihapus; Master Jenis Aktivitas
+  pindah Pengaturan paling bawah (Master Aktivitas).
+- Form lead sederhana: wajib Nama, WA/username salah satu, Channel
+  Asal (kata kecantol hilang semua tempat), Campaign berbintang merah
+  (Tanpa campaign pilihan eksplisit, hanya campaign lagi live),
+  Aktivitas Marketing yang lagi live wajib dari aktivitas terdaftar
+  tersaring campaign; Sales default Tanpa sales di form utama;
+  identitas terbaca otomatis WA/username (cocok = Lead Eksisting
+  menempel ID, tidak cocok = Lead New, kontak terdaftar nama beda =
+  Lead New penanda kontak bersama, nama mirip kontak beda = Perlu
+  Verifikasi); kategori/sumber/jenis peluang dibaca sistem; Lead New
+  ditanya referral; email/alamat/nilai/catatan/produk langsung tampil
+  tanpa label Data tambahan/lipatan; placeholder dropdown abu-abu
+  hidden tidak muncul di droplist. Lead personal Sales tetap tanpa
+  campaign/aktivitas marketing.
+- Uji: tsc bersih, build bersih, `test-revisi-pratinjau` 13/13,
+  `test-revisi-pratinjau-http` 17/17, regresi `test-paket-live`
+  24/24, `test-menu-sections` 38/38, `test-pipeline` 24/24,
+  `test-master-orang` 32/32 (disesuaikan aturan lead baru). Cleanup
+  data uji terverifikasi; target Desember tetap Rp35jt = 5+30.
+- Push: snapshot file teks UTF-8, kecualikan sync record + 3 biner
+  remote. Cek head remote vs sync record sebelum push; sesudah push
+  catat SHA + path ke sync record atomik. Vercel auto-deploy.

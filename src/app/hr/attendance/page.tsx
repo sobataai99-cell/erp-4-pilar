@@ -24,7 +24,7 @@ export default async function AttendancePage() {
     <div>
       <PageHeader title="Absensi, Shift & Cuti" sub="Kehadiran harian dan pengajuan cuti. Cuti yang disetujui otomatis mengurangi sisa cuti karyawan." />
       {!hasDb && <NoDbNote />}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-3 lg:grid-cols-2">
         <Card>
           <CardHeader title="Absensi terakhir" sub={`${attendance.length} catatan kehadiran.`} />
           <TableWrap>
@@ -51,7 +51,7 @@ export default async function AttendancePage() {
           {canEdit && (
             <Card>
               <CardHeader title="Catat absensi" sub="Satu baris per karyawan per hari." />
-              <form action={recordAttendance} className="grid gap-4 p-5 sm:grid-cols-2">
+              <form action={recordAttendance} className="grid gap-3 p-3 sm:grid-cols-2">
                 <Field label="Karyawan">
                   <select name="employeeId" required className={inputCls}>
                     {employees.map((e) => (
@@ -76,7 +76,7 @@ export default async function AttendancePage() {
           )}
           <Card>
             <CardHeader title="Pengajuan cuti" sub={`${pending.length} menunggu persetujuan.`} />
-            <ul className="space-y-3 px-5 py-4 text-sm">
+            <ul className="space-y-3 px-3 py-2.5 text-sm">
               {leave.map((l) => (
                 <li key={l.id} className="flex items-start justify-between gap-3 rounded-xl border border-slate-100 p-3">
                   <div>
@@ -103,7 +103,7 @@ export default async function AttendancePage() {
               {leave.length === 0 && <li className="py-3 text-center text-xs text-slate-400">Belum ada pengajuan cuti.</li>}
             </ul>
             {canEdit && (
-              <form action={createLeaveRequest} className="grid gap-3 border-t border-slate-100 p-5 sm:grid-cols-2">
+              <form action={createLeaveRequest} className="grid gap-3 border-t border-slate-100 p-3 sm:grid-cols-2">
                 <Field label="Karyawan">
                   <select name="employeeId" required className={inputCls}>
                     {employees.map((e) => (

@@ -90,15 +90,30 @@ export async function createLead(formData: FormData): Promise<void> {
   if (!phone && !contactHandle) return;
   const sales = await parseSalesSelection(str(formData.get("salesEmployeeId")));
   if (!sales.ok) return;
-  const campaignId = await validCampaignId(str(formData.get("campaignId")));
+  const touchTypeInput = str(formData.get("touchType")) === "personal" ? "personal" : "non_personal";
+  const campaignRaw = str(formData.get("campaignId"));
+  // Lead Marketing wajib memilih Campaign (Tanpa campaign = pilihan
+  // eksplisit "__tanpa__") supaya atribusi rapot campaign jelas.
+  // Lead personal Sales tidak menempel campaign/aktivitas marketing.
+  if (touchTypeInput !== "personal" && !campaignRaw) return;
+  const campaignId = campaignRaw === "__tanpa__" ? null : await validCampaignId(campaignRaw);
   if (campaignId === undefined) return;
+  if (campaignId) {
+    const [cmp] = await db.select().from(schema.campaigns).where(eq(schema.campaigns.id, campaignId));
+    if (cmp && /dihentikan|selesai|nonaktif/i.test(cmp.status ?? "")) return;
+  }
   const referredByCustomerId = await validReferrerId(str(formData.get("referredByCustomerId")));
   if (referredByCustomerId === undefined) return;
   const activityIdRaw = str(formData.get("activityId"));
   let activityId: string | null = null;
+  // Aktivitas Marketing yang lagi live wajib diisi untuk lead Marketing,
+  // dan harus cocok dengan campaign terpilih (Tanpa campaign = aktivitas
+  // berdiri sendiri).
+  if (touchTypeInput !== "personal" && !activityIdRaw) return;
   if (activityIdRaw) {
     const [act] = await db.select().from(schema.marketingActivities).where(eq(schema.marketingActivities.id, activityIdRaw));
     if (!act) return;
+    if (touchTypeInput !== "personal" && (act.campaignId ?? null) !== campaignId) return;
     activityId = act.id;
   }
   const productIdRaw = str(formData.get("productId"));
@@ -108,7 +123,7 @@ export async function createLead(formData: FormData): Promise<void> {
     if (!prod) return;
     productId = prod.id;
   }
-  const notes = str(formData.get("notes"));
+  let notes = str(formData.get("notes"));
   const needKey = (productId ?? notes.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()).slice(0, 120);
   const customers = await db.select().from(schema.customers);
   const phoneNorm = normalizePhone(phone);
@@ -116,25 +131,44 @@ export async function createLead(formData: FormData): Promise<void> {
   const byHandle = contactHandle ? customers.find((c) => c.contactHandle && c.contactHandle.replace(/^@+/, "").toLowerCase() === contactHandle.toLowerCase()) : undefined;
   const chosenCustomerId = str(formData.get("customerId"));
   const chosenCustomer = chosenCustomerId ? customers.find((c) => c.id === chosenCustomerId && c.id !== "CUST-RETAIL") : undefined;
-  const attachExisting = str(formData.get("attachExistingCustomer")) === "1";
-  const existingCustomer = chosenCustomer ?? (attachExisting ? (byPhone ?? byHandle) : undefined);
+  // Status identitas terbaca otomatis dari nomor WA/username:
+  // cocok + nama mirip = Lead Eksisting menempel ID; kontak terdaftar
+  // tetapi nama beda = Lead New berpenanda kontak bersama; nama mirip
+  // customer lama tetapi kontak tidak cocok = Perlu Verifikasi.
+  const contactCustomer = byPhone ?? byHandle;
+  const nameTokens = (v: string) => v.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((t) => t.length > 2);
+  const namesSimilar = (a: string, b: string) => {
+    const tb = new Set(nameTokens(b));
+    return nameTokens(a).some((t) => tb.has(t));
+  };
+  const sharedContact = !chosenCustomer && contactCustomer && !namesSimilar(name, contactCustomer.name) ? contactCustomer : undefined;
+  if (sharedContact) {
+    notes = `[Kontak bersama: nomor/akun terdaftar atas nama ${sharedContact.name} (${sharedContact.id})] ${notes}`.trim();
+  }
+  const existingCustomer = chosenCustomer ?? (contactCustomer && !sharedContact ? contactCustomer : undefined);
   const categoryInput = str(formData.get("category"));
-  const category = existingCustomer ? "eksisting" : categoryInput === "eksisting" ? "eksisting" : "new";
-  // Identitas belum ketemu: diklaim eksisting tapi tidak cocok customer mana
-  // pun, atau nama sangat umum tanpa nomor — antrean Perlu Verifikasi.
+  const category = existingCustomer ? "eksisting" : sharedContact ? "new" : categoryInput === "eksisting" && chosenCustomer ? "eksisting" : "new";
+  const nameSimilarCustomer = !existingCustomer && !sharedContact
+    ? customers.find((c) => c.id !== "CUST-RETAIL" && namesSimilar(name, c.name))
+    : undefined;
   const verificationStatus =
-    str(formData.get("verificationStatus")) === "perlu_verifikasi" || (category === "eksisting" && !existingCustomer)
+    str(formData.get("verificationStatus")) === "perlu_verifikasi" ||
+    (category === "eksisting" && !existingCustomer) ||
+    Boolean(nameSimilarCustomer)
       ? "perlu_verifikasi"
       : "terverifikasi";
-  const touchType = str(formData.get("touchType")) === "personal" ? "personal" : "non_personal";
+  const touchType = touchTypeInput;
   let opportunitySource = str(formData.get("opportunitySource"));
-  if (!(OPPORTUNITY_SOURCES as readonly { id: string }[]).some((o) => o.id === opportunitySource)) {
-    opportunitySource = campaignId || activityId ? "program_marketing" : touchType === "personal" ? "aktivitas_sales" : "datang_sendiri";
+  if (touchType !== "personal") {
+    // Ada aktivitas marketing terdaftar = Program Marketing.
+    opportunitySource = activityId ? "program_marketing" : "datang_sendiri";
+  } else if (!(OPPORTUNITY_SOURCES as readonly { id: string }[]).some((o) => o.id === opportunitySource)) {
+    opportunitySource = "aktivitas_sales";
   }
   // Peluang personal Sales tidak menempel ke campaign.
   const effectiveCampaignId = opportunitySource === "aktivitas_sales" && touchType === "personal" ? null : campaignId;
   let opportunityType = str(formData.get("opportunityType"));
-  if (!(OPPORTUNITY_TYPES as readonly { id: string }[]).some((o) => o.id === opportunityType)) {
+  if (touchType !== "personal" || !(OPPORTUNITY_TYPES as readonly { id: string }[]).some((o) => o.id === opportunityType)) {
     opportunityType = referredByCustomerId ? "referral" : category === "eksisting" ? "beli_lagi" : "order_baru";
   }
   // Satu peluang aktif per orang per kebutuhan: sentuhan berikutnya tercatat

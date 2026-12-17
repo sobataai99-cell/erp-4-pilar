@@ -22,7 +22,7 @@ export default function SalesTargetForm({
   }
 
   return (
-    <form action={onSubmit} className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
+    <form action={onSubmit} className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
       <Field label="Karyawan sales *">
         <select name="employeeId" required defaultValue="" className={inputCls}>
           <option value="">— pilih sales —</option>

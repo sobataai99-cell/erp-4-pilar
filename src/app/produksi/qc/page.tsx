@@ -37,9 +37,9 @@ export default async function QcPage() {
         </TableWrap>
       </Card>
       {canEdit && (
-        <Card className="mt-4">
+        <Card className="mt-3">
           <CardHeader title="Catat hasil QC" sub="Jumlah lolos + rework + reject tidak boleh melebihi jumlah yang diproduksi di WO." />
-          <form action={recordQc} className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
+          <form action={recordQc} className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-3">
             <Field label="Work Order">
               <select name="workOrderId" required className={inputCls}>
                 {wos.map((w) => (

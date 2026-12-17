@@ -211,7 +211,7 @@ export default function PosPage() {
     return (
       <div>
         <PageHeader title="Kasir POS" sub="Kasir toko: cari produk, pilih Sales (default kasir login), member & voucher, bayar, lalu cetak struk." />
-        <div className="mb-5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
           Mode contoh — database belum terhubung. Kasir butuh database Neon untuk menyimpan shift dan penjualan.
         </div>
       </div>
@@ -240,13 +240,13 @@ export default function PosPage() {
         }
       />
 
-      {error && <div className="mb-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</div>}
-      {notice && <div className="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</div>}
+      {error && <div className="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</div>}
+      {notice && <div className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</div>}
 
       {!shift ? (
         <Card className="max-w-lg">
           <CardHeader title="Buka kasir" sub="Hitung dulu uang di laci kasir, lalu buka shift hari ini." />
-          <div className="grid gap-4 p-5">
+          <div className="grid gap-3 p-3">
             <Field label="Uang awal di laci (Rp)">
               <input type="number" min="0" value={openingCash} onChange={(e) => setOpeningCash(e.target.value)} className={inputCls} placeholder="Mis. 200000" />
             </Field>
@@ -259,7 +259,7 @@ export default function PosPage() {
         </Card>
       ) : (
         <>
-          <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat label="Uang awal laci" value={rp(shift.openingCash)} />
             <Stat label="Tunai hari ini (sistem)" value={rp(data.cashTotal)} />
             <Stat label="Transaksi shift ini" value={String(data.salesCount)} />
@@ -267,7 +267,7 @@ export default function PosPage() {
           </div>
 
           {saleDone && (
-            <div className="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4">
+            <div className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5">
               <p className="text-sm font-bold text-emerald-900">Pembayaran berhasil — {saleDone.id} · {rp(saleDone.total)}</p>
               <p className="mt-1 text-sm text-emerald-800">
                 {paymentMethod === "tunai" ? `Kembalian ${rp(saleDone.change)}. ` : ""}
@@ -282,12 +282,12 @@ export default function PosPage() {
             </div>
           )}
 
-          <div className="grid gap-4 lg:grid-cols-5">
+          <div className="grid gap-3 lg:grid-cols-5">
             {/* Kiri: cari produk + keranjang */}
             <div className="space-y-4 lg:col-span-3">
               <Card>
                 <CardHeader title="Cari produk" sub="Ketik nama produk atau tempel/scan barcode." />
-                <div className="p-5">
+                <div className="p-3">
                   <input value={search} onChange={(e) => setSearch(e.target.value)} className={inputCls} placeholder="Cari nama produk atau barcode…" />
                   <div className="mt-3 grid gap-2 sm:grid-cols-2">
                     {filtered.map((p) => (
@@ -312,7 +312,7 @@ export default function PosPage() {
 
               <Card>
                 <CardHeader title="Keranjang" sub={cart.length === 0 ? "Belum ada barang — klik produk di atas." : `${cart.length} jenis barang.`} />
-                <div className="p-5">
+                <div className="p-3">
                   {cart.length === 0 ? (
                     <Empty text="Keranjang masih kosong." />
                   ) : (
@@ -356,7 +356,7 @@ export default function PosPage() {
             <div className="space-y-4 lg:col-span-2">
               <Card>
                 <CardHeader title="Sales, pelanggan & member" sub="Sales wajib dipilih; harga member & poin dihitung otomatis." />
-                <div className="grid gap-4 p-5">
+                <div className="grid gap-3 p-3">
                   <Field label="Sales *" hint="Default kasir yang login bila ia karyawan sales. Pilih “Tanpa sales” hanya bila memang tidak ada sales-nya.">
                     <select
                       value={salesSelection}
@@ -421,7 +421,7 @@ export default function PosPage() {
 
               <Card>
                 <CardHeader title="Pembayaran" />
-                <div className="grid gap-4 p-5">
+                <div className="grid gap-3 p-3">
                   <div className="space-y-1.5 rounded-xl bg-slate-50 px-4 py-3 text-sm">
                     <p className="flex justify-between"><span className="text-slate-500">Subtotal</span><span>{preview?.ok ? rp(preview.subtotal) : "—"}</span></p>
                     {preview?.ok && preview.discount > 0 && (
@@ -494,7 +494,7 @@ export default function PosPage() {
 
               <Card>
                 <CardHeader title="Tutup kasir" sub="Hitung uang tunai di laci, lalu tutup shift." />
-                <div className="grid gap-4 p-5">
+                <div className="grid gap-3 p-3">
                   <p className="text-sm text-slate-600">
                     Uang tunai menurut sistem: <span className="font-bold text-slate-900">{rp(shift.openingCash + data.cashTotal)}</span>
                     <span className="block text-xs text-slate-400">(uang awal {rp(shift.openingCash)} + tunai hari ini {rp(data.cashTotal)})</span>

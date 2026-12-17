@@ -55,9 +55,9 @@ export default async function BudgetsPage() {
         </TableWrap>
       </Card>
       {canEdit && (
-        <Card className="mt-4">
+        <Card className="mt-3">
           <CardHeader title="Tambah anggaran" sub="Anggaran per akun (mis. beban pemasaran) per bulan." />
-          <form action={createBudget} className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
+          <form action={createBudget} className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-3">
             <Field label="Periode (YYYY-MM)"><input name="period" required pattern="[0-9]{4}-[0-9]{2}" className={inputCls} placeholder="2026-12" /></Field>
             <Field label="Akun">
               <select name="accountCode" required className={inputCls}>

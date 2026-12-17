@@ -41,9 +41,9 @@ export default async function TrainingPage() {
         </TableWrap>
       </Card>
       {canEdit && (
-        <Card className="mt-4">
+        <Card className="mt-3">
           <CardHeader title="Jadwalkan pelatihan" sub="Pelatihan baru berstatus “rencana”." />
-          <form action={createTraining} className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
+          <form action={createTraining} className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
             <Field label="Karyawan">
               <select name="employeeId" required className={inputCls}>
                 {employees.map((e) => (

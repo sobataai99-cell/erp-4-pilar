@@ -37,16 +37,16 @@ export default async function RecruitmentPage() {
         </TableWrap>
       </Card>
       {canEdit && (
-        <Card className="mt-4">
+        <Card className="mt-3">
           <CardHeader title="Buka lowongan baru" sub="Lowongan baru langsung berstatus “buka”." />
-          <form action={createJobOpening} className="grid gap-4 p-5 sm:grid-cols-2">
+          <form action={createJobOpening} className="grid gap-3 p-3 sm:grid-cols-2">
             <Field label="Posisi"><input name="title" required className={inputCls} placeholder="Mis. Operator Produksi" /></Field>
             <Field label="Departemen"><input name="department" className={inputCls} placeholder="Produksi / Marketing / Finance / HR" /></Field>
             <div className="sm:col-span-2"><SubmitButton label="Buka lowongan" /></div>
           </form>
         </Card>
       )}
-      <p className="mt-4 text-xs leading-relaxed text-slate-500">
+      <p className="mt-3 text-xs leading-relaxed text-slate-500">
         Untuk proses screening pelamar yang lengkap (form lamaran, tes WA, wawancara), gunakan web app khusus SuperTim — modul ini mencatat lowongannya saja.
       </p>
     </div>

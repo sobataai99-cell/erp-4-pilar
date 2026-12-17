@@ -22,9 +22,9 @@ export default async function PurchasingPage() {
         <Stat label="PO terbuka" value={rp(openOrders.reduce((s, po) => s + po.total, 0))} sub="Nilai yang masih berjalan" variant="purple" />
       </div>
       <ModuleCards title="Modul Purchasing" modules={modules} />
-      <Card className="mt-4">
+      <Card className="mt-3">
         <CardHeader title="Supplier" sub={`${suppliers.length} supplier tercatat.`} />
-        <ul className="space-y-2 px-5 py-4 text-sm">
+        <ul className="space-y-2 px-3 py-2.5 text-sm">
           {suppliers.map((s) => (
             <li key={s.id} className="flex items-center justify-between gap-2">
               <span className="font-semibold text-slate-900">{s.name}</span>

@@ -92,7 +92,7 @@ export default async function TargetsPage({
       {canEdit ? (
         <YearTargetForm key={year} year={year} rows={gridRows} />
       ) : (
-        <div className="mb-4 flex items-center gap-2 text-sm font-semibold">
+        <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
           <Link href={`/marketing/targets?tahun=${year - 1}`} className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-slate-700 hover:bg-slate-50">
             ← {year - 1}
           </Link>
@@ -155,7 +155,7 @@ export default async function TargetsPage({
           {targets.length === 0 && <Empty text="Belum ada target penjualan." />}
         </TableWrap>
       </Card>
-      <Card className="mt-4">
+      <Card className="mt-3">
         <CardHeader
           title={`Target & realisasi per sales ${year}`}
           sub="Realisasi berdasarkan kolom Sales di faktur SO dan struk POS. “Tanpa sales” adalah pilihan sadar; “Belum tercatat” adalah data lama sebelum kolom Sales wajib."
@@ -188,7 +188,7 @@ export default async function TargetsPage({
           </div>
         )}
       </Card>
-      <p className="mt-4 text-xs leading-relaxed text-slate-500">
+      <p className="mt-3 text-xs leading-relaxed text-slate-500">
         Kekurangan bulan lalu tercatat sebagai hutang target di{" "}
         <Link href="/sales/distribusi-target" className="font-semibold text-blue-800 hover:underline">
           Distribusi Target Omzet

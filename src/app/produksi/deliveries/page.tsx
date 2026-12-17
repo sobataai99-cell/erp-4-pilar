@@ -31,10 +31,10 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: P
       <PageHeader title="Pengiriman & Distribusi" sub="Antar barang ke pelanggan. Saat pelanggan menerima, stok berkurang, faktur + piutang terbit, dan jurnal penjualan & HPP terbentuk otomatis — Sales Order ikut selesai." />
       {!hasDb && <NoDbNote />}
       {params.pesan === "ok" && (
-        <div className="mb-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{params.detail ?? "Berhasil."}</div>
+        <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{params.detail ?? "Berhasil."}</div>
       )}
       {params.pesan === "gagal" && (
-        <div className="mb-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{params.detail ?? "Gagal."}</div>
+        <div className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{params.detail ?? "Gagal."}</div>
       )}
       <Card>
         <CardHeader title="Semua pengiriman" sub={`${deliveries.length} pengiriman tercatat.`} />
@@ -73,9 +73,9 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: P
         </TableWrap>
       </Card>
       {canEdit && (
-        <Card className="mt-4">
+        <Card className="mt-3">
           <CardHeader title="Buat pengiriman" sub="Pilih sales order yang sedang diproses. Isi pengiriman mengikuti item di SO." />
-          <form action={create} className="flex flex-wrap items-end gap-4 p-5">
+          <form action={create} className="flex flex-wrap items-end gap-3 p-3">
             <Field label="Sales Order">
               <select name="salesOrderId" required className={inputCls}>
                 {openSos.map((s) => (

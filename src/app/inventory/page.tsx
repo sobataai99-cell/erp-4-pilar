@@ -15,7 +15,7 @@ export default async function InventoryPage() {
     <div>
       <PageHeader title="Inventory & Gudang" sub="Stok bahan dan barang jadi per gudang, batch FEFO, dan kartu stok." />
       {!hasDb && <NoDbNote />}
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
+      <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-3">
         <Stat label="Baris stok" value={String(stock.length)} sub="produk × gudang" />
         <Stat label="Stok menipis" value={String(low.length)} sub="di bawah stok minimum" />
         <Stat label="Total unit" value={String(stock.reduce((s, x) => s + x.qty, 0))} sub="semua gudang" />
