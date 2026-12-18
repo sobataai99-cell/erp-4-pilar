@@ -927,3 +927,25 @@ yang sama).
   Rp35jt = New Rp5jt + Eksisting Rp30jt.
 - Push: head remote `d329220c` sama persis sync record 33 entri;
   manifest snapshot ±202 file teks, kecualikan sync record + 3 biner.
+
+## Perbaikan reset form sesudah simpan (bug Amir 2026-12-18 08:17)
+
+- Bug: sesudah simpan Aktivitas Marketing, tombol centang channel/jenis
+  masih tercentang (state client tidak ikut reset), berisiko tersimpan
+  dobel / aktivitas berikutnya ikut data sebelumnya.
+- Perbaikan: `createCampaignV2`, `createMarketingActivity`, `createLead`
+  mengembalikan `true` hanya bila benar-benar tersimpan, `false` bila
+  gagal validasi. Komponen baru `src/components/ResetForm.tsx` me-remount
+  form (key baru) hanya sesudah sukses sehingga semua isian + centang
+  channel/jenis + pencarian master kembali kosong/awal; gagal validasi
+  isian dipertahankan. Dipakai form Input Campaign, Input Aktivitas
+  Marketing, dan dua form lead Sales (Pipeline). Form lead Marketing
+  (`LeadForm`) reset state + `form.reset()` + remount MasterSearch
+  hanya sesudah sukses. Sentuhan tambahan lead dobel kebutuhan sama
+  tercatat = sukses, ikut reset. Guard anti dobel-submit selama proses.
+- Uji: tsc bersih, build bersih, `test-reset-form` 13/13 (gagal validasi
+  false untuk campaign/aktivitas/lead, simpan valid tersimpan, wiring
+  ResetForm, cleanup, target Desember utuh Rp35jt),
+  `test-marketing-logic` 16/16, `test-marketing-logic-http` 13/13
+  (server uji lokal port 3105, sudah dimatikan).
+- BELUM push — menunggu konfirmasi segar Amir pegang HP.

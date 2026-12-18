@@ -13,6 +13,7 @@ import {
 import { activityResult, campaignChannelReport } from "@/lib/marketing-report";
 import { Card, CardHeader, PageHeader, Stat, TableWrap, Th, Td, Money, Empty, Field, inputCls, SubmitButton, NoDbNote, RowButton, Badge } from "@/components/ui";
 import { CampaignChannelPicker, ActivityMultiChannelFields } from "./CampaignForms";
+import { ResetForm } from "@/components/ResetForm";
 
 const ACTIVITY_PLACEHOLDER: Record<string, string> = {
   WhatsApp: "Contoh: Broadcast promo ke customer lama",
@@ -89,7 +90,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
             <>
               <Card className="mb-3">
                 <CardHeader title="Input Campaign dan Promosi" />
-                <form action={createCampaignV2} className="grid gap-2.5 p-3 sm:grid-cols-2 lg:grid-cols-4">
+                <ResetForm action={createCampaignV2} className="grid gap-2.5 p-3 sm:grid-cols-2 lg:grid-cols-4">
                   <Field label="Nama Campaign *"><input name="name" required className={inputCls} placeholder="Mis. Promo Meja Jati" /></Field>
                   <Field label="Jenis Campaign *">
                     <select name="campaignType" required defaultValue="" className={inputCls}>
@@ -104,12 +105,12 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                     <CampaignChannelPicker channels={CHANNELS} />
                   </div>
                   <div className="sm:col-span-2 lg:col-span-4"><SubmitButton label="Simpan campaign" /></div>
-                </form>
+                </ResetForm>
               </Card>
 
               <Card className="mb-3">
                 <CardHeader title="Input Aktivitas Marketing" sub="Biaya 0 = organik, terisi = berbayar." />
-                <form action={createMarketingActivity} className="grid gap-2.5 p-3 sm:grid-cols-2 lg:grid-cols-4">
+                <ResetForm action={createMarketingActivity} className="grid gap-2.5 p-3 sm:grid-cols-2 lg:grid-cols-4">
                   <Field label="Nama Aktivitas *"><input name="name" required className={inputCls} placeholder="Mis. Status WA promo meja" /></Field>
                   <Field label="Kategori Tujuan *">
                     <select name="category" required defaultValue="" className={inputCls}>
@@ -126,7 +127,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                   <ActivityMultiChannelFields channels={CHANNELS} activityTypes={activityTypes.filter((t) => t.active).map((t) => ({ channel: t.channel, name: t.name }))} />
                   <Field label="Catatan"><input name="notes" className={inputCls} /></Field>
                   <div className="flex items-end"><SubmitButton label="Simpan aktivitas" /></div>
-                </form>
+                </ResetForm>
               </Card>
             </>
           ) : (

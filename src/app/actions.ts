@@ -73,16 +73,16 @@ export async function setActiveRole(roleName: string): Promise<void> {
 
 // ── Marketing ─────────────────────────────────────────────────────────
 
-export async function createLead(formData: FormData): Promise<void> {
-  if (!db) return;
+export async function createLead(formData: FormData): Promise<boolean> {
+  if (!db) return false;
   const name = str(formData.get("name"));
   const phone = str(formData.get("phone"));
   const contactHandle = str(formData.get("contactHandle")).replace(/^@+/, "").trim();
   const source = str(formData.get("source"));
-  if (!name || !source || !LEAD_SOURCES.includes(source)) return;
-  if (!phone && !contactHandle) return;
+  if (!name || !source || !LEAD_SOURCES.includes(source)) return false;
+  if (!phone && !contactHandle) return false;
   const sales = await parseSalesSelection(str(formData.get("salesEmployeeId")));
-  if (!sales.ok) return;
+  if (!sales.ok) return false;
   const touchTypeInput = str(formData.get("touchType")) === "personal" ? "personal" : "non_personal";
   // Asal-usul lead wajib jelas lewat SATU pilihan (keputusan Amir
   // 2026-12-18): aktivitas Marketing yang lagi live (campaign terbaca
@@ -94,30 +94,30 @@ export async function createLead(formData: FormData): Promise<void> {
   const campaignRaw = str(formData.get("campaignId"));
   const activityIdRaw = originRaw && originRaw !== "__bukan__" ? originRaw : str(formData.get("activityId"));
   const bukanAktivitas = originRaw === "__bukan__";
-  if (touchTypeInput !== "personal" && !originRaw && !activityIdRaw) return;
-  if (touchTypeInput === "personal" && (originRaw || activityIdRaw)) return;
+  if (touchTypeInput !== "personal" && !originRaw && !activityIdRaw) return false;
+  if (touchTypeInput === "personal" && (originRaw || activityIdRaw)) return false;
   let campaignId: string | null = null;
   let activityId: string | null = null;
   if (activityIdRaw) {
     const [act] = await db.select().from(schema.marketingActivities).where(eq(schema.marketingActivities.id, activityIdRaw));
-    if (!act) return;
+    if (!act) return false;
     campaignId = act.campaignId ?? null;
     if (campaignId) {
       const [cmp] = await db.select().from(schema.campaigns).where(eq(schema.campaigns.id, campaignId));
-      if (!cmp || /dihentikan|selesai|nonaktif/i.test(cmp.status ?? "")) return;
+      if (!cmp || /dihentikan|selesai|nonaktif/i.test(cmp.status ?? "")) return false;
     }
     // Bentuk lama: campaign terpilih harus sama dengan campaign aktivitas.
-    if (campaignRaw && campaignRaw !== "__tanpa__" && campaignRaw !== campaignId) return;
-    if (campaignRaw === "__tanpa__" && campaignId) return;
+    if (campaignRaw && campaignRaw !== "__tanpa__" && campaignRaw !== campaignId) return false;
+    if (campaignRaw === "__tanpa__" && campaignId) return false;
     activityId = act.id;
   }
   const referredByCustomerId = await validReferrerId(str(formData.get("referredByCustomerId")));
-  if (referredByCustomerId === undefined) return;
+  if (referredByCustomerId === undefined) return false;
   const productIdRaw = str(formData.get("productId"));
   let productId: string | null = null;
   if (productIdRaw) {
     const [prod] = await db.select().from(schema.products).where(eq(schema.products.id, productIdRaw));
-    if (!prod) return;
+    if (!prod) return false;
     productId = prod.id;
   }
   let notes = str(formData.get("notes"));
@@ -190,7 +190,7 @@ export async function createLead(formData: FormData): Promise<void> {
     revalidatePath("/marketing/leads");
     revalidatePath("/sales/pipeline");
     revalidatePath("/marketing/campaigns");
-    return;
+    return true;
   }
   const rows = await db.select({ id: schema.leads.id }).from(schema.leads);
   const id = await nextDocId("LD", rows.map((r) => r.id));
@@ -219,7 +219,7 @@ export async function createLead(formData: FormData): Promise<void> {
   revalidatePath("/marketing/campaigns");
   revalidatePath("/marketing/omnichat");
   revalidatePath("/");
-  return;
+  return true;
 }
 
 export async function attachLeadToExistingCustomer(leadId: string): Promise<{ ok: boolean; message: string }> {

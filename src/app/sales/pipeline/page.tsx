@@ -11,6 +11,7 @@ import { MasterSearch } from "@/components/MasterSearch";
 import { NO_SALES_VALUE, loadSalesOptions, currentLoginSalesSelection, salesAssignmentLabel } from "@/lib/sales";
 import { contactButtons } from "@/lib/kontak";
 import StageSelect from "@/app/marketing/leads/StageSelect";
+import { ResetForm } from "@/components/ResetForm";
 import { Card, CardHeader, PageHeader, Stat, TableWrap, Th, Td, Money, Empty, Field, inputCls, SubmitButton, NoDbNote, RowButton } from "@/components/ui";
 
 async function changeStage(formData: FormData) {
@@ -63,7 +64,7 @@ export default async function SalesPipelinePage({ searchParams }: { searchParams
       {canEdit && (
         <Card className="mb-3">
           <CardHeader title="Tambah Lead Eksisting (kontak personal Sales)" sub="Lahir sebagai Prospek, sumber peluang Aktivitas Sales." />
-          <form action={createLead} className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-3">
+          <ResetForm action={createLead} className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-3">
             <input type="hidden" name="category" value="eksisting" />
             <input type="hidden" name="touchType" value="personal" />
             <input type="hidden" name="opportunitySource" value="aktivitas_sales" />
@@ -94,14 +95,14 @@ export default async function SalesPipelinePage({ searchParams }: { searchParams
             <Field label="Jadwal follow-up"><input name="followUpDate" type="date" className={inputCls} /></Field>
             <Field label="Catatan kebutuhan"><input name="notes" className={inputCls} placeholder="Mis. butuh meja lagi 10 unit" /></Field>
             <div className="sm:col-span-2 lg:col-span-3"><SubmitButton label="Simpan Lead Eksisting" /></div>
-          </form>
+          </ResetForm>
         </Card>
       )}
 
       {canEdit && (
         <Card className="mb-3">
           <CardHeader title="Tambah Lead New (kontak personal Sales)" sub="Orang baru hasil canvassing/WA personal Sales — lahir sebagai Prospek, sumber peluang Aktivitas Sales, tidak menempel campaign/aktivitas Marketing." />
-          <form action={createLead} className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-3">
+          <ResetForm action={createLead} className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-3">
             <input type="hidden" name="touchType" value="personal" />
             <input type="hidden" name="opportunitySource" value="aktivitas_sales" />
             <Field label="Nama *"><input name="name" required className={inputCls} placeholder="Nama calon pelanggan baru" /></Field>
@@ -122,7 +123,7 @@ export default async function SalesPipelinePage({ searchParams }: { searchParams
             <Field label="Jadwal follow-up"><input name="followUpDate" type="date" className={inputCls} /></Field>
             <Field label="Catatan kebutuhan"><input name="notes" className={inputCls} placeholder="Mis. hasil canvassing, butuh meja 10 unit" /></Field>
             <div className="sm:col-span-2 lg:col-span-3"><SubmitButton label="Simpan Lead New personal" /></div>
-          </form>
+          </ResetForm>
         </Card>
       )}
 

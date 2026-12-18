@@ -150,12 +150,12 @@ function readCampaignChannels(formData: FormData): { channel: string; activity: 
   return out;
 }
 
-export async function createCampaignV2(formData: FormData): Promise<void> {
-  if (!db) return;
+export async function createCampaignV2(formData: FormData): Promise<boolean> {
+  if (!db) return false;
   const name = str(formData.get("name"));
   const campaignType = str(formData.get("campaignType"));
   // Jenis Campaign wajib; Perencanaan channel opsional (boleh kosong).
-  if (!name || !(CAMPAIGN_TYPES as readonly string[]).includes(campaignType)) return;
+  if (!name || !(CAMPAIGN_TYPES as readonly string[]).includes(campaignType)) return false;
   const channels = readCampaignChannels(formData);
   const rows = await db.select({ id: schema.campaigns.id }).from(schema.campaigns);
   const id = await nextDocId("CMP", rows.map((r) => r.id));
@@ -171,6 +171,7 @@ export async function createCampaignV2(formData: FormData): Promise<void> {
   for (const c of channels) await db.insert(schema.campaignChannels).values({ companyId: 1, campaignId: id, ...c, spent: 0, active: true });
   await audit(`Campaign ${id} dibuat`, `${name} — ${campaignType}${channels.length ? `, rencana channel: ${channels.map((c) => c.channel).join(", ")}` : ", tanpa perencanaan channel"}`, "Marketing", id, "", name);
   reval("/marketing/campaigns", "/marketing/leads");
+  return true;
 }
 
 export async function updateCampaignChannel(formData: FormData): Promise<void> {
@@ -205,15 +206,15 @@ export async function updateCampaignChannel(formData: FormData): Promise<void> {
 }
 
 // ── Aktivitas marketing multi-channel ───────────────────────────────────
-export async function createMarketingActivity(formData: FormData): Promise<void> {
-  if (!db) return;
+export async function createMarketingActivity(formData: FormData): Promise<boolean> {
+  if (!db) return false;
   const name = str(formData.get("name"));
   const category = str(formData.get("category"));
-  if (!name || !(ACTIVITY_CATEGORIES as readonly string[]).includes(category)) return;
+  if (!name || !(ACTIVITY_CATEGORIES as readonly string[]).includes(category)) return false;
   const campaignId = str(formData.get("campaignId")) || null;
   if (campaignId) {
     const [c] = await db.select().from(schema.campaigns).where(eq(schema.campaigns.id, campaignId));
-    if (!c || /dihentikan|selesai|nonaktif/i.test(c.status ?? "")) return;
+    if (!c || /dihentikan|selesai|nonaktif/i.test(c.status ?? "")) return false;
   }
   // Bentuk baru: channel tombol centang banyak; tiap channel jenis
   // multi-centang + biaya sendiri. Bentuk lama satu channel tetap
@@ -229,16 +230,16 @@ export async function createMarketingActivity(formData: FormData): Promise<void>
   if (channelInputs.length === 0) {
     const channel = str(formData.get("channel"));
     const activityType = str(formData.get("activityType"));
-    if (!CHANNELS.includes(channel)) return;
+    if (!CHANNELS.includes(channel)) return false;
     channelInputs = [{ channel, types: activityType ? [activityType] : [], cost: Math.max(0, num(formData.get("cost"))) }];
   }
   // Jenis wajib minimal satu per channel dan harus milik channel itu
   // di master jenis aktivitas (yang aktif).
   const masterTypes = await db.select().from(schema.activityTypes);
   for (const input of channelInputs) {
-    if (input.types.length === 0) return;
+    if (input.types.length === 0) return false;
     const allowed = new Set(masterTypes.filter((t) => t.channel === input.channel && t.active).map((t) => t.name));
-    if (allowed.size > 0 && input.types.some((t) => !allowed.has(t))) return;
+    if (allowed.size > 0 && input.types.some((t) => !allowed.has(t))) return false;
   }
   const rows = await db.select({ id: schema.marketingActivities.id }).from(schema.marketingActivities);
   const id = await nextDocId("AKT", rows.map((r) => r.id));
@@ -259,6 +260,7 @@ export async function createMarketingActivity(formData: FormData): Promise<void>
     `${name} — ${category}, ${channelInputs.map((c) => `${c.channel} (${c.types.join("+")})`).join("; ")}, biaya ${cost} (${cost === 0 ? "organik" : "berbayar"})${campaignId ? `, campaign ${campaignId}` : ""}`,
     "Marketing", campaignId ?? id);
   reval("/marketing/campaigns", "/marketing/leads");
+  return true;
 }
 
 export async function saveActivityType(formData: FormData): Promise<void> {

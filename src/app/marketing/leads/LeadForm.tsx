@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
 import { Field, inputCls, SubmitButton } from "@/components/ui";
 import { MasterSearch, type MasterOption } from "@/components/MasterSearch";
 import { SalesSelect, type SalesOption } from "@/components/SalesSelect";
@@ -43,7 +43,7 @@ export function LeadForm({
   productOptions,
   referrerOptions,
 }: {
-  action: (formData: FormData) => Promise<void>;
+  action: (formData: FormData) => Promise<boolean>;
   sources: readonly string[];
   customers: LeadFormCustomer[];
   activities: LeadFormActivity[];
@@ -56,6 +56,30 @@ export function LeadForm({
   const [phone, setPhone] = useState("");
   const [handle, setHandle] = useState("");
   const [origin, setOrigin] = useState("");
+  const [resetKey, setResetKey] = useState(0);
+  const submitting = useRef(false);
+
+  // Reset penuh sesudah simpan berhasil (bug Amir 2026-12-18): semua
+  // isian/tombol kembali kosong/awal; gagal validasi isian dipertahankan.
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (submitting.current) return;
+    submitting.current = true;
+    try {
+      const form = e.currentTarget;
+      const ok = await action(new FormData(form));
+      if (ok) {
+        form.reset();
+        setName("");
+        setPhone("");
+        setHandle("");
+        setOrigin("");
+        setResetKey((k) => k + 1);
+      }
+    } finally {
+      submitting.current = false;
+    }
+  }
 
   const identity = useMemo(() => {
     const phoneNorm = normalizePhone(phone);
@@ -82,7 +106,7 @@ export function LeadForm({
   const chosenActivity = activities.find((a) => a.id === origin);
 
   return (
-    <form action={action} className="grid gap-2.5 p-3 sm:grid-cols-2 lg:grid-cols-3">
+    <form onSubmit={onSubmit} className="grid gap-2.5 p-3 sm:grid-cols-2 lg:grid-cols-3">
       <Field label="Nama *">
         <input name="name" required value={name} onChange={(e) => setName(e.target.value)} className={inputCls} placeholder="Nama calon pelanggan" />
       </Field>
@@ -136,11 +160,11 @@ export function LeadForm({
       </Field>
       {identity.kind !== "eksisting" && (
         <Field label="Ada referral? Direferensikan oleh" hint="Ketik sebagian nama/ID untuk mencari. Boleh kosong.">
-          <MasterSearch name="referredByCustomerId" placeholder="Ketik nama / ID customer…" options={referrerOptions} className={inputCls} />
+          <MasterSearch key={`ref-${resetKey}`} name="referredByCustomerId" placeholder="Ketik nama / ID customer…" options={referrerOptions} className={inputCls} />
         </Field>
       )}
       <Field label="Produk yang diminati" hint="Ketik sebagian nama atau SKU produk.">
-        <MasterSearch name="productId" placeholder="Ketik nama / SKU produk…" options={productOptions} className={inputCls} />
+        <MasterSearch key={`prod-${resetKey}`} name="productId" placeholder="Ketik nama / SKU produk…" options={productOptions} className={inputCls} />
       </Field>
       <Field label="Email"><input name="email" type="email" className={inputCls} placeholder="email@contoh.id" /></Field>
       <Field label="Alamat"><input name="address" className={inputCls} placeholder="Jl. Contoh No. 1, Kota" /></Field>
