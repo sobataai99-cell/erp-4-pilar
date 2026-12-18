@@ -96,14 +96,7 @@ export type AuditRow = { id?: number; actor: string; actorRole?: string; menu?: 
 export type IncomeStream = { id: string; name: string; kind: string; active: boolean; sortOrder: number };
 export type StreamTarget = { id: number; period: string; streamId: string; targetNew: number; targetExisting: number };
 export type CampaignChannel = { id: number; campaignId: string; channel: string; activity: string; budget: number; spent: number; targetLead: number; active: boolean };
-export type ActivityChannelMetric = { id: number; views: number; reach: number; interactions: number; clicks: number; note: string; recordedDate: string; createdAt: string };
-export type MarketingActivityChannel = {
-  /** Baris marketing_activity_channels; 0 untuk aktivitas lama tanpa baris relasi. */
-  id: number; channel: string; types: string[]; cost: number;
-  /** Angka awareness terbaru (jalur ditonton) dari update manual platform. */
-  views: number; reach: number; interactions: number; clicks: number;
-  metricsUpdatedAt: string; metricsHistory: ActivityChannelMetric[];
-};
+export type MarketingActivityChannel = { channel: string; types: string[]; cost: number };
 export type MarketingActivity = { id: string; name: string; category: string; campaignId: string; channel: string; activityType: string; cost: number; notes: string; createdAt: string; channels: MarketingActivityChannel[] };
 export type ActivityType = { id: number; channel: string; name: string; active: boolean };
 export type LeadTouch = { id: number; leadId: string; channel: string; campaignId: string; activityId: string; note: string; createdAt: string };
@@ -838,30 +831,15 @@ export async function loadCampaignChannels(): Promise<CampaignChannel[]> {
 }
 export async function loadMarketingActivities(): Promise<MarketingActivity[]> {
   if (db) { try {
-    const [rows, channelRows, metricRows] = await Promise.all([
+    const [rows, channelRows] = await Promise.all([
       db.select().from(schema.marketingActivities),
       db.select().from(schema.marketingActivityChannels).catch(() => []),
-      db.select().from(schema.marketingActivityChannelMetrics).catch(() => []),
     ]);
     return rows.map((r) => {
       const mine = channelRows.filter((c) => c.activityId === r.id);
-      const withMetrics = (c: { id: number; channel: string; types: string[]; cost: number }): MarketingActivityChannel => {
-        const history = metricRows
-          .filter((m) => m.activityChannelId === c.id)
-          .sort((a, b) => a.id - b.id)
-          .map((m) => ({ id: m.id, views: m.views, reach: m.reach, interactions: m.interactions, clicks: m.clicks, note: m.note, recordedDate: m.recordedDate, createdAt: m.createdAt instanceof Date ? m.createdAt.toISOString() : String(m.createdAt ?? "") }));
-        const latest = history[history.length - 1];
-        return {
-          ...c,
-          views: latest?.views ?? 0, reach: latest?.reach ?? 0,
-          interactions: latest?.interactions ?? 0, clicks: latest?.clicks ?? 0,
-          metricsUpdatedAt: latest ? (latest.recordedDate || latest.createdAt.slice(0, 10)) : "",
-          metricsHistory: history,
-        };
-      };
       const channels: MarketingActivityChannel[] = mine.length
-        ? mine.map((c) => withMetrics({ id: c.id, channel: c.channel, types: c.activityTypes.split(",").map((t) => t.trim()).filter(Boolean), cost: c.cost }))
-        : [withMetrics({ id: 0, channel: r.channel, types: r.activityType ? [r.activityType] : [], cost: r.cost })];
+        ? mine.map((c) => ({ channel: c.channel, types: c.activityTypes.split(",").map((t) => t.trim()).filter(Boolean), cost: c.cost }))
+        : [{ channel: r.channel, types: r.activityType ? [r.activityType] : [], cost: r.cost }];
       return { id: r.id, name: r.name, category: r.category, campaignId: r.campaignId ?? "", channel: channels.map((c) => c.channel).join(", "), activityType: channels.flatMap((c) => c.types).join(", "), cost: channels.reduce((sum, c) => sum + c.cost, 0), notes: r.notes, createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : String(r.createdAt ?? ""), channels };
     });
   } catch {} }
