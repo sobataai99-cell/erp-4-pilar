@@ -35,7 +35,9 @@ export default async function SalesPipelinePage({ searchParams }: { searchParams
   for (const t of touches) touchCount.set(t.leadId, (touchCount.get(t.leadId) ?? 0) + 1);
   const verified = leads.filter((l) => l.verificationStatus !== "perlu_verifikasi");
   const handover = verified.filter((l) => l.stage === "baru" && l.touchType !== "personal");
+  const salesStages = LEAD_STAGES.filter((s) => s !== "baru");
   const filtered = verified.filter((l) => {
+    if (l.stage === "baru") return false;
     if (kategori !== "semua" && l.category !== kategori) return false;
     if (regu === "tanpa_sales" && !l.salesNoSales) return false;
     if ((regu === "online" || regu === "offline") && employeeById.get(l.salesEmployeeId ?? "")?.salesTeam !== regu) return false;
@@ -127,6 +129,67 @@ export default async function SalesPipelinePage({ searchParams }: { searchParams
         </Card>
       )}
 
+      {handover.length > 0 && (
+        <Card className="mb-3">
+          <CardHeader
+            title={`Antrian Serah Terima — Tahap Tertarik (${handover.length})`}
+            sub="Belum masuk Pipeline Sales. Saring kebutuhan lalu naikkan ke Prospek untuk mulai digarap Sales."
+          />
+          <div className="grid grid-cols-1 gap-2.5 p-3 md:grid-cols-2 lg:grid-cols-3">
+            {handover.map((l) => (
+              <div key={l.id} className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 text-xs">
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-bold text-slate-900">
+                        {l.name} <span className="font-normal text-slate-400">{l.id}</span>
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        {l.source} · {l.category === "eksisting" ? "Lead Eksisting" : "Lead New"}
+                        {l.value > 0 ? ` · ${rp(l.value)}` : ""}
+                      </p>
+                    </div>
+                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                      Tertarik
+                    </span>
+                  </div>
+                  {l.notes && <p className="mt-1.5 text-[11px] text-slate-600">{l.notes}</p>}
+                </div>
+                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-2">
+                  <div className="flex flex-wrap gap-1">
+                    {contactButtons(l).map((b) =>
+                      b.href ? (
+                        <a
+                          key={b.key}
+                          href={b.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-800 ring-1 ring-inset ring-blue-200"
+                        >
+                          {b.label}
+                        </a>
+                      ) : null,
+                    )}
+                  </div>
+                  {canEdit && (
+                    <form action={changeStage}>
+                      <input type="hidden" name="leadId" value={l.id} />
+                      <input type="hidden" name="stage" value="kualifikasi" />
+                      <button
+                        type="submit"
+                        className="rounded-lg bg-blue-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-blue-800"
+                      >
+                        Terima → Prospek
+                      </button>
+                    </form>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
       <Card>
         <CardHeader title="Pipeline Sales" sub="Prospek sampai Menang/Kalah; perubahan tahap tercermin di Marketing." />
         <form method="get" className="flex flex-wrap items-end gap-3 border-b border-slate-100 px-3 py-2.5">
@@ -148,7 +211,7 @@ export default async function SalesPipelinePage({ searchParams }: { searchParams
           <SubmitButton label="Filter" />
         </form>
         <div className="flex flex-wrap gap-2 border-b border-slate-100 px-5 py-3">
-          {LEAD_STAGES.map((stage) => (
+          {salesStages.map((stage) => (
             <span key={stage} className="rounded-full bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">
               {stageLabel(stage)}: {filtered.filter((l) => l.stage === stage).length}
             </span>
