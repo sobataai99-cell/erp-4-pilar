@@ -98,6 +98,34 @@ export default async function SalesPipelinePage({ searchParams }: { searchParams
         </Card>
       )}
 
+      {canEdit && (
+        <Card className="mb-3">
+          <CardHeader title="Tambah Lead New (kontak personal Sales)" sub="Orang baru hasil canvassing/WA personal Sales — lahir sebagai Prospek, sumber peluang Aktivitas Sales, tidak menempel campaign/aktivitas Marketing." />
+          <form action={createLead} className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-3">
+            <input type="hidden" name="touchType" value="personal" />
+            <input type="hidden" name="opportunitySource" value="aktivitas_sales" />
+            <Field label="Nama *"><input name="name" required className={inputCls} placeholder="Nama calon pelanggan baru" /></Field>
+            <Field label="No. WA / Telepon"><input name="phone" className={inputCls} placeholder="08xxxxxxxxxx" /></Field>
+            <Field label="Nama akun / username" hint="Nomor WA atau username wajib salah satu."><input name="contactHandle" className={inputCls} /></Field>
+            <Field label="Channel Asal *">
+              <select name="source" required defaultValue="WhatsApp" className={inputCls}>
+                {LEAD_SOURCES.map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </Field>
+            <Field label="Produk diminati" hint="Ketik sebagian nama/SKU untuk mencari.">
+              <MasterSearch name="productId" placeholder="Ketik nama / SKU produk…" options={products.map((p) => ({ id: p.id, label: p.name, hint: rp(p.salePrice) }))} />
+            </Field>
+            <Field label="Sales penanggung jawab *">
+              <SalesSelect options={salesOptions} defaultValue={defaultSales || NO_SALES_VALUE} className={inputCls} />
+            </Field>
+            <Field label="Perkiraan nilai (Rp)"><input name="value" type="number" min="0" className={inputCls} placeholder="0" /></Field>
+            <Field label="Jadwal follow-up"><input name="followUpDate" type="date" className={inputCls} /></Field>
+            <Field label="Catatan kebutuhan"><input name="notes" className={inputCls} placeholder="Mis. hasil canvassing, butuh meja 10 unit" /></Field>
+            <div className="sm:col-span-2 lg:col-span-3"><SubmitButton label="Simpan Lead New personal" /></div>
+          </form>
+        </Card>
+      )}
+
       <Card>
         <CardHeader title="Pipeline Sales" sub="Prospek sampai Menang/Kalah; perubahan tahap tercermin di Marketing." />
         <form method="get" className="flex flex-wrap items-end gap-3 border-b border-slate-100 px-3 py-2.5">

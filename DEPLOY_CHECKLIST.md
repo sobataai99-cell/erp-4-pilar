@@ -893,3 +893,37 @@ yang sama).
 - Push: snapshot file teks UTF-8, kecualikan sync record + 3 biner
   remote. Cek head remote vs sync record sebelum push; sesudah push
   catat SHA + path ke sync record atomik. Vercel auto-deploy.
+
+## Logic Marketing dilivekan (ACC Amir 2026-12-18 07:02, "livekan sekarang untuk marketing")
+
+- Status: kode selesai + migrasi diterapkan Neon + teruji lokal.
+  BELUM push/deploy — menunggu konfirmasi segar Amir pegang HP.
+  Tampilan live dipertahankan; perbedaan tata letak/warna pratinjau
+  disimpan dulu atas keputusan Amir. Target campaign mengikuti jenis
+  BELUM dibangun (belum diputuskan).
+- Migrasi `0013_marketing-logic-2026-12-18.sql` diterapkan manual via
+  HTTP driver + terverifikasi: `campaigns.campaign_type`, tabel relasi
+  `marketing_activity_channels` (aktivitas–channel–jenis+biaya),
+  backfill aktivitas lama. Aditif, aman untuk kode live lama.
+- Isi: asal-usul lead wajib jelas satu dropdown (aktivitas live,
+  campaign terbaca dari aktivitas; atau Bukan aktivitas Marketing —
+  datang sendiri/referral, lahir Prospek, tidak masuk rapot/KPI);
+  form Sales Lead New kontak personal; dropdown aktivitas kosong ada
+  petunjuk + tautan Input Aktivitas Marketing. Input Aktivitas
+  multi-channel, jenis multi-centang per channel dari master, biaya
+  per channel. Campaign Jenis Campaign wajib + Perencanaan channel
+  opsional (anggaran + target lead rencana); biaya nyata satu pintu
+  di aktivitas, catat biaya manual campaign dihapus dari UI, biaya
+  manual lama (`campaign_channels.spent`, live saat ini semua Rp0)
+  dipertahankan dan tampil terpisah "biaya tercatat sebelumnya" di
+  rapot rencana vs realisasi (channel jalan tanpa rencana tampil).
+  Daftar lead compact: kontak logo kecil + username/nomor tanpa
+  tulisan platform, badge New biru/Exg oranye, tanpa alamat detail,
+  tahap+aksi satu kontrol ringkas auto-simpan.
+- Uji: tsc bersih, build bersih, `test-marketing-logic` 16/16,
+  `test-marketing-logic-http` 13/13, regresi revisi-pratinjau 13/13 +
+  HTTP 17/17, paket-live 24/24, pipeline 24/24, master-orang 32/32,
+  menu-sections 38/38. Cleanup terverifikasi; target Desember tetap
+  Rp35jt = New Rp5jt + Eksisting Rp30jt.
+- Push: head remote `d329220c` sama persis sync record 33 entri;
+  manifest snapshot ±202 file teks, kecualikan sync record + 3 biner.

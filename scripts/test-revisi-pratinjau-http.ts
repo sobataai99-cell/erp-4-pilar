@@ -46,9 +46,9 @@ async function main() {
     check("Aktivitas Marketing dashboard tampil", akt.status === 200 && akt.html.includes("Dashboard Aktivitas Marketing"));
 
     const leads = await get("/marketing/leads");
-    check("Form lead sederhana tampil", leads.status === 200 && leads.html.includes("wajib terhubung ke aktivitas marketing yang lagi live"));
-    check("Channel Asal + Campaign + Aktivitas live wajib", leads.html.includes("Channel Asal") && leads.html.includes("Aktivitas Marketing yang lagi live"));
-    check("placeholder abu-abu hidden", leads.html.includes("Pilih channel asal") && leads.html.includes("Pilih campaign"));
+    check("Form lead sederhana tampil", leads.status === 200 && leads.html.includes("asal-usul wajib jelas"));
+    check("Channel Asal + asal-usul wajib", leads.html.includes("Channel Asal") && leads.html.includes("Asal-usul lead"));
+    check("placeholder abu-abu hidden", leads.html.includes("Pilih channel asal") && leads.html.includes("Pilih asal-usul lead"));
     check("tanpa kata kecantol, tanpa Data tambahan", !leads.html.toLowerCase().includes("kecantol") && !leads.html.includes("Data tambahan"));
     check("status identitas terbaca otomatis", leads.html.includes("Status identitas terbaca otomatis"));
 

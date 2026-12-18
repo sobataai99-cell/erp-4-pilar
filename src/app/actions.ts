@@ -22,7 +22,7 @@ import { updateCustomer as updateCustomerLib } from "@/lib/customers";
 import { calcPpn, issueTaxInvoice } from "@/lib/tax";
 import { requestApproval, hasApproved } from "@/lib/approvals";
 import { COA_GROUPS } from "@/lib/coa";
-import { CHANNELS, LEAD_SOURCES, LEAD_STAGES, OPPORTUNITY_SOURCES, OPPORTUNITY_TYPES, stageLabel } from "@/lib/catalog";
+import { CAMPAIGN_TYPES, CHANNELS, LEAD_SOURCES, LEAD_STAGES, OPPORTUNITY_SOURCES, OPPORTUNITY_TYPES, stageLabel } from "@/lib/catalog";
 import { todayStr } from "@/lib/data";
 import { lockedPeriodError } from "@/lib/periods";
 
@@ -55,13 +55,6 @@ async function bumpCashBalance(accountId: number, delta: number) {
   }
 }
 
-async function validCampaignId(value: string): Promise<string | null | undefined> {
-  if (!value) return null;
-  if (!db) return undefined;
-  const [row] = await db.select().from(schema.campaigns).where(eq(schema.campaigns.id, value));
-  return row ? row.id : undefined;
-}
-
 async function validReferrerId(value: string, selfId?: string): Promise<string | null | undefined> {
   if (!value) return null;
   if (!db || value === selfId || value === "CUST-RETAIL") return undefined;
@@ -91,31 +84,35 @@ export async function createLead(formData: FormData): Promise<void> {
   const sales = await parseSalesSelection(str(formData.get("salesEmployeeId")));
   if (!sales.ok) return;
   const touchTypeInput = str(formData.get("touchType")) === "personal" ? "personal" : "non_personal";
+  // Asal-usul lead wajib jelas lewat SATU pilihan (keputusan Amir
+  // 2026-12-18): aktivitas Marketing yang lagi live (campaign terbaca
+  // dari aktivitasnya, masuk rapot) ATAU pilihan eksplisit
+  // "__bukan__" = Bukan aktivitas Marketing — datang sendiri/referral
+  // (tidak masuk rapot/KPI Marketing, lahir Prospek di Sales).
+  // Bentuk lama campaign+aktivitas tetap diterima untuk data/skrip lama.
+  const originRaw = str(formData.get("origin"));
   const campaignRaw = str(formData.get("campaignId"));
-  // Lead Marketing wajib memilih Campaign (Tanpa campaign = pilihan
-  // eksplisit "__tanpa__") supaya atribusi rapot campaign jelas.
-  // Lead personal Sales tidak menempel campaign/aktivitas marketing.
-  if (touchTypeInput !== "personal" && !campaignRaw) return;
-  const campaignId = campaignRaw === "__tanpa__" ? null : await validCampaignId(campaignRaw);
-  if (campaignId === undefined) return;
-  if (campaignId) {
-    const [cmp] = await db.select().from(schema.campaigns).where(eq(schema.campaigns.id, campaignId));
-    if (cmp && /dihentikan|selesai|nonaktif/i.test(cmp.status ?? "")) return;
-  }
-  const referredByCustomerId = await validReferrerId(str(formData.get("referredByCustomerId")));
-  if (referredByCustomerId === undefined) return;
-  const activityIdRaw = str(formData.get("activityId"));
+  const activityIdRaw = originRaw && originRaw !== "__bukan__" ? originRaw : str(formData.get("activityId"));
+  const bukanAktivitas = originRaw === "__bukan__";
+  if (touchTypeInput !== "personal" && !originRaw && !activityIdRaw) return;
+  if (touchTypeInput === "personal" && (originRaw || activityIdRaw)) return;
+  let campaignId: string | null = null;
   let activityId: string | null = null;
-  // Aktivitas Marketing yang lagi live wajib diisi untuk lead Marketing,
-  // dan harus cocok dengan campaign terpilih (Tanpa campaign = aktivitas
-  // berdiri sendiri).
-  if (touchTypeInput !== "personal" && !activityIdRaw) return;
   if (activityIdRaw) {
     const [act] = await db.select().from(schema.marketingActivities).where(eq(schema.marketingActivities.id, activityIdRaw));
     if (!act) return;
-    if (touchTypeInput !== "personal" && (act.campaignId ?? null) !== campaignId) return;
+    campaignId = act.campaignId ?? null;
+    if (campaignId) {
+      const [cmp] = await db.select().from(schema.campaigns).where(eq(schema.campaigns.id, campaignId));
+      if (!cmp || /dihentikan|selesai|nonaktif/i.test(cmp.status ?? "")) return;
+    }
+    // Bentuk lama: campaign terpilih harus sama dengan campaign aktivitas.
+    if (campaignRaw && campaignRaw !== "__tanpa__" && campaignRaw !== campaignId) return;
+    if (campaignRaw === "__tanpa__" && campaignId) return;
     activityId = act.id;
   }
+  const referredByCustomerId = await validReferrerId(str(formData.get("referredByCustomerId")));
+  if (referredByCustomerId === undefined) return;
   const productIdRaw = str(formData.get("productId"));
   let productId: string | null = null;
   if (productIdRaw) {
@@ -160,7 +157,8 @@ export async function createLead(formData: FormData): Promise<void> {
   const touchType = touchTypeInput;
   let opportunitySource = str(formData.get("opportunitySource"));
   if (touchType !== "personal") {
-    // Ada aktivitas marketing terdaftar = Program Marketing.
+    // Aktivitas marketing = Program Marketing; pilihan bukan aktivitas
+    // = Customer Datang Sendiri (jenis Referral bila ada pereferensi).
     opportunitySource = activityId ? "program_marketing" : "datang_sendiri";
   } else if (!(OPPORTUNITY_SOURCES as readonly { id: string }[]).some((o) => o.id === opportunitySource)) {
     opportunitySource = "aktivitas_sales";
@@ -199,7 +197,7 @@ export async function createLead(formData: FormData): Promise<void> {
   await db.insert(schema.leads).values({
     id, companyId: 1, name, source, phone, contactHandle,
     email: str(formData.get("email")), address: str(formData.get("address")), notes,
-    stage: touchType === "personal" ? "kualifikasi" : "baru",
+    stage: touchType === "personal" || bukanAktivitas ? "kualifikasi" : "baru",
     value: num(formData.get("value")),
     campaignId: effectiveCampaignId,
     customerId: existingCustomer ? existingCustomer.id : null,
@@ -629,12 +627,14 @@ export async function setSalesOrderStatus(soId: string, status: string): Promise
 
 export async function createCampaign(formData: FormData): Promise<void> {
   if (!db) return;
+  const campaignType = str(formData.get("campaignType"));
+  if (!str(formData.get("name")) || !(CAMPAIGN_TYPES as readonly string[]).includes(campaignType)) return;
   const rows = await db.select({ id: schema.campaigns.id }).from(schema.campaigns);
   const id = await nextDocId("CMP", rows.map((r) => r.id));
   await db.insert(schema.campaigns).values({
     id,
     companyId: 1,
-    name: str(formData.get("name")),
+    name: str(formData.get("name")), campaignType,
     channel: str(formData.get("channel")),
     budget: num(formData.get("budget")),
     startDate: str(formData.get("startDate")),

@@ -244,6 +244,8 @@ export const campaigns = pgTable("campaigns", {
     .notNull()
     .references(() => companies.id),
   name: text("name").notNull(),
+  /** Jenis campaign (wajib di form): promo, akuisisi, reaktivasi, awareness, referral. */
+  campaignType: text("campaign_type").notNull().default(""),
   channel: text("channel").notNull().default(""),
   budget: integer("budget").notNull().default(0),
   targetOmzet: integer("target_omzet").notNull().default(0),
@@ -1310,6 +1312,18 @@ export const marketingActivities = pgTable("marketing_activities", {
   notes: text("notes").notNull().default(""),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
+
+/** Relasi aktivitas–channel–jenis: satu aktivitas bisa banyak channel, tiap channel banyak jenis + biaya sendiri. */
+export const marketingActivityChannels = pgTable("marketing_activity_channels", {
+  id: serial("id").primaryKey(),
+  companyId: integer("company_id").notNull().references(() => companies.id),
+  activityId: text("activity_id").notNull().references(() => marketingActivities.id),
+  channel: text("channel").notNull(),
+  /** Jenis aktivitas channel ini, dipisah koma (mis. "Reels, Stories, Feed"). */
+  activityTypes: text("activity_types").notNull().default(""),
+  cost: integer("cost").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (t) => [unique("marketing_activity_channels_company_activity_channel_unique").on(t.companyId, t.activityId, t.channel)]);
 
 export const marketingLeadTargets = pgTable("marketing_lead_targets", {
   id: serial("id").primaryKey(),

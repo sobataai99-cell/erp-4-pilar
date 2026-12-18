@@ -12,7 +12,7 @@ import * as schema from "@/db/schema";
 import { currentActor, getSessionUser } from "@/lib/auth";
 import { writeAudit } from "@/lib/audit";
 import { nextDocId, nextJournalId, postJournal, adjustStock } from "@/lib/journal";
-import { ACTIVITY_CATEGORIES, CHANNELS } from "@/lib/catalog";
+import { ACTIVITY_CATEGORIES, CAMPAIGN_TYPES, CHANNELS } from "@/lib/catalog";
 import { HANDBOOK_MODULES, packageKeys, withDependencies } from "@/lib/handbook";
 import { todayStr } from "@/lib/data";
 
@@ -135,16 +135,15 @@ export async function createOtherIncome(formData: FormData): Promise<{ ok: boole
   return { ok: true, message: `Pendapatan lain-lain ${id} tercatat dan terjurnal ${journalId}.` };
 }
 
-// ── Campaign per channel ────────────────────────────────────────────────
-function readCampaignChannels(formData: FormData): { channel: string; activity: string; budget: number; spent: number; targetLead: number }[] {
-  const out: { channel: string; activity: string; budget: number; spent: number; targetLead: number }[] = [];
+// ── Campaign: jenis wajib + perencanaan channel opsional ────────────────
+function readCampaignChannels(formData: FormData): { channel: string; activity: string; budget: number; targetLead: number }[] {
+  const out: { channel: string; activity: string; budget: number; targetLead: number }[] = [];
   for (const channel of CHANNELS) {
     if (str(formData.get(`use_${channel}`)) !== "1") continue;
     out.push({
       channel,
       activity: str(formData.get(`activity_${channel}`)),
       budget: Math.max(0, num(formData.get(`budget_${channel}`))),
-      spent: Math.max(0, num(formData.get(`spent_${channel}`))),
       targetLead: Math.max(0, num(formData.get(`targetLead_${channel}`))),
     });
   }
@@ -154,21 +153,23 @@ function readCampaignChannels(formData: FormData): { channel: string; activity: 
 export async function createCampaignV2(formData: FormData): Promise<void> {
   if (!db) return;
   const name = str(formData.get("name"));
+  const campaignType = str(formData.get("campaignType"));
+  // Jenis Campaign wajib; Perencanaan channel opsional (boleh kosong).
+  if (!name || !(CAMPAIGN_TYPES as readonly string[]).includes(campaignType)) return;
   const channels = readCampaignChannels(formData);
-  if (!name || channels.length === 0) return;
   const rows = await db.select({ id: schema.campaigns.id }).from(schema.campaigns);
   const id = await nextDocId("CMP", rows.map((r) => r.id));
   await db.insert(schema.campaigns).values({
-    id, companyId: 1, name,
+    id, companyId: 1, name, campaignType,
     channel: channels.map((c) => c.channel).join(", "),
-    budget: channels.reduce((s, c) => s + c.budget, 0),
+    budget: channels.reduce((sum, c) => sum + c.budget, 0),
     targetOmzet: Math.max(0, num(formData.get("targetOmzet"))),
     startDate: str(formData.get("startDate")),
     endDate: str(formData.get("endDate")),
     status: "Aktif",
   });
-  for (const c of channels) await db.insert(schema.campaignChannels).values({ companyId: 1, campaignId: id, ...c, active: true });
-  await audit(`Campaign ${id} dibuat`, `${name} — channel: ${channels.map((c) => c.channel).join(", ")}`, "Marketing", id, "", name);
+  for (const c of channels) await db.insert(schema.campaignChannels).values({ companyId: 1, campaignId: id, ...c, spent: 0, active: true });
+  await audit(`Campaign ${id} dibuat`, `${name} — ${campaignType}${channels.length ? `, rencana channel: ${channels.map((c) => c.channel).join(", ")}` : ", tanpa perencanaan channel"}`, "Marketing", id, "", name);
   reval("/marketing/campaigns", "/marketing/leads");
 }
 
@@ -177,10 +178,12 @@ export async function updateCampaignChannel(formData: FormData): Promise<void> {
   const campaignId = str(formData.get("campaignId"));
   const channel = str(formData.get("channel"));
   if (!campaignId || !CHANNELS.includes(channel)) return;
+  // Perencanaan saja: anggaran rencana + target lead rencana.
+  // Biaya nyata satu pintu di Aktivitas Marketing; biaya manual lama
+  // (spent) dipertahankan apa adanya, tidak ditimpa dari form ini.
   const values = {
     activity: str(formData.get("activity")),
     budget: Math.max(0, num(formData.get("budget"))),
-    spent: Math.max(0, num(formData.get("spent"))),
     targetLead: Math.max(0, num(formData.get("targetLead"))),
     active: str(formData.get("active")) !== "0",
   };
@@ -188,40 +191,73 @@ export async function updateCampaignChannel(formData: FormData): Promise<void> {
   const existing = rows.find((r) => r.campaignId === campaignId && r.channel === channel);
   if (existing) {
     await db.update(schema.campaignChannels).set(values).where(eq(schema.campaignChannels.id, existing.id));
-    await audit(`Channel campaign ${campaignId}/${channel} diubah`, `Anggaran ${values.budget}, terpakai ${values.spent}, target lead ${values.targetLead}`, "Marketing", campaignId,
-      `anggaran ${existing.budget}, terpakai ${existing.spent}, target ${existing.targetLead}`,
-      `anggaran ${values.budget}, terpakai ${values.spent}, target ${values.targetLead}`);
+    await audit(`Perencanaan channel campaign ${campaignId}/${channel} diubah`, `Anggaran rencana ${values.budget}, target lead rencana ${values.targetLead}`, "Marketing", campaignId,
+      `anggaran ${existing.budget}, target ${existing.targetLead}`,
+      `anggaran ${values.budget}, target ${values.targetLead}`);
   } else {
-    await db.insert(schema.campaignChannels).values({ companyId: 1, campaignId, channel, ...values });
-    await audit(`Channel ${channel} ditambah ke campaign ${campaignId}`, `Anggaran ${values.budget}, target lead ${values.targetLead}`, "Marketing", campaignId);
+    await db.insert(schema.campaignChannels).values({ companyId: 1, campaignId, channel, ...values, spent: 0 });
+    await audit(`Channel ${channel} ditambah ke perencanaan campaign ${campaignId}`, `Anggaran rencana ${values.budget}, target lead rencana ${values.targetLead}`, "Marketing", campaignId);
   }
-  // Total anggaran campaign = jumlah channel aktif.
   const all = await db.select().from(schema.campaignChannels);
-  const total = all.filter((r) => r.campaignId === campaignId && r.active).reduce((s, r) => s + r.budget, 0);
+  const total = all.filter((r) => r.campaignId === campaignId && r.active).reduce((sum, r) => sum + r.budget, 0);
   await db.update(schema.campaigns).set({ budget: total }).where(eq(schema.campaigns.id, campaignId));
   reval("/marketing/campaigns");
 }
 
-// ── Aktivitas marketing ─────────────────────────────────────────────────
+// ── Aktivitas marketing multi-channel ───────────────────────────────────
 export async function createMarketingActivity(formData: FormData): Promise<void> {
   if (!db) return;
   const name = str(formData.get("name"));
   const category = str(formData.get("category"));
-  const channel = str(formData.get("channel"));
-  if (!name || !(ACTIVITY_CATEGORIES as readonly string[]).includes(category) || !CHANNELS.includes(channel)) return;
+  if (!name || !(ACTIVITY_CATEGORIES as readonly string[]).includes(category)) return;
   const campaignId = str(formData.get("campaignId")) || null;
   if (campaignId) {
     const [c] = await db.select().from(schema.campaigns).where(eq(schema.campaigns.id, campaignId));
-    if (!c) return;
+    if (!c || /dihentikan|selesai|nonaktif/i.test(c.status ?? "")) return;
+  }
+  // Bentuk baru: channel tombol centang banyak; tiap channel jenis
+  // multi-centang + biaya sendiri. Bentuk lama satu channel tetap
+  // diterima (skrip/data lama).
+  type ChannelInput = { channel: string; types: string[]; cost: number };
+  let channelInputs: ChannelInput[] = CHANNELS
+    .filter((channel) => str(formData.get(`use_${channel}`)) === "1")
+    .map((channel) => ({
+      channel,
+      types: formData.getAll(`type_${channel}`).map((v) => str(v)).filter(Boolean),
+      cost: Math.max(0, num(formData.get(`cost_${channel}`))),
+    }));
+  if (channelInputs.length === 0) {
+    const channel = str(formData.get("channel"));
+    const activityType = str(formData.get("activityType"));
+    if (!CHANNELS.includes(channel)) return;
+    channelInputs = [{ channel, types: activityType ? [activityType] : [], cost: Math.max(0, num(formData.get("cost"))) }];
+  }
+  // Jenis wajib minimal satu per channel dan harus milik channel itu
+  // di master jenis aktivitas (yang aktif).
+  const masterTypes = await db.select().from(schema.activityTypes);
+  for (const input of channelInputs) {
+    if (input.types.length === 0) return;
+    const allowed = new Set(masterTypes.filter((t) => t.channel === input.channel && t.active).map((t) => t.name));
+    if (allowed.size > 0 && input.types.some((t) => !allowed.has(t))) return;
   }
   const rows = await db.select({ id: schema.marketingActivities.id }).from(schema.marketingActivities);
   const id = await nextDocId("AKT", rows.map((r) => r.id));
-  const cost = Math.max(0, num(formData.get("cost")));
+  const cost = channelInputs.reduce((sum, c) => sum + c.cost, 0);
   await db.insert(schema.marketingActivities).values({
-    id, companyId: 1, name, category, campaignId, channel,
-    activityType: str(formData.get("activityType")), cost, notes: str(formData.get("notes")),
+    id, companyId: 1, name, category, campaignId,
+    channel: channelInputs.map((c) => c.channel).join(", "),
+    activityType: channelInputs.flatMap((c) => c.types).join(", "),
+    cost, notes: str(formData.get("notes")),
   });
-  await audit(`Aktivitas marketing ${id} dicatat`, `${name} — ${category}, ${channel}, biaya ${cost} (${cost === 0 ? "organik" : "berbayar"})`, "Marketing", id);
+  for (const input of channelInputs) {
+    await db.insert(schema.marketingActivityChannels).values({
+      companyId: 1, activityId: id, channel: input.channel,
+      activityTypes: input.types.join(", "), cost: input.cost,
+    });
+  }
+  await audit(`Aktivitas marketing ${id} dicatat`,
+    `${name} — ${category}, ${channelInputs.map((c) => `${c.channel} (${c.types.join("+")})`).join("; ")}, biaya ${cost} (${cost === 0 ? "organik" : "berbayar"})${campaignId ? `, campaign ${campaignId}` : ""}`,
+    "Marketing", campaignId ?? id);
   reval("/marketing/campaigns", "/marketing/leads");
 }
 

@@ -31,7 +31,7 @@ async function main() {
   };
   const leadByPhone = async (phone: string) => (await db!.select().from(schema.leads)).find((l) => l.phone === phone);
 
-  await call(() => createCampaignV2(fd({ name: `Campaign Revisi ${stamp}`, targetOmzet: "1000000", use_Instagram: "1", activity_Instagram: "Reels revisi", budget_Instagram: "500000", spent_Instagram: "0", targetLead_Instagram: "5" })));
+  await call(() => createCampaignV2(fd({ name: `Campaign Revisi ${stamp}`, campaignType: "Promo & Penjualan", targetOmzet: "1000000", use_Instagram: "1", activity_Instagram: "Reels revisi", budget_Instagram: "500000", spent_Instagram: "0", targetLead_Instagram: "5" })));
   const camp = (await db.select().from(schema.campaigns)).find((c) => c.name === `Campaign Revisi ${stamp}`);
   await call(() => createMarketingActivity(fd({ name: `Aktivitas Campaign Revisi ${stamp}`, category: "Campaign & Promosi", channel: "Instagram", activityType: "Reels", cost: "100000", campaignId: camp?.id ?? "" })));
   await call(() => createMarketingActivity(fd({ name: `Aktivitas Sendiri Revisi ${stamp}`, category: "Awareness & Brand Reminder", channel: "WhatsApp", activityType: "Status WA", cost: "0", campaignId: "" })));
@@ -89,7 +89,7 @@ async function main() {
     await db.delete(schema.leadTouches).where(eq(schema.leadTouches.leadId, l.id));
     await db.delete(schema.leads).where(eq(schema.leads.id, l.id));
   }
-  for (const a of [actCamp, actSolo]) if (a) await db.delete(schema.marketingActivities).where(eq(schema.marketingActivities.id, a.id));
+  for (const a of [actCamp, actSolo]) if (a) { await db.delete(schema.marketingActivityChannels).where(eq(schema.marketingActivityChannels.activityId, a.id)); await db.delete(schema.marketingActivities).where(eq(schema.marketingActivities.id, a.id)); }
   if (camp) {
     await db.delete(schema.campaignChannels).where(eq(schema.campaignChannels.campaignId, camp.id));
     await db.delete(schema.campaigns).where(eq(schema.campaigns.id, camp.id));

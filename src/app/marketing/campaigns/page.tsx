@@ -6,13 +6,13 @@ import {
 } from "@/lib/data";
 import { hasDb } from "@/db";
 import { canManage } from "@/lib/rbac";
-import { ACTIVITY_CATEGORIES, CHANNELS } from "@/lib/catalog";
+import { ACTIVITY_CATEGORIES, CAMPAIGN_TYPES, CHANNELS } from "@/lib/catalog";
 import {
   createCampaignV2, createMarketingActivity, setCampaignStatus, updateCampaignChannel,
 } from "@/app/actions-live";
 import { activityResult, campaignChannelReport } from "@/lib/marketing-report";
 import { Card, CardHeader, PageHeader, Stat, TableWrap, Th, Td, Money, Empty, Field, inputCls, SubmitButton, NoDbNote, RowButton, Badge } from "@/components/ui";
-import { CampaignChannelPicker, ActivityChannelFields } from "./CampaignForms";
+import { CampaignChannelPicker, ActivityMultiChannelFields } from "./CampaignForms";
 
 const ACTIVITY_PLACEHOLDER: Record<string, string> = {
   WhatsApp: "Contoh: Broadcast promo ke customer lama",
@@ -91,6 +91,12 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                 <CardHeader title="Input Campaign dan Promosi" />
                 <form action={createCampaignV2} className="grid gap-2.5 p-3 sm:grid-cols-2 lg:grid-cols-4">
                   <Field label="Nama Campaign *"><input name="name" required className={inputCls} placeholder="Mis. Promo Meja Jati" /></Field>
+                  <Field label="Jenis Campaign *">
+                    <select name="campaignType" required defaultValue="" className={inputCls}>
+                      <option value="" disabled hidden>Pilih jenis campaign…</option>
+                      {CAMPAIGN_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                    </select>
+                  </Field>
                   <Field label="Target Omzet (Rp)"><input name="targetOmzet" type="number" min="0" className={inputCls} placeholder="0" /></Field>
                   <Field label="Tanggal Mulai"><input name="startDate" type="date" className={inputCls} /></Field>
                   <Field label="Tanggal Selesai"><input name="endDate" type="date" className={inputCls} /></Field>
@@ -117,8 +123,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                       {campaigns.filter((c) => isActive(c.status)).map((c) => <option key={c.id} value={c.id}>{c.name} ({c.id})</option>)}
                     </select>
                   </Field>
-                  <ActivityChannelFields channels={CHANNELS} activityTypes={activityTypes.filter((t) => t.active).map((t) => ({ channel: t.channel, name: t.name }))} />
-                  <Field label="Biaya Aktivitas (Rp)"><input name="cost" type="number" min="0" defaultValue="0" className={inputCls} /></Field>
+                  <ActivityMultiChannelFields channels={CHANNELS} activityTypes={activityTypes.filter((t) => t.active).map((t) => ({ channel: t.channel, name: t.name }))} />
                   <Field label="Catatan"><input name="notes" className={inputCls} /></Field>
                   <div className="flex items-end"><SubmitButton label="Simpan aktivitas" /></div>
                 </form>
@@ -137,19 +142,19 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
             <Stat label="Aktif" value={String(campaigns.filter((c) => isActive(c.status)).length)} variant="green" />
             <Stat label="Dihentikan" value={String(campaigns.filter((c) => !isActive(c.status)).length)} variant="red" />
             <Stat label="Lead dari campaign" value={String(leads.filter((l) => l.campaignId && l.verificationStatus !== "perlu_verifikasi").length)} variant="blue" />
-            <Stat label="Biaya terpakai" value={rp(channels.reduce((s, c) => s + c.spent, 0))} variant="purple" />
+            <Stat label="Biaya terpakai" value={rp(activities.filter((a) => a.campaignId).reduce((s, a) => s + a.cost, 0) + channels.reduce((s, c) => s + c.spent, 0))} variant="purple" />
           </div>
 
           {sortedCampaigns.length === 0 && <Card><Empty text="Belum ada campaign." /></Card>}
           {sortedCampaigns.map((campaign) => {
-            const { rows, total } = campaignChannelReport(campaign, channels, leads);
+            const { rows, total } = campaignChannelReport(campaign, channels, leads, activities);
             const active = isActive(campaign.status);
             const history = historyOf(campaign.id);
             return (
               <Card key={campaign.id} className={`mb-3 border-2 ${active ? "!border-emerald-600" : "!border-rose-800"}`}>
                 <CardHeader
                   title={`${campaign.name} — ${active ? "Aktif" : "Dihentikan"}`}
-                  sub={`${campaign.id} · ${campaign.startDate || "—"} s/d ${campaign.endDate || "—"}`}
+                  sub={`${campaign.id}${campaign.campaignType ? ` · ${campaign.campaignType}` : ""} · ${campaign.startDate || "—"} s/d ${campaign.endDate || "—"}`}
                   action={
                     canEdit ? (
                       <form action={setCampaignStatus}>
@@ -172,21 +177,21 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                 <TableWrap>
                   <table className="w-full min-w-[900px] border-collapse">
                     <thead><tr className="border-b border-slate-200 bg-slate-100">
-                      <Th>Channel</Th><Th>Aktivitas</Th><Th>Anggaran</Th><Th>Biaya terpakai</Th><Th>Sisa</Th>
-                      <Th>Target Lead vs Masuk</Th><Th>Lead masuk</Th><Th>Menang + omzet</Th><Th>Biaya per lead</Th>
+                      <Th>Channel</Th><Th>Aktivitas</Th><Th>Anggaran rencana</Th><Th>Biaya terpakai (aktivitas)</Th><Th>Sisa</Th>
+                      <Th>Target lead rencana vs Masuk</Th><Th>Lead masuk</Th><Th>Menang + omzet</Th><Th>Biaya per lead</Th>
                     </tr></thead>
                     <tbody>
                       {rows.map((r) => (
                         <tr key={r.channel} className="border-b border-slate-100 last:border-0">
-                          <Td className="font-semibold text-slate-900">{r.channel}{!r.active ? " (dihentikan)" : ""}{!r.recorded ? <span className="block text-xs font-normal text-amber-700">channel belum dicatat di campaign</span> : null}</Td>
+                          <Td className="font-semibold text-slate-900">{r.channel}{!r.active ? " (dihentikan)" : ""}{!r.recorded ? <span className="block text-xs font-normal text-amber-700">jalan tanpa rencana</span> : null}</Td>
                           <Td className="text-xs">{r.activity || "—"}</Td>
                           <Td><Money value={r.budget} /></Td>
-                          <Td><Money value={r.spent} /></Td>
+                          <Td><Money value={r.spent} />{r.spentLegacy > 0 ? <span className="block text-xs text-slate-500">termasuk biaya tercatat sebelumnya <Money value={r.spentLegacy} /></span> : null}</Td>
                           <Td><Money value={r.remaining} /></Td>
                           <Td>{r.targetLead} vs {r.leadsIn} ({pct(r.leadsIn, r.targetLead)}){r.targetLead > r.leadsIn ? <span className="block text-xs text-slate-500">kurang {r.targetLead - r.leadsIn}</span> : null}</Td>
                           <Td>{r.leadsIn}<span className="block text-xs text-slate-500">New {r.leadsNew} · Eksisting {r.leadsExisting}</span></Td>
                           <Td>{r.won} · <Money value={r.wonValue} /></Td>
-                          <Td>{r.costPerLead === null ? <span className="text-xs text-amber-700">biaya belum dicatat</span> : <><Money value={r.costPerLead} /><span className="block text-xs text-slate-500">{r.spent.toLocaleString("id-ID")} ÷ {r.leadsIn} lead</span></>}</Td>
+                          <Td>{r.costPerLead === null ? "—" : <><Money value={r.costPerLead} /><span className="block text-xs text-slate-500">{r.spent.toLocaleString("id-ID")} ÷ {r.leadsIn} lead</span></>}</Td>
                         </tr>
                       ))}
                       <tr className="bg-slate-100 font-semibold">
@@ -215,7 +220,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                 </details>
                 {canEdit && (
                   <details className="px-3 pb-3">
-                    <summary className="cursor-pointer text-xs font-bold text-blue-800">Ubah / tambah channel campaign ini</summary>
+                    <summary className="cursor-pointer text-xs font-bold text-blue-800">Ubah / tambah perencanaan channel campaign ini</summary>
                     <div className="mt-2 grid gap-2 lg:grid-cols-2">
                       {CHANNELS.map((channel) => {
                         const rec = channels.find((c) => c.campaignId === campaign.id && c.channel === channel);
@@ -226,15 +231,14 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                             <p className="mb-1.5 text-xs font-bold text-slate-900">{channel}{rec && !rec.active ? " — dihentikan" : ""}</p>
                             <div className="grid gap-1.5 sm:grid-cols-2">
                               <input name="activity" defaultValue={rec?.activity ?? ""} className={inputCls} placeholder={ACTIVITY_PLACEHOLDER[channel]} aria-label={`Aktivitas ${channel}`} />
-                              <input name="budget" type="number" min="0" defaultValue={rec?.budget ?? 0} className={inputCls} aria-label={`Anggaran ${channel}`} />
-                              <input name="spent" type="number" min="0" defaultValue={rec?.spent ?? 0} className={inputCls} aria-label={`Biaya terpakai ${channel}`} />
-                              <input name="targetLead" type="number" min="0" defaultValue={rec?.targetLead ?? 0} className={inputCls} aria-label={`Target lead ${channel}`} />
+                              <input name="budget" type="number" min="0" defaultValue={rec?.budget ?? 0} className={inputCls} aria-label={`Anggaran rencana ${channel}`} />
+                              <input name="targetLead" type="number" min="0" defaultValue={rec?.targetLead ?? 0} className={inputCls} aria-label={`Target lead rencana ${channel}`} />
                             </div>
                             <div className="mt-1.5 flex items-center gap-3">
                               <label className="flex items-center gap-1.5 text-xs text-slate-600">
                                 <input type="checkbox" name="active" value="1" defaultChecked={rec?.active ?? true} className="h-3.5 w-3.5" /> Channel aktif
                               </label>
-                              <RowButton label={rec ? "Simpan channel" : "Tambah channel"} />
+                              <RowButton label={rec ? "Simpan perencanaan" : "Tambah perencanaan"} />
                             </div>
                           </form>
                         );
@@ -276,7 +280,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                       <tr key={a.id} className="border-b border-slate-100 last:border-0">
                         <Td className="font-semibold text-slate-900">{a.name}<span className="block text-xs font-normal text-slate-400">{a.id}{a.campaignId ? ` · ${a.campaignId}` : ""}{a.createdAt ? ` · ${fmtDate(a.createdAt.slice(0, 10))}` : ""}</span></Td>
                         <Td className="text-xs">{a.category}</Td>
-                        <Td className="text-xs">{a.channel}{a.activityType ? ` · ${a.activityType}` : ""}</Td>
+                        <Td className="text-xs">{(a.channels ?? []).map((c) => <span key={c.channel} className="block">{c.channel}: {c.types.join(", ") || "—"} · <Money value={c.cost} /></span>)}</Td>
                         <Td><Money value={a.cost} /> <Badge tone={a.cost === 0 ? "emerald" : "amber"}>{a.cost === 0 ? "Organik" : "Berbayar"}</Badge></Td>
                         <Td>{r.leadsNew}</Td><Td>{r.leadsExisting}</Td>
                         <Td>{r.won} · <Money value={r.wonValue} /></Td>

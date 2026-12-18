@@ -9,6 +9,10 @@ export type ChannelReport = {
   channel: string;
   activity: string;
   budget: number;
+  /** Biaya nyata dari aktivitas yang menempel campaign, per channel. */
+  spentActivity: number;
+  /** Biaya manual lama sebelum biaya satu pintu di aktivitas — tidak hilang. */
+  spentLegacy: number;
   spent: number;
   remaining: number;
   targetLead: number;
@@ -22,41 +26,53 @@ export type ChannelReport = {
   active: boolean;
 };
 
-/** Rapot per channel campaign; lead channel belum dicatat tetap tampil. */
+/**
+ * Rapot per channel campaign: rencana (anggaran + target lead dari
+ * Perencanaan opsional) vs realisasi (biaya aktivitas menempel per
+ * channel + lead masuk Channel Asal). Channel yang jalan tanpa rencana
+ * tetap tampil. Biaya manual lama tampil terpisah, tidak hilang.
+ */
 export function campaignChannelReport(
   campaign: Campaign,
   channels: CampaignChannel[],
   leads: Lead[],
+  activities: MarketingActivity[] = [],
 ): { rows: ChannelReport[]; total: ChannelReport } {
   const mine = countedLeads(leads).filter((l) => l.campaignId === campaign.id);
   const recorded = channels.filter((c) => c.campaignId === campaign.id);
-  const names = new Set<string>([...recorded.map((c) => c.channel), ...mine.map((l) => l.source)]);
+  const myActivities = activities.filter((a) => a.campaignId === campaign.id);
+  const activityChannels = myActivities.flatMap((a) => a.channels ?? [{ channel: a.channel, types: a.activityType ? [a.activityType] : [], cost: a.cost }]);
+  const names = new Set<string>([...recorded.map((c) => c.channel), ...mine.map((l) => l.source), ...activityChannels.map((c) => c.channel)]);
   const rows: ChannelReport[] = [...names].map((channel) => {
     const rec = recorded.find((c) => c.channel === channel);
     const inChannel = mine.filter((l) => l.source === channel);
     const wonLeads = inChannel.filter((l) => l.stage === "menang");
-    const spent = rec?.spent ?? 0;
+    const spentActivity = activityChannels.filter((c) => c.channel === channel).reduce((sum, c) => sum + c.cost, 0);
+    const spentLegacy = rec?.spent ?? 0;
+    const spent = spentActivity + spentLegacy;
+    const types = [...new Set(activityChannels.filter((c) => c.channel === channel).flatMap((c) => c.types))];
     return {
       channel,
-      activity: rec?.activity ?? "",
+      activity: [rec?.activity, types.join(", ")].filter(Boolean).join(" · "),
       budget: rec?.budget ?? 0,
-      spent,
+      spentActivity, spentLegacy, spent,
       remaining: (rec?.budget ?? 0) - spent,
       targetLead: rec?.targetLead ?? 0,
       leadsIn: inChannel.length,
       leadsNew: inChannel.filter((l) => l.category !== "eksisting").length,
       leadsExisting: inChannel.filter((l) => l.category === "eksisting").length,
       won: wonLeads.length,
-      wonValue: wonLeads.reduce((s, l) => s + l.value, 0),
-      costPerLead: rec && inChannel.length > 0 ? Math.round(spent / inChannel.length) : null,
+      wonValue: wonLeads.reduce((sum, l) => sum + l.value, 0),
+      costPerLead: inChannel.length > 0 ? Math.round(spent / inChannel.length) : null,
       recorded: Boolean(rec),
       active: rec?.active ?? true,
     };
   }).sort((a, b) => a.channel.localeCompare(b.channel, "id"));
-  const sum = (f: (r: ChannelReport) => number) => rows.reduce((s, r) => s + f(r), 0);
+  const sum = (f: (r: ChannelReport) => number) => rows.reduce((acc, r) => acc + f(r), 0);
   const total: ChannelReport = {
     channel: "Total campaign", activity: "",
-    budget: sum((r) => r.budget), spent: sum((r) => r.spent), remaining: sum((r) => r.remaining),
+    budget: sum((r) => r.budget), spentActivity: sum((r) => r.spentActivity), spentLegacy: sum((r) => r.spentLegacy),
+    spent: sum((r) => r.spent), remaining: sum((r) => r.remaining),
     targetLead: sum((r) => r.targetLead), leadsIn: sum((r) => r.leadsIn),
     leadsNew: sum((r) => r.leadsNew), leadsExisting: sum((r) => r.leadsExisting),
     won: sum((r) => r.won), wonValue: sum((r) => r.wonValue),

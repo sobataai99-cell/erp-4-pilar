@@ -87,26 +87,50 @@ function SortTh({ label, k, sort, dir, href }: { label: string; k: LeadSortKey; 
   );
 }
 
-/** Info kontak di bawah nama — BISA DIKLIK (aturan pemilik 2026-12-11):
- * nomor HP → tautan WhatsApp, email → mailto:, username IG/FB/TikTok →
- * tautan profil; nama akun marketplace + nomor rumah/kantor tampil sebagai
- * teks (tidak ada tautan baku). Tidak ada kolom Kontak sendiri. */
+/** Logo kecil channel kontak (tanpa tulisan nama platform). */
+function ContactIcon({ source, isPhone }: { source: string; isPhone: boolean }) {
+  const common = "inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-black text-white";
+  if (isPhone) return <span className={`${common} bg-emerald-600`} aria-hidden="true">☎</span>;
+  switch (source) {
+    case "Instagram": return <span className={`${common} bg-gradient-to-tr from-amber-500 via-pink-600 to-purple-600`} aria-hidden="true">◎</span>;
+    case "Facebook": return <span className={`${common} bg-blue-700`} aria-hidden="true">f</span>;
+    case "TikTok": return <span className={`${common} bg-slate-900`} aria-hidden="true">♪</span>;
+    case "Shopee": return <span className={`${common} bg-orange-600`} aria-hidden="true">S</span>;
+    case "Tokopedia": return <span className={`${common} bg-emerald-600`} aria-hidden="true">T</span>;
+    case "WhatsApp": return <span className={`${common} bg-emerald-500`} aria-hidden="true">☎</span>;
+    default: return <span className={`${common} bg-slate-500`} aria-hidden="true">@</span>;
+  }
+}
+
+/**
+ * Kontak di bawah nama, compact (revisi Amir 2026-12-18): logo kecil
+ * saja di depan username/nomor WA, tanpa tulisan WhatsApp/Instagram
+ * dll, dan tanpa detail customer seperti alamat di daftar lead.
+ */
 function ContactLines({ lead }: { lead: { source: string; phone: string; contactHandle: string; email: string; address: string; customerId: string } }) {
   const buttons = contactButtons(lead);
   return (
     <>
       {buttons.length > 0 && (
-        <span className="mt-1 flex flex-wrap gap-1.5">
-          {buttons.map((b) => b.href ? (
-            <a key={b.key} href={b.href} target="_blank" rel="noopener noreferrer" className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-800 ring-1 ring-inset ring-blue-200 hover:bg-blue-100">{b.label}</a>
-          ) : (
-            <span key={b.key} className="rounded-full bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-600 ring-1 ring-inset ring-slate-200">{b.label}</span>
-          ))}
+        <span className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+          {buttons.map((b) => {
+            const isPhone = b.key === "wa" || b.key === "tel";
+            const inner = (
+              <>
+                <ContactIcon source={lead.source} isPhone={isPhone} />
+                <span className="text-[11px] font-semibold">{b.text}</span>
+              </>
+            );
+            return b.href ? (
+              <a key={b.key} href={b.href} target="_blank" rel="noopener noreferrer" title={b.label} aria-label={b.label} className="inline-flex items-center gap-1 text-blue-800 hover:underline">{inner}</a>
+            ) : (
+              <span key={b.key} title={b.label} className="inline-flex items-center gap-1 text-slate-600">{inner}</span>
+            );
+          })}
         </span>
       )}
-      {lead.address ? (<><br /><span className="font-normal text-xs text-slate-500">{lead.address}</span></>) : null}
       {lead.customerId ? (
-        <><br /><span className="mt-1 inline-block rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">Customer {lead.customerId}</span></>
+        <span className="mt-0.5 block text-[11px] font-semibold text-emerald-700">Customer {lead.customerId}</span>
       ) : null}
     </>
   );
@@ -255,15 +279,14 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
         <>
       {canEdit && (
         <Card className="mb-3">
-          <CardHeader title="Tambah Lead — wajib terhubung ke aktivitas marketing yang lagi live" />
+          <CardHeader title="Tambah Lead — asal-usul wajib jelas" />
           <LeadForm
             action={createLead}
             sources={LEAD_SOURCES}
             customers={customers.filter((c) => c.id !== "CUST-RETAIL").map((c) => ({ id: c.id, name: c.name, phone: c.phone, contactHandle: c.contactHandle }))}
-            campaigns={campaigns.filter((c) => !/dihentikan|selesai|nonaktif/i.test(c.status ?? "")).map((c) => ({ id: c.id, name: c.name }))}
             activities={activities
               .filter((a) => !a.campaignId || campaigns.some((c) => c.id === a.campaignId && !/dihentikan|selesai|nonaktif/i.test(c.status ?? "")))
-              .map((a) => ({ id: a.id, name: a.name, campaignId: a.campaignId, channel: a.channel }))}
+              .map((a) => ({ id: a.id, name: a.name, campaignId: a.campaignId, campaignName: campaignById.get(a.campaignId)?.name ?? "", channel: a.channel }))}
             salesOptions={salesOptions}
             defaultSales={defaultSales || NO_SALES_VALUE}
             productOptions={products.map((x) => ({ id: x.id, label: x.name, hint: rp(x.salePrice) }))}
@@ -374,19 +397,18 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
           </div>
         </form>
         <TableWrap>
-          <table className="w-full min-w-[1080px] border-collapse">
+          <table className="w-full min-w-[980px] border-collapse">
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50/60">
                 <SortTh label="ID" k="id" sort={sort} dir={dir} href={sortHref("id")} />
                 <SortTh label="Nama" k="nama" sort={sort} dir={dir} href={sortHref("nama")} />
                 <SortTh label="Tanggal" k="tanggal" sort={sort} dir={dir} href={sortHref("tanggal")} />
                 <SortTh label="Channel Asal" k="sumber" sort={sort} dir={dir} href={sortHref("sumber")} />
-                <SortTh label="Tahap" k="tahap" sort={sort} dir={dir} href={sortHref("tahap")} />
                 <SortTh label="Nilai" k="nilai" sort={sort} dir={dir} href={sortHref("nilai")} />
                 <Th>Sales</Th>
                 <Th>Campaign / Referral</Th>
                 <Th>Catatan</Th>
-                {canEdit && <Th>Aksi</Th>}
+                <Th>Tahap / Aksi</Th>
               </tr>
             </thead>
             <tbody>
@@ -395,7 +417,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                   <Td className="font-mono text-xs">{l.id}</Td>
                   <Td className="font-semibold text-slate-900">
                     {l.name}{" "}
-                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${l.category === "eksisting" ? "bg-emerald-600 text-white ring-emerald-700" : "bg-blue-600 text-white ring-blue-700"}`}>{l.category === "eksisting" ? "Lead Eksisting" : "Lead New"}</span>
+                    <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ring-1 ring-inset ${l.category === "eksisting" ? "bg-orange-500 text-white ring-orange-600" : "bg-blue-600 text-white ring-blue-700"}`}>{l.category === "eksisting" ? "Exg" : "New"}</span>
                     {l.verificationStatus === "perlu_verifikasi" && <span className="ml-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">Perlu Verifikasi</span>}
                     <ContactLines lead={l} />
                     {!l.customerId && normalizePhone(l.phone) && customerByPhone.has(normalizePhone(l.phone)) && (
@@ -409,7 +431,6 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                   </Td>
                   <Td className="whitespace-nowrap">{l.createdAt ? fmtDate(dateInJakarta(l.createdAt)) : "—"}</Td>
                   <Td>{l.source}</Td>
-                  <Td><StatusBadge status={l.stage} /></Td>
                   <Td><Money value={l.value} /></Td>
                   <Td className="whitespace-nowrap text-xs">
                     {l.salesNoSales ? (
@@ -430,17 +451,16 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                     {!l.campaignId && !l.referredByCustomerId ? <span className="text-slate-400">—</span> : null}
                   </Td>
                   <Td className="max-w-[220px] text-xs leading-relaxed">{l.notes}</Td>
-                  {canEdit && (
-                    <Td>
-                      <div className="flex flex-col items-start gap-2">
-                        <StageSelect leadId={l.id} stage={l.stage} stages={LEAD_STAGES} onChangeStage={changeStage} />
-                        {!l.customerId && normalizePhone(l.phone) && customerByPhone.has(normalizePhone(l.phone)) && (
+                  <Td>
+                      <div className="flex flex-col items-start gap-1">
+                        {canEdit ? <StageSelect leadId={l.id} stage={l.stage} stages={LEAD_STAGES} onChangeStage={changeStage} /> : <StatusBadge status={l.stage} />}
+                        {canEdit && !l.customerId && normalizePhone(l.phone) && customerByPhone.has(normalizePhone(l.phone)) && (
                           <form action={attachLead}>
                             <input type="hidden" name="leadId" value={l.id} />
                             <RowButton label={`Tempel ke ${customerByPhone.get(normalizePhone(l.phone))?.id}`} tone="primary" />
                           </form>
                         )}
-                        {l.stage === "menang" && !l.customerId && (
+                        {canEdit && l.stage === "menang" && !l.customerId && (
                           <form action={convertLead}>
                             <input type="hidden" name="leadId" value={l.id} />
                             <input type="hidden" name="q" value={q} />
@@ -455,8 +475,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                           </form>
                         )}
                       </div>
-                    </Td>
-                  )}
+                  </Td>
                 </tr>
               ))}
             </tbody>

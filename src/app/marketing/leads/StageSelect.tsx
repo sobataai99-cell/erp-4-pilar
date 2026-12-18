@@ -4,8 +4,8 @@
  * Dropdown tahap lead yang LANGSUNG menyimpan saat dipilih — tanpa tombol
  * Simpan (aturan pemilik 2026-12-11). Server action `changeStage` (dari
  * halaman lead) diterima sebagai prop. Selama menyimpan, dropdown
- * dinonaktifkan dan tampil "Menyimpan…"; bila berhasil tampil
- * "Tersimpan ✓" sesaat; bila gagal, pilihan kembali ke semula dan tampil
+ * dinonaktifkan dan tampil "…"; bila berhasil tampil
+ * "✓" sesaat; bila gagal, pilihan kembali ke semula dan tampil
  * pesan gagal.
  */
 import { useEffect, useRef, useState, useTransition } from "react";
@@ -60,7 +60,7 @@ export default function StageSelect({
         value={value}
         disabled={isPending}
         onChange={(e) => handle(e.target.value)}
-        className="rounded-lg border border-slate-200 px-2 py-1.5 text-xs disabled:opacity-60"
+        className="w-28 rounded-lg border border-slate-200 px-1.5 py-1 text-xs font-semibold disabled:opacity-60"
         aria-label="Ubah tahap"
       >
         {stages.map((s) => (
@@ -69,9 +69,9 @@ export default function StageSelect({
           </option>
         ))}
       </select>
-      {status === "saving" && <span className="text-[11px] whitespace-nowrap text-slate-400">Menyimpan…</span>}
-      {status === "saved" && <span className="text-[11px] font-semibold whitespace-nowrap text-emerald-600">Tersimpan ✓</span>}
-      {status === "error" && <span className="text-[11px] font-semibold whitespace-nowrap text-rose-600">Gagal — coba lagi</span>}
+      {status === "saving" && <span className="text-[11px] whitespace-nowrap text-slate-400">…</span>}
+      {status === "saved" && <span className="text-[11px] font-semibold whitespace-nowrap text-emerald-600">✓</span>}
+      {status === "error" && <span className="text-[11px] font-semibold whitespace-nowrap text-rose-600">Gagal</span>}
     </span>
   );
 }

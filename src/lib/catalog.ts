@@ -60,6 +60,15 @@ export const ACTIVITY_CATEGORIES = [
   "Retention & Reactivation",
   "Recommendation & Advocacy",
 ] as const;
+/** Jenis campaign — wajib dipilih saat membuat campaign. */
+export const CAMPAIGN_TYPES = [
+  "Promo & Penjualan",
+  "Akuisisi Customer Baru",
+  "Reaktivasi Customer Lama",
+  "Awareness & Brand",
+  "Referral",
+  "Lainnya",
+] as const;
 export const SALES_TEAMS = [{ id: "online", label: "Online" }, { id: "offline", label: "Offline" }] as const;
 export function labelOf(list: readonly { id: string; label: string }[], id: string): string {
   return list.find((x) => x.id === id)?.label ?? id;

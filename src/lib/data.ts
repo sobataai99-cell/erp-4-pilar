@@ -58,7 +58,7 @@ export type Lead = { id: string; name: string; source: string; phone: string; co
 /** Kunci sortir daftar lead. "tanggal" = createdAt (tanggal lead dibuat). */
 export type LeadSortKey = "id" | "nama" | "sumber" | "tahap" | "nilai" | "tanggal";
 export type SortDir = "asc" | "desc";
-export type Campaign = { id: string; name: string; channel: string; budget: number; targetOmzet: number; startDate: string; endDate: string; status: string };
+export type Campaign = { id: string; name: string; campaignType?: string; channel: string; budget: number; targetOmzet: number; startDate: string; endDate: string; status: string };
 export type SalesTarget = { id: number; period: string; ownerName: string; ownerEmployeeId?: string | null; targetScope?: string; team?: string; target: number; targetNew: number; targetExisting: number };
 export type DocItem = { productId: string; productName: string; qty: number; price: number; subtotal: number };
 export type Quotation = { id: string; customerId: string; customerName: string; leadId: string; salesEmployeeId: string | null; salesNoSales: boolean; status: string; validUntil: string; total: number; notes: string; channel?: string; items: DocItem[] };
@@ -95,7 +95,8 @@ export type AuditRow = { id?: number; actor: string; actorRole?: string; menu?: 
 export type IncomeStream = { id: string; name: string; kind: string; active: boolean; sortOrder: number };
 export type StreamTarget = { id: number; period: string; streamId: string; targetNew: number; targetExisting: number };
 export type CampaignChannel = { id: number; campaignId: string; channel: string; activity: string; budget: number; spent: number; targetLead: number; active: boolean };
-export type MarketingActivity = { id: string; name: string; category: string; campaignId: string; channel: string; activityType: string; cost: number; notes: string; createdAt: string };
+export type MarketingActivityChannel = { channel: string; types: string[]; cost: number };
+export type MarketingActivity = { id: string; name: string; category: string; campaignId: string; channel: string; activityType: string; cost: number; notes: string; createdAt: string; channels: MarketingActivityChannel[] };
 export type ActivityType = { id: number; channel: string; name: string; active: boolean };
 export type LeadTouch = { id: number; leadId: string; channel: string; campaignId: string; activityId: string; note: string; createdAt: string };
 export type OtherIncome = { id: string; date: string; description: string; amount: number; streamId: string; journalEntryId: string };
@@ -826,7 +827,19 @@ export async function loadCampaignChannels(): Promise<CampaignChannel[]> {
   return [];
 }
 export async function loadMarketingActivities(): Promise<MarketingActivity[]> {
-  if (db) { try { const rows = await db.select().from(schema.marketingActivities); return rows.map(r=>({id:r.id,name:r.name,category:r.category,campaignId:r.campaignId??"",channel:r.channel,activityType:r.activityType,cost:r.cost,notes:r.notes,createdAt:r.createdAt instanceof Date?r.createdAt.toISOString():String(r.createdAt??"")})); } catch {} }
+  if (db) { try {
+    const [rows, channelRows] = await Promise.all([
+      db.select().from(schema.marketingActivities),
+      db.select().from(schema.marketingActivityChannels).catch(() => []),
+    ]);
+    return rows.map((r) => {
+      const mine = channelRows.filter((c) => c.activityId === r.id);
+      const channels: MarketingActivityChannel[] = mine.length
+        ? mine.map((c) => ({ channel: c.channel, types: c.activityTypes.split(",").map((t) => t.trim()).filter(Boolean), cost: c.cost }))
+        : [{ channel: r.channel, types: r.activityType ? [r.activityType] : [], cost: r.cost }];
+      return { id: r.id, name: r.name, category: r.category, campaignId: r.campaignId ?? "", channel: channels.map((c) => c.channel).join(", "), activityType: channels.flatMap((c) => c.types).join(", "), cost: channels.reduce((sum, c) => sum + c.cost, 0), notes: r.notes, createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : String(r.createdAt ?? ""), channels };
+    });
+  } catch {} }
   return [];
 }
 export async function loadActivityTypes(): Promise<ActivityType[]> {

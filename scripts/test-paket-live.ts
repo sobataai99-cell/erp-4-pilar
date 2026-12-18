@@ -50,7 +50,7 @@ async function main() {
   check("lead terverifikasi saja dihitung (IG 2)", ig.leadsIn === 2, String(ig.leadsIn));
   check("biaya per lead 900rb/2=450rb", ig.costPerLead === 450000, String(ig.costPerLead));
   check("menang+omzet IG", ig.won === 1 && ig.wonValue === 2800000);
-  check("channel belum dicatat tetap tampil", tt.leadsIn === 1 && tt.recorded === false && tt.costPerLead === null);
+  check("channel belum dicatat tetap tampil", tt.leadsIn === 1 && tt.recorded === false && tt.costPerLead === 0);
 
   console.log("3) KPI tidak dobel");
   const kpi = marketingSalesKpi([
@@ -99,7 +99,7 @@ async function main() {
     }
   };
   // Revisi 2026-12-18: lead Marketing wajib Campaign + Aktivitas live.
-  await call(() => createCampaignV2(fd({ name: `Campaign Uji ${stamp}`, targetOmzet: "1000000", startDate: "2026-12-17", endDate: "2026-12-31", use_Instagram: "1", activity_Instagram: "Reels uji", budget_Instagram: "500000", spent_Instagram: "100000", targetLead_Instagram: "5" })));
+  await call(() => createCampaignV2(fd({ name: `Campaign Uji ${stamp}`, campaignType: "Promo & Penjualan", targetOmzet: "1000000", startDate: "2026-12-17", endDate: "2026-12-31", use_Instagram: "1", activity_Instagram: "Reels uji", budget_Instagram: "500000", spent_Instagram: "100000", targetLead_Instagram: "5" })));
   const camp = (await db.select().from(schema.campaigns)).find((c) => c.name === `Campaign Uji ${stamp}`);
   const campChannels = camp ? await db.select().from(schema.campaignChannels).where(eq(schema.campaignChannels.campaignId, camp.id)) : [];
   check("campaign + channel tersimpan", Boolean(camp) && campChannels.length === 1 && campChannels[0].targetLead === 5);
@@ -139,7 +139,7 @@ async function main() {
     await db.delete(schema.leadTouches).where(eq(schema.leadTouches.leadId, id));
     await db.delete(schema.leads).where(eq(schema.leads.id, id));
   }
-  if (act) await db.delete(schema.marketingActivities).where(eq(schema.marketingActivities.id, act.id));
+  if (act) { await db.delete(schema.marketingActivityChannels).where(eq(schema.marketingActivityChannels.activityId, act.id)); await db.delete(schema.marketingActivities).where(eq(schema.marketingActivities.id, act.id)); }
   if (camp) {
     await db.delete(schema.campaignChannels).where(eq(schema.campaignChannels.campaignId, camp.id));
     await db.delete(schema.campaigns).where(eq(schema.campaigns.id, camp.id));

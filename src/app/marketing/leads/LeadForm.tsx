@@ -6,8 +6,7 @@ import { MasterSearch, type MasterOption } from "@/components/MasterSearch";
 import { SalesSelect, type SalesOption } from "@/components/SalesSelect";
 
 export type LeadFormCustomer = { id: string; name: string; phone: string; contactHandle: string };
-export type LeadFormCampaign = { id: string; name: string };
-export type LeadFormActivity = { id: string; name: string; campaignId: string; channel: string };
+export type LeadFormActivity = { id: string; name: string; campaignId: string; campaignName: string; channel: string };
 
 function normalizePhone(raw: string): string {
   const digits = raw.replace(/\D/g, "");
@@ -25,10 +24,11 @@ function namesSimilar(a: string, b: string): boolean {
 }
 
 /**
- * Form lead sederhana (revisi Amir 2026-12-17 malam – 18 pagi):
- * wajib Nama, nomor WA atau username salah satu, Channel Asal,
- * Campaign (Tanpa campaign pilihan eksplisit), dan Aktivitas Marketing
- * yang lagi live. Status identitas terbaca otomatis dari kontak:
+ * Form lead sederhana (revisi Amir 2026-12-18): wajib Nama, nomor WA
+ * atau username salah satu, Channel Asal, dan asal-usul lead satu
+ * dropdown — aktivitas Marketing yang lagi live (campaign terbaca
+ * dari aktivitasnya) atau Bukan aktivitas Marketing (datang
+ * sendiri/referral). Status identitas terbaca otomatis dari kontak:
  * cocok master customer = Lead Eksisting menempel ID; tidak cocok =
  * Lead New; kontak terdaftar nama beda = Lead New penanda kontak
  * bersama; nama mirip kontak tidak cocok = Perlu Verifikasi.
@@ -37,7 +37,6 @@ export function LeadForm({
   action,
   sources,
   customers,
-  campaigns,
   activities,
   salesOptions,
   defaultSales,
@@ -47,7 +46,6 @@ export function LeadForm({
   action: (formData: FormData) => Promise<void>;
   sources: readonly string[];
   customers: LeadFormCustomer[];
-  campaigns: LeadFormCampaign[];
   activities: LeadFormActivity[];
   salesOptions: SalesOption[];
   defaultSales: string;
@@ -57,7 +55,7 @@ export function LeadForm({
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [handle, setHandle] = useState("");
-  const [campaignId, setCampaignId] = useState("");
+  const [origin, setOrigin] = useState("");
 
   const identity = useMemo(() => {
     const phoneNorm = normalizePhone(phone);
@@ -81,9 +79,7 @@ export function LeadForm({
     return { kind: "new" as const, text: "Lead New — kontak belum ada di master customer." };
   }, [name, phone, handle, customers]);
 
-  const liveActivities = activities.filter((a) =>
-    campaignId === "__tanpa__" ? !a.campaignId : campaignId ? a.campaignId === campaignId : false,
-  );
+  const chosenActivity = activities.find((a) => a.id === origin);
 
   return (
     <form action={action} className="grid gap-2.5 p-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -102,19 +98,27 @@ export function LeadForm({
           {sources.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
       </Field>
-      <Field label="Campaign *">
-        <select name="campaignId" required value={campaignId} onChange={(e) => setCampaignId(e.target.value)} className={inputCls}>
-          <option value="" disabled hidden>Pilih campaign…</option>
-          <option value="__tanpa__">Tanpa campaign</option>
-          {campaigns.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.id})</option>)}
+      <Field label="Asal-usul lead *">
+        <select name="origin" required value={origin} onChange={(e) => setOrigin(e.target.value)} className={inputCls}>
+          <option value="" disabled hidden>Pilih asal-usul lead…</option>
+          {activities.map((a) => (
+            <option key={a.id} value={a.id}>{a.name} · {a.channel}{a.campaignName ? ` · Campaign: ${a.campaignName}` : ""}</option>
+          ))}
+          <option value="__bukan__">Bukan aktivitas Marketing — datang sendiri/referral</option>
         </select>
       </Field>
-      <Field label="Aktivitas Marketing yang lagi live *">
-        <select name="activityId" required defaultValue="" key={campaignId} disabled={!campaignId} className={`${inputCls} disabled:bg-slate-100 disabled:text-slate-400`}>
-          <option value="" disabled hidden>{campaignId ? "Pilih aktivitas yang lagi live…" : "Pilih campaign dulu…"}</option>
-          {liveActivities.map((a) => <option key={a.id} value={a.id}>{a.name} · {a.channel}</option>)}
-        </select>
-      </Field>
+      {activities.length === 0 && (
+        <p className="self-end text-xs text-amber-800">
+          Belum ada aktivitas Marketing yang lagi live.{" "}
+          <a href="/marketing/campaigns?tab=input" className="font-bold text-blue-800 underline">Input Aktivitas Marketing</a>{" "}
+          dulu, atau pilih Bukan aktivitas Marketing bila memang datang sendiri/referral.
+        </p>
+      )}
+      {chosenActivity && (
+        <p className="self-end text-xs text-slate-600">
+          Campaign terbaca dari aktivitas: <strong>{chosenActivity.campaignName || "Tanpa campaign (aktivitas berdiri sendiri)"}</strong>
+        </p>
+      )}
       <div
         className={`rounded-xl border border-dashed px-3 py-2 text-xs sm:col-span-2 lg:col-span-3 ${
           identity.kind === "eksisting"
