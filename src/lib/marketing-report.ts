@@ -41,7 +41,7 @@ export function campaignChannelReport(
   const mine = countedLeads(leads).filter((l) => l.campaignId === campaign.id);
   const recorded = channels.filter((c) => c.campaignId === campaign.id);
   const myActivities = activities.filter((a) => a.campaignId === campaign.id);
-  const activityChannels = myActivities.flatMap((a) => a.channels ?? [{ channel: a.channel, types: a.activityType ? [a.activityType] : [], cost: a.cost }]);
+  const activityChannels = myActivities.flatMap((a) => a.channels ?? [{ id: 0, channel: a.channel, types: a.activityType ? [a.activityType] : [], cost: a.cost, views: 0, reach: 0, interactions: 0, clicks: 0, metricsUpdatedAt: "", metricsHistory: [] }]);
   const names = new Set<string>([...recorded.map((c) => c.channel), ...mine.map((l) => l.source), ...activityChannels.map((c) => c.channel)]);
   const rows: ChannelReport[] = [...names].map((channel) => {
     const rec = recorded.find((c) => c.channel === channel);
@@ -92,6 +92,73 @@ export function activityResult(activity: MarketingActivity, leads: Lead[], touch
     extraTouches: touches.filter((t) => t.activityId === activity.id).length,
     costPerLead: mine.length > 0 ? Math.round(activity.cost / mine.length) : null,
   };
+}
+
+export type ActivityChannelEvaluation = {
+  channelId: number;
+  channel: string;
+  types: string[];
+  cost: number;
+  /** Jalur awareness (update manual dari platform). */
+  views: number; reach: number; interactions: number; clicks: number;
+  metricsUpdatedAt: string;
+  /** Jalur konversi (dari input lead, Channel Asal = channel ini). */
+  leadsIn: number; leadsNew: number; leadsExisting: number;
+  won: number; wonValue: number;
+  costPerLead: number | null;
+  /** Lead per 100 views, persen; null bila views belum di-update. */
+  viewsToLeadPct: number | null;
+  /** Biaya per 1.000 views; null bila organik / views kosong. */
+  costPer1000Views: number | null;
+};
+
+/**
+ * Evaluasi aktivitas dua jalur per channel (arahan Amir 2026-12-18):
+ * awareness/ditonton dari update manual platform, konversi dari input
+ * lead yang menempel aktivitas ini dengan Channel Asal channel tersebut.
+ * Lead aktivitas ini yang Channel Asal-nya di luar channel aktivitas
+ * dihitung terpisah (otherChannelLeads) supaya tidak hilang diam-diam.
+ */
+export function activityChannelEvaluation(activity: MarketingActivity, leads: Lead[]): {
+  rows: ActivityChannelEvaluation[];
+  total: ActivityChannelEvaluation;
+  otherChannelLeads: number;
+} {
+  const mine = countedLeads(leads).filter((l) => l.activityId === activity.id);
+  const channels = activity.channels ?? [];
+  const rows: ActivityChannelEvaluation[] = channels.map((c) => {
+    const inChannel = mine.filter((l) => l.source === c.channel);
+    const wonLeads = inChannel.filter((l) => l.stage === "menang");
+    return {
+      channelId: c.id, channel: c.channel, types: c.types, cost: c.cost,
+      views: c.views ?? 0, reach: c.reach ?? 0, interactions: c.interactions ?? 0, clicks: c.clicks ?? 0,
+      metricsUpdatedAt: c.metricsUpdatedAt ?? "",
+      leadsIn: inChannel.length,
+      leadsNew: inChannel.filter((l) => l.category !== "eksisting").length,
+      leadsExisting: inChannel.filter((l) => l.category === "eksisting").length,
+      won: wonLeads.length,
+      wonValue: wonLeads.reduce((s, l) => s + l.value, 0),
+      costPerLead: inChannel.length > 0 ? Math.round(c.cost / inChannel.length) : null,
+      viewsToLeadPct: (c.views ?? 0) > 0 ? (inChannel.length / c.views) * 100 : null,
+      costPer1000Views: c.cost > 0 && (c.views ?? 0) > 0 ? Math.round((c.cost / c.views) * 1000) : null,
+    };
+  });
+  const sum = (f: (r: ActivityChannelEvaluation) => number) => rows.reduce((acc, r) => acc + f(r), 0);
+  const totalViews = sum((r) => r.views);
+  const totalLeads = sum((r) => r.leadsIn);
+  const totalCost = sum((r) => r.cost);
+  const total: ActivityChannelEvaluation = {
+    channelId: 0, channel: "Total aktivitas", types: [], cost: totalCost,
+    views: totalViews, reach: sum((r) => r.reach), interactions: sum((r) => r.interactions), clicks: sum((r) => r.clicks),
+    metricsUpdatedAt: "",
+    leadsIn: totalLeads, leadsNew: sum((r) => r.leadsNew), leadsExisting: sum((r) => r.leadsExisting),
+    won: sum((r) => r.won), wonValue: sum((r) => r.wonValue),
+    costPerLead: totalLeads > 0 ? Math.round(totalCost / totalLeads) : null,
+    viewsToLeadPct: totalViews > 0 ? (totalLeads / totalViews) * 100 : null,
+    costPer1000Views: totalCost > 0 && totalViews > 0 ? Math.round((totalCost / totalViews) * 1000) : null,
+  };
+  const known = new Set(channels.map((c) => c.channel));
+  return { rows, total, otherChannelLeads: mine.filter((l) => !known.has(l.source)).length };
 }
 
 /** KPI Marketing vs Sales terpisah; omzet dihitung satu kali di target perusahaan. */

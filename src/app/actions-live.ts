@@ -263,6 +263,49 @@ export async function createMarketingActivity(formData: FormData): Promise<boole
   return true;
 }
 
+/**
+ * Update angka awareness per channel aktivitas (jalur ditonton):
+ * views/jangkauan/interaksi/klik dicatat manual dari platform selama
+ * API belum terhubung. Tiap update jadi baris riwayat bertanggal;
+ * angka terbaru yang tampil di dashboard. Konversi lead TIDAK diinput
+ * di sini — tetap satu sumber dari input lead.
+ * Mengembalikan true hanya bila tersimpan (form reset sesudahnya).
+ */
+export async function updateActivityChannelMetrics(formData: FormData): Promise<boolean> {
+  if (!db) return false;
+  const activityChannelId = num(formData.get("activityChannelId"));
+  if (!activityChannelId) return false;
+  const [channelRow] = await db.select().from(schema.marketingActivityChannels)
+    .where(eq(schema.marketingActivityChannels.id, activityChannelId));
+  if (!channelRow) return false;
+  const views = Math.max(0, num(formData.get("views")));
+  const reach = Math.max(0, num(formData.get("reach")));
+  const interactions = Math.max(0, num(formData.get("interactions")));
+  const clicks = Math.max(0, num(formData.get("clicks")));
+  const note = str(formData.get("note"));
+  if (views + reach + interactions + clicks === 0 && !note) return false;
+  const recordedDate = /^\d{4}-\d{2}-\d{2}$/.test(str(formData.get("recordedDate")))
+    ? str(formData.get("recordedDate")) : todayStr();
+  const previous = (await db.select().from(schema.marketingActivityChannelMetrics)
+    .where(eq(schema.marketingActivityChannelMetrics.activityChannelId, activityChannelId)))
+    .sort((a, b) => a.id - b.id).at(-1);
+  await db.insert(schema.marketingActivityChannelMetrics).values({
+    companyId: 1, activityChannelId, activityId: channelRow.activityId,
+    channel: channelRow.channel, views, reach, interactions, clicks, note, recordedDate,
+  });
+  const fmt = (v: { views: number; reach: number; interactions: number; clicks: number }) =>
+    `views ${v.views}, jangkauan ${v.reach}, interaksi ${v.interactions}, klik ${v.clicks}`;
+  await audit(
+    `Update awareness aktivitas ${channelRow.activityId}/${channelRow.channel}`,
+    `${fmt({ views, reach, interactions, clicks })} per ${recordedDate}${note ? ` — ${note}` : ""}`,
+    "Marketing", channelRow.activityId,
+    previous ? fmt(previous) : "belum ada update",
+    fmt({ views, reach, interactions, clicks }),
+  );
+  reval("/marketing/campaigns");
+  return true;
+}
+
 export async function saveActivityType(formData: FormData): Promise<void> {
   if (!db) return;
   const channel = str(formData.get("channel"));

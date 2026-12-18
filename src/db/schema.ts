@@ -1325,6 +1325,29 @@ export const marketingActivityChannels = pgTable("marketing_activity_channels", 
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (t) => [unique("marketing_activity_channels_company_activity_channel_unique").on(t.companyId, t.activityId, t.channel)]);
 
+/**
+ * Update angka awareness per channel aktivitas (jalur ditonton/terjangkau):
+ * riwayat update manual dari platform selama API belum terhubung.
+ * Angka terbaru = baris terakhir; konversi lead tetap dari input lead.
+ */
+export const marketingActivityChannelMetrics = pgTable("marketing_activity_channel_metrics", {
+  id: serial("id").primaryKey(),
+  companyId: integer("company_id").notNull().references(() => companies.id),
+  activityChannelId: integer("activity_channel_id").notNull().references(() => marketingActivityChannels.id),
+  activityId: text("activity_id").notNull().references(() => marketingActivities.id),
+  channel: text("channel").notNull(),
+  /** Ditonton/dilihat (views Story WA, Reels, TikTok, live, produk). */
+  views: integer("views").notNull().default(0),
+  /** Jangkauan orang unik bila platform menyediakannya. */
+  reach: integer("reach").notNull().default(0),
+  /** Interaksi: suka, komentar, balas story, chat masuk dari konten. */
+  interactions: integer("interactions").notNull().default(0),
+  clicks: integer("clicks").notNull().default(0),
+  note: text("note").notNull().default(""),
+  recordedDate: text("recorded_date").notNull().default(""),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 export const marketingLeadTargets = pgTable("marketing_lead_targets", {
   id: serial("id").primaryKey(),
   companyId: integer("company_id").notNull().references(() => companies.id),

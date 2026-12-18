@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { connection } from "next/server";
 import Link from "next/link";
 import {
@@ -8,9 +9,9 @@ import { hasDb } from "@/db";
 import { canManage } from "@/lib/rbac";
 import { ACTIVITY_CATEGORIES, CAMPAIGN_TYPES, CHANNELS } from "@/lib/catalog";
 import {
-  createCampaignV2, createMarketingActivity, setCampaignStatus, updateCampaignChannel,
+  createCampaignV2, createMarketingActivity, setCampaignStatus, updateActivityChannelMetrics, updateCampaignChannel,
 } from "@/app/actions-live";
-import { activityResult, campaignChannelReport } from "@/lib/marketing-report";
+import { activityChannelEvaluation, campaignChannelReport } from "@/lib/marketing-report";
 import { Card, CardHeader, PageHeader, Stat, TableWrap, Th, Td, Money, Empty, Field, inputCls, SubmitButton, NoDbNote, RowButton, Badge } from "@/components/ui";
 import { CampaignChannelPicker, ActivityMultiChannelFields } from "./CampaignForms";
 import { ResetForm } from "@/components/ResetForm";
@@ -32,6 +33,27 @@ const ACTIVITY_PLACEHOLDER: Record<string, string> = {
 
 function pct(part: number, whole: number): string {
   return whole > 0 ? `${Math.round((part / whole) * 100)}%` : "—";
+}
+
+/** Label views menyesuaikan cara main channel-nya, bahasa awam. */
+const VIEWS_LABEL: Record<string, string> = {
+  WhatsApp: "Dilihat (views Status WA)",
+  Instagram: "Ditonton (Reels/Stories)",
+  Facebook: "Ditonton / dilihat",
+  TikTok: "Ditonton",
+  Shopee: "Dilihat (produk/live)",
+  Tokopedia: "Dilihat (produk/live)",
+  "Google Maps": "Dilihat di peta",
+  "Offline/Toko": "Pengunjung / terjangkau",
+  Pameran: "Pengunjung booth",
+  "Walk-in": "Pengunjung",
+  Referral: "Terjangkau",
+  Lainnya: "Ditonton / dilihat",
+};
+
+function pctText(value: number | null): string {
+  if (value === null) return "—";
+  return `${value.toLocaleString("id-ID", { maximumFractionDigits: 2 })}%`;
 }
 
 const TABS = [
@@ -253,49 +275,110 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
         </>
       )}
 
-      {tab === "aktivitas" && (
+      {tab === "aktivitas" && (() => {
+        const evals = [...activities]
+          .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""))
+          .map((a) => ({ activity: a, ...activityChannelEvaluation(a, leads) }));
+        const totalViews = evals.reduce((s, e) => s + e.total.views, 0);
+        const totalLeads = evals.reduce((s, e) => s + e.total.leadsIn, 0);
+        return (
         <>
           <div className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-5">
-            <Stat label="Total aktivitas" value={String(activities.length)} variant="purple" />
+            <Stat label="Total aktivitas" value={String(activities.length)} sub={`organik ${activities.filter((a) => a.cost === 0).length} · berbayar ${activities.filter((a) => a.cost > 0).length}`} variant="purple" />
+            <Stat label="Total ditonton / views" value={totalViews.toLocaleString("id-ID")} sub="jalur awareness, update manual platform" variant="cyan" />
             <Stat label="Total biaya" value={String(activities.reduce((s, a) => s + a.cost, 0).toLocaleString("id-ID"))} variant="orange" />
-            <Stat label="Organik" value={String(activities.filter((a) => a.cost === 0).length)} variant="green" />
-            <Stat label="Berbayar" value={String(activities.filter((a) => a.cost > 0).length)} variant="red" />
             <Stat
               label="Lead dari aktivitas"
               value={String(leads.filter((l) => l.activityId && l.verificationStatus !== "perlu_verifikasi").length)}
-              sub={`New ${leads.filter((l) => l.activityId && l.category !== "eksisting").length} · Eksisting ${leads.filter((l) => l.activityId && l.category === "eksisting").length}`}
+              sub={`New ${leads.filter((l) => l.activityId && l.category !== "eksisting" && l.verificationStatus !== "perlu_verifikasi").length} · Eksisting ${leads.filter((l) => l.activityId && l.category === "eksisting" && l.verificationStatus !== "perlu_verifikasi").length}`}
               variant="blue"
             />
+            <Stat label="Konversi views → lead" value={pctText(totalViews > 0 ? (totalLeads / totalViews) * 100 : null)} sub="lead channel aktivitas ÷ views" variant="green" />
           </div>
           <Card>
-            <CardHeader title="Dashboard Aktivitas Marketing" sub="Hasil terbaca dari lead yang menempel aktivitas ini." />
+            <CardHeader title="Dashboard Aktivitas Marketing — dua jalur per channel" sub="Awareness/ditonton di-update manual dari platform (API belum terhubung); konversi terbaca dari input lead yang menempel aktivitas ini." />
             <TableWrap>
-              <table className="w-full min-w-[860px] border-collapse">
+              <table className="w-full min-w-[980px] border-collapse">
                 <thead><tr className="border-b border-slate-200 bg-slate-100">
-                  <Th>Aktivitas</Th><Th>Kategori Tujuan</Th><Th>Channel / Jenis</Th><Th>Biaya</Th><Th>Lead New</Th><Th>Lead Eksisting</Th><Th>Menang</Th><Th>Biaya per lead</Th>
+                  <Th>Aktivitas / Channel</Th><Th>Jalur awareness — ditonton</Th><Th>Jalur konversi — lead</Th><Th>Menang + omzet</Th><Th>Insight</Th><Th>Update awareness</Th>
                 </tr></thead>
                 <tbody>
-                  {[...activities].sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? "")).map((a) => {
-                    const r = activityResult(a, leads, touches);
-                    return (
-                      <tr key={a.id} className="border-b border-slate-100 last:border-0">
-                        <Td className="font-semibold text-slate-900">{a.name}<span className="block text-xs font-normal text-slate-400">{a.id}{a.campaignId ? ` · ${a.campaignId}` : ""}{a.createdAt ? ` · ${fmtDate(a.createdAt.slice(0, 10))}` : ""}</span></Td>
-                        <Td className="text-xs">{a.category}</Td>
-                        <Td className="text-xs">{(a.channels ?? []).map((c) => <span key={c.channel} className="block">{c.channel}: {c.types.join(", ") || "—"} · <Money value={c.cost} /></span>)}</Td>
-                        <Td><Money value={a.cost} /> <Badge tone={a.cost === 0 ? "emerald" : "amber"}>{a.cost === 0 ? "Organik" : "Berbayar"}</Badge></Td>
-                        <Td>{r.leadsNew}</Td><Td>{r.leadsExisting}</Td>
-                        <Td>{r.won} · <Money value={r.wonValue} /></Td>
-                        <Td>{r.costPerLead === null ? "—" : <Money value={r.costPerLead} />}</Td>
+                  {evals.map(({ activity: a, rows, total, otherChannelLeads }) => (
+                    <Fragment key={a.id}>
+                      {rows.map((r, i) => {
+                        const channelRow = (a.channels ?? []).find((c) => c.channel === r.channel);
+                        return (
+                          <tr key={`${a.id}-${r.channel}`} className="border-b border-slate-100">
+                            <Td className="font-semibold text-slate-900">
+                              {i === 0 ? <>{a.name}<span className="block text-xs font-normal text-slate-400">{a.id}{a.campaignId ? ` · ${a.campaignId}` : ""}{a.createdAt ? ` · ${fmtDate(a.createdAt.slice(0, 10))}` : ""} · {a.category}</span></> : null}
+                              <span className="mt-0.5 block text-xs font-bold text-blue-800">{r.channel}: {r.types.join(", ") || "—"}</span>
+                              <span className="block text-xs font-normal text-slate-500">biaya <Money value={r.cost} /> <Badge tone={r.cost === 0 ? "emerald" : "amber"}>{r.cost === 0 ? "Organik" : "Berbayar"}</Badge></span>
+                            </Td>
+                            <Td className="text-xs">
+                              <span className="block text-sm font-bold text-slate-900">{r.views.toLocaleString("id-ID")} views</span>
+                              jangkauan {r.reach.toLocaleString("id-ID")} · interaksi {r.interactions.toLocaleString("id-ID")} · klik {r.clicks.toLocaleString("id-ID")}
+                              <span className="block text-slate-400">{r.metricsUpdatedAt ? `update ${fmtDate(r.metricsUpdatedAt)}` : "belum di-update"}</span>
+                            </Td>
+                            <Td className="text-xs">
+                              <span className="block text-sm font-bold text-slate-900">{r.leadsIn} lead</span>
+                              New {r.leadsNew} · Eksisting {r.leadsExisting}
+                            </Td>
+                            <Td className="text-xs">{r.won} · <Money value={r.wonValue} /></Td>
+                            <Td className="text-xs">
+                              konversi views→lead <b>{pctText(r.viewsToLeadPct)}</b>
+                              <span className="block">biaya per lead {r.costPerLead === null ? "—" : <Money value={r.costPerLead} />}</span>
+                              <span className="block">biaya per 1.000 views {r.costPer1000Views === null ? "—" : <Money value={r.costPer1000Views} />}</span>
+                            </Td>
+                            <Td>
+                              {canEdit && r.channelId > 0 ? (
+                                <details>
+                                  <summary className="cursor-pointer text-xs font-bold text-blue-800">Update {r.channel}</summary>
+                                  <ResetForm action={updateActivityChannelMetrics} className="mt-2 grid w-64 gap-1.5">
+                                    <input type="hidden" name="activityChannelId" value={r.channelId} />
+                                    <label className="text-[11px] font-semibold text-slate-600">{VIEWS_LABEL[r.channel] ?? "Ditonton / dilihat"}
+                                      <input name="views" type="number" min="0" className={inputCls} placeholder={String(r.views)} /></label>
+                                    <label className="text-[11px] font-semibold text-slate-600">Jangkauan (orang)
+                                      <input name="reach" type="number" min="0" className={inputCls} placeholder={String(r.reach)} /></label>
+                                    <label className="text-[11px] font-semibold text-slate-600">Interaksi (suka/komentar/chat)
+                                      <input name="interactions" type="number" min="0" className={inputCls} placeholder={String(r.interactions)} /></label>
+                                    <label className="text-[11px] font-semibold text-slate-600">Klik
+                                      <input name="clicks" type="number" min="0" className={inputCls} placeholder={String(r.clicks)} /></label>
+                                    <label className="text-[11px] font-semibold text-slate-600">Tanggal update
+                                      <input name="recordedDate" type="date" className={inputCls} /></label>
+                                    <input name="note" className={inputCls} placeholder="Catatan (boleh kosong)" aria-label="Catatan update" />
+                                    <RowButton label="Simpan update" />
+                                  </ResetForm>
+                                  {(channelRow?.metricsHistory ?? []).length > 0 && (
+                                    <ul className="mt-2 space-y-0.5 text-[11px] text-slate-500">
+                                      {[...(channelRow?.metricsHistory ?? [])].reverse().slice(0, 5).map((h) => (
+                                        <li key={h.id}>{fmtDate(h.recordedDate || h.createdAt.slice(0, 10))}: views {h.views.toLocaleString("id-ID")}, jangkauan {h.reach.toLocaleString("id-ID")}, interaksi {h.interactions.toLocaleString("id-ID")}, klik {h.clicks.toLocaleString("id-ID")}{h.note ? ` — ${h.note}` : ""}</li>
+                                      ))}
+                                    </ul>
+                                  )}
+                                </details>
+                              ) : <span className="text-xs text-slate-400">—</span>}
+                            </Td>
+                          </tr>
+                        );
+                      })}
+                      <tr key={`${a.id}-total`} className="border-b-2 border-slate-300 bg-slate-100 font-semibold">
+                        <Td className="text-xs">Total {a.name}{otherChannelLeads > 0 ? <span className="block font-normal text-amber-700">+{otherChannelLeads} lead Channel Asal di luar channel aktivitas ini</span> : null}</Td>
+                        <Td className="text-xs">{total.views.toLocaleString("id-ID")} views · jangkauan {total.reach.toLocaleString("id-ID")}</Td>
+                        <Td className="text-xs">{total.leadsIn} lead · New {total.leadsNew} · Eksisting {total.leadsExisting}</Td>
+                        <Td className="text-xs">{total.won} · <Money value={total.wonValue} /></Td>
+                        <Td className="text-xs">konversi {pctText(total.viewsToLeadPct)} · biaya/lead {total.costPerLead === null ? "—" : <Money value={total.costPerLead} />}</Td>
+                        <Td className="text-xs text-slate-400">biaya <Money value={total.cost} /></Td>
                       </tr>
-                    );
-                  })}
+                    </Fragment>
+                  ))}
                 </tbody>
               </table>
               {activities.length === 0 && <Empty text="Belum ada aktivitas marketing tercatat." />}
             </TableWrap>
           </Card>
         </>
-      )}
+        );
+      })()}
     </div>
   );
 }
