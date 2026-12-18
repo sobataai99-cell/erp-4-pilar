@@ -14,7 +14,7 @@ import {
 import { loadActivityAwareness } from "@/lib/awareness";
 import { activityHierarchicalReport, campaignChannelReport } from "@/lib/marketing-report";
 import { ActivityCardList } from "./ActivityCardList";
-import { Card, CardHeader, PageHeader, Stat, TableWrap, Th, Td, Money, Empty, Field, inputCls, SubmitButton, NoDbNote, RowButton, Badge } from "@/components/ui";
+import { Card, CardHeader, PageHeader, Stat, Empty, Field, inputCls, SubmitButton, NoDbNote, RowButton, Badge } from "@/components/ui";
 import { CampaignChannelPicker, ActivityMultiChannelFields } from "./CampaignForms";
 import { ResetForm } from "@/components/ResetForm";
 
@@ -199,35 +199,117 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                   <Stat label="Lead masuk" value={`${total.leadsIn} (${pct(total.leadsIn, total.targetLead)})`} sub={`target ${total.targetLead} · New ${total.leadsNew} · Eksisting ${total.leadsExisting}`} variant="cyan" />
                   <Stat label="Menang + omzet" value={`${total.won} · ${total.wonValue.toLocaleString("id-ID")}`} sub={total.costPerLead === null ? "biaya per lead —" : `biaya per lead ${total.costPerLead.toLocaleString("id-ID")}`} variant="green" />
                 </div>
-                <TableWrap>
-                  <table className="w-full min-w-[900px] border-collapse">
-                    <thead><tr className="border-b border-slate-200 bg-slate-100">
-                      <Th>Channel</Th><Th>Aktivitas</Th><Th>Anggaran rencana</Th><Th>Biaya terpakai (aktivitas)</Th><Th>Sisa</Th>
-                      <Th>Target lead rencana vs Masuk</Th><Th>Lead masuk</Th><Th>Menang + omzet</Th><Th>Biaya per lead</Th>
-                    </tr></thead>
-                    <tbody>
-                      {rows.map((r) => (
-                        <tr key={r.channel} className="border-b border-slate-100 last:border-0">
-                          <Td className="font-semibold text-slate-900">{r.channel}{!r.active ? " (dihentikan)" : ""}{!r.recorded ? <span className="block text-xs font-normal text-amber-700">jalan tanpa rencana</span> : null}</Td>
-                          <Td className="text-xs">{r.activity || "—"}</Td>
-                          <Td><Money value={r.budget} /></Td>
-                          <Td><Money value={r.spent} />{r.spentLegacy > 0 ? <span className="block text-xs text-slate-500">termasuk biaya tercatat sebelumnya <Money value={r.spentLegacy} /></span> : null}</Td>
-                          <Td><Money value={r.remaining} /></Td>
-                          <Td>{r.targetLead} vs {r.leadsIn} ({pct(r.leadsIn, r.targetLead)}){r.targetLead > r.leadsIn ? <span className="block text-xs text-slate-500">kurang {r.targetLead - r.leadsIn}</span> : null}</Td>
-                          <Td>{r.leadsIn}<span className="block text-xs text-slate-500">New {r.leadsNew} · Eksisting {r.leadsExisting}</span></Td>
-                          <Td>{r.won} · <Money value={r.wonValue} /></Td>
-                          <Td>{r.costPerLead === null ? "—" : <><Money value={r.costPerLead} /><span className="block text-xs text-slate-500">{r.spent.toLocaleString("id-ID")} ÷ {r.leadsIn} lead</span></>}</Td>
-                        </tr>
-                      ))}
-                      <tr className="bg-slate-100 font-semibold">
-                        <Td>Total campaign</Td><Td>—</Td><Td><Money value={total.budget} /></Td><Td><Money value={total.spent} /></Td><Td><Money value={total.remaining} /></Td>
-                        <Td>{total.targetLead} vs {total.leadsIn} ({pct(total.leadsIn, total.targetLead)})</Td>
-                        <Td>{total.leadsIn}</Td><Td>{total.won} · <Money value={total.wonValue} /></Td>
-                        <Td>{total.costPerLead === null ? "—" : <Money value={total.costPerLead} />}</Td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </TableWrap>
+                <div className="px-3 pb-3">
+                  {rows.length === 0 ? (
+                    <Empty text="Belum ada channel pada campaign ini." />
+                  ) : (
+                    <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                      {rows.map((r) => {
+                        const channelActs = activities
+                          .filter((a) => a.campaignId === campaign.id)
+                          .map((a) => activityHierarchicalReport(a, leads, awarenessRows))
+                          .filter((rep) => rep.channels.some((c) => c.channel === r.channel));
+
+                        return (
+                          <div key={r.channel} className="flex flex-col rounded-xl border border-slate-300 bg-white shadow-xs">
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-t-xl border-b border-slate-200 bg-slate-100/90 px-3 py-2">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="text-sm font-bold text-blue-900">{r.channel}</span>
+                                {!r.active && <Badge tone="rose">Dihentikan</Badge>}
+                                {!r.recorded && <Badge tone="amber">Jalan tanpa rencana</Badge>}
+                              </div>
+                              <span className="text-xs font-semibold text-slate-700">
+                                {r.targetLead} target · {r.leadsIn} masuk ({pct(r.leadsIn, r.targetLead)})
+                              </span>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-2 border-b border-slate-100 p-3 text-xs sm:grid-cols-3">
+                              <div>
+                                <span className="text-[11px] text-slate-500">Anggaran Rencana</span>
+                                <p className="font-bold text-slate-900">{rp(r.budget)}</p>
+                              </div>
+                              <div>
+                                <span className="text-[11px] text-slate-500">Biaya Terpakai</span>
+                                <p className="font-bold text-slate-900">{rp(r.spent)}</p>
+                                {r.spentLegacy > 0 && (
+                                  <p className="text-[11px] text-slate-500">incl. legacy {rp(r.spentLegacy)}</p>
+                                )}
+                              </div>
+                              <div>
+                                <span className="text-[11px] text-slate-500">Sisa Anggaran</span>
+                                <p className={`font-bold ${r.remaining < 0 ? "text-rose-700" : "text-emerald-700"}`}>
+                                  {rp(r.remaining)}
+                                </p>
+                              </div>
+                              <div>
+                                <span className="text-[11px] text-slate-500">Lead Masuk</span>
+                                <p className="font-bold text-slate-900">{r.leadsIn} lead</p>
+                                <p className="text-[11px]">
+                                  <span className="font-semibold text-blue-700">New {r.leadsNew}</span>
+                                  {" · "}
+                                  <span className="font-semibold text-emerald-700">Eks {r.leadsExisting}</span>
+                                </p>
+                              </div>
+                              <div>
+                                <span className="text-[11px] text-slate-500">Menang + Omzet</span>
+                                <p className="font-bold text-slate-900">{r.won} · {rp(r.wonValue)}</p>
+                              </div>
+                              <div>
+                                <span className="text-[11px] text-slate-500">Biaya / Lead</span>
+                                <p className="font-bold text-slate-900">
+                                  {r.costPerLead === null ? "—" : rp(r.costPerLead)}
+                                </p>
+                              </div>
+                            </div>
+
+                            {/* Card Sub-Aktivitas & Sub-Kegiatan di bawah Channel Campaign */}
+                            {channelActs.length > 0 ? (
+                              <div className="space-y-2 bg-slate-50/60 p-2.5">
+                                {channelActs.map((rep) => {
+                                  const chRep = rep.channels.find((c) => c.channel === r.channel)!;
+                                  return (
+                                    <div key={rep.activity.id} className="rounded-lg border border-slate-200 bg-white p-2">
+                                      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1">
+                                        <span className="text-xs font-bold text-slate-900">
+                                          {rep.activity.name} <span className="font-normal text-slate-400">({rep.activity.id})</span>
+                                        </span>
+                                        <span className="text-[11px] font-semibold text-slate-600">
+                                          {chRep.views.toLocaleString("id-ID")} views · {chRep.leadsTotal} lead · {rp(chRep.cost)}
+                                        </span>
+                                      </div>
+                                      <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                                        {chRep.subActivities.map((sub) => (
+                                          <div key={sub.subActivity} className="rounded-md border border-slate-200 bg-slate-50/70 px-2 py-1.5 text-[11px]">
+                                            <div className="flex items-center justify-between font-semibold text-slate-800">
+                                              <span>{sub.subActivity}</span>
+                                              <span>{sub.views.toLocaleString("id-ID")} views</span>
+                                            </div>
+                                            <div className="mt-0.5 flex items-center justify-between text-slate-600">
+                                              <span>
+                                                <span className="font-semibold text-blue-700">New {sub.leadsNew}</span>
+                                                {" · "}
+                                                <span className="font-semibold text-emerald-700">Eks {sub.leadsExisting}</span>
+                                              </span>
+                                              <span>Menang {sub.won} ({rp(sub.wonValue)})</span>
+                                            </div>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            ) : (
+                              <p className="px-3 py-2 text-[11px] text-slate-500">
+                                {r.activity ? `Rencana: ${r.activity}` : "Belum ada aktivitas marketing yang menempel channel ini."}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
                 <details className="px-3 py-2">
                   <summary className="cursor-pointer text-xs font-bold text-blue-800">History campaign ({history.length})</summary>
                   {history.length === 0 ? (
