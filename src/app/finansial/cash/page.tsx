@@ -1,18 +1,26 @@
 import { connection } from "next/server";
-import { loadCashAccounts, loadCashTx } from "@/lib/data";
+import { loadCashAccounts, loadCashTx, loadOtherIncome, todayStr } from "@/lib/data";
 import { hasDb } from "@/db";
 import { canManage } from "@/lib/rbac";
 import { createCashTransaction } from "@/app/actions";
+import { createOtherIncome } from "@/app/actions-live";
 import { Card, CardHeader, PageHeader, TableWrap, Th, Td, Money, Empty, Field, inputCls, SubmitButton, NoDbNote } from "@/components/ui";
+
+async function otherIncomeAction(formData: FormData) {
+  "use server";
+  await createOtherIncome(formData);
+}
 
 export default async function CashPage() {
   await connection();
-  const [accounts, txs, canEdit] = await Promise.all([
+  const [accounts, txs, otherIncome, canEdit] = await Promise.all([
     loadCashAccounts(),
     loadCashTx(),
+    loadOtherIncome(),
     canManage("Kas & Bank"),
   ]);
   const sorted = [...txs].reverse();
+  const sortedOther = [...otherIncome].reverse();
   return (
     <div>
       <PageHeader title="Kas & Bank" sub="Uang tunai dan rekening bank. Setiap kas masuk/keluar tercatat di sini dan membentuk jurnal otomatis." />
@@ -73,6 +81,47 @@ export default async function CashPage() {
           </form>
         </Card>
       )}
+      <Card className="mt-3">
+        <CardHeader
+          title="Pendapatan Lain-lain / Residual (Non-Penjualan)"
+          sub="Pemasukan di luar penjualan utama (mis. jual sisa potongan kayu, sewa, dll.) — di luar omzet Sales & membentuk jurnal otomatis."
+        />
+        {canEdit && (
+          <form action={otherIncomeAction} className="grid gap-3 border-b border-slate-100 p-3 sm:grid-cols-4">
+            <Field label="Keterangan pendapatan lain-lain">
+              <input name="description" required className={inputCls} placeholder="Mis. jual sisa potongan kayu" />
+            </Field>
+            <Field label="Tanggal">
+              <input name="date" type="date" defaultValue={todayStr()} className={inputCls} />
+            </Field>
+            <Field label="Jumlah (Rp)">
+              <input name="amount" type="number" min="1" required className={inputCls} placeholder="0" />
+            </Field>
+            <div className="flex items-end"><SubmitButton label="Catat + jurnal" /></div>
+          </form>
+        )}
+        <TableWrap>
+          <table className="w-full min-w-[540px] border-collapse">
+            <thead>
+              <tr className="border-b border-slate-100 bg-slate-50/60">
+                <Th>ID</Th><Th>Tanggal</Th><Th>Keterangan</Th><Th>Jumlah</Th><Th>Jurnal</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {sortedOther.slice(0, 20).map((o) => (
+                <tr key={o.id} className="border-b border-slate-100 last:border-0">
+                  <Td className="font-mono text-xs">{o.id}</Td>
+                  <Td className="text-xs">{o.date}</Td>
+                  <Td className="text-xs">{o.description}</Td>
+                  <Td><Money value={o.amount} /></Td>
+                  <Td className="font-mono text-xs text-slate-500">{o.journalEntryId || "—"}</Td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {otherIncome.length === 0 && <Empty text="Belum ada pendapatan lain-lain tercatat." />}
+        </TableWrap>
+      </Card>
     </div>
   );
 }

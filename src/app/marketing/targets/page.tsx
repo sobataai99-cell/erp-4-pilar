@@ -21,16 +21,18 @@ import { MONTHS_ID, yearPeriods } from "@/lib/periods";
 import { Card, CardHeader, PageHeader, TableWrap, Th, Td, Empty } from "@/components/ui";
 import YearTargetForm, { type YearTargetRow } from "./YearTargetForm";
 import SalesTargetForm from "./SalesTargetForm";
+import DistribusiTargetPanel from "./DistribusiTargetPanel";
 import { computeSalesReport } from "@/lib/sales-report";
 import { loadSalesOptions } from "@/lib/sales";
 
 export default async function TargetsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tahun?: string }>;
+  searchParams: Promise<{ tahun?: string; tab?: string; periode?: string; customer?: string }>;
 }) {
   await connection();
   const sp = await searchParams;
+  const tab = sp.tab === "distribusi" ? "distribusi" : "laporan";
   const today = dateInJakarta(new Date());
   const yearParam = Number(sp.tahun);
   const year = Number.isInteger(yearParam) && yearParam >= 2000 && yearParam <= 2100 ? yearParam : Number(today.slice(0, 4));
@@ -87,8 +89,35 @@ export default async function TargetsPage({
     <div>
       <PageHeader
         title="Target & Laporan Penjualan"
-        sub="Target perusahaan disusun per bulan (New + Eksisting); target per sales adalah rincian terpisah dan tidak menggandakan target perusahaan. Realisasi dari tanggal faktur + struk POS − retur selesai."
+        sub="Target perusahaan per bulan, rincian per sales, dan distribusi target per income stream & regu dalam satu pintu."
       />
+      <div className="mb-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Sub-menu Target & Laporan Penjualan">
+        <Link
+          href={`/marketing/targets?tab=laporan&tahun=${year}`}
+          role="tab"
+          aria-selected={tab === "laporan"}
+          className={`rounded-lg px-3 py-1.5 text-sm font-bold ring-1 ring-inset ${
+            tab === "laporan" ? "bg-blue-700 text-white ring-blue-800" : "bg-white text-slate-700 ring-slate-300 hover:bg-slate-50"
+          }`}
+        >
+          Target Tahunan &amp; Per Sales
+        </Link>
+        <Link
+          href="/marketing/targets?tab=distribusi"
+          role="tab"
+          aria-selected={tab === "distribusi"}
+          className={`rounded-lg px-3 py-1.5 text-sm font-bold ring-1 ring-inset ${
+            tab === "distribusi" ? "bg-blue-700 text-white ring-blue-800" : "bg-white text-slate-700 ring-slate-300 hover:bg-slate-50"
+          }`}
+        >
+          Distribusi Target (Stream &amp; Regu)
+        </Link>
+      </div>
+
+      {tab === "distribusi" ? (
+        <DistribusiTargetPanel periode={sp.periode} customer={sp.customer} />
+      ) : (
+      <>
       {canEdit ? (
         <YearTargetForm key={year} year={year} rows={gridRows} />
       ) : (
@@ -189,12 +218,14 @@ export default async function TargetsPage({
         )}
       </Card>
       <p className="mt-3 text-xs leading-relaxed text-slate-500">
-        Kekurangan bulan lalu tercatat sebagai hutang target di{" "}
-        <Link href="/sales/distribusi-target" className="font-semibold text-blue-800 hover:underline">
-          Distribusi Target Omzet
+        Kekurangan bulan lalu tercatat sebagai hutang target di tab{" "}
+        <Link href="/marketing/targets?tab=distribusi" className="font-semibold text-blue-800 hover:underline">
+          Distribusi Target (Stream &amp; Regu)
         </Link>
         . Bulan yang sudah ditutup di Finansial → Tutup Buku tidak menerima transaksi bertanggal bulan itu lagi.
       </p>
+      </>
+      )}
     </div>
   );
 }

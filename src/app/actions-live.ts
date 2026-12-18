@@ -132,7 +132,7 @@ export async function createOtherIncome(formData: FormData): Promise<{ ok: boole
   if (!posted.ok) return { ok: false, message: posted.error ?? "Jurnal gagal." };
   await db.insert(schema.otherIncomeTransactions).values({ id, companyId: 1, date, description, amount, streamId: "STR-RESIDUAL", journalEntryId: journalId });
   await audit(`Pendapatan lain-lain ${id} dicatat`, `${description} — ${amount.toLocaleString("id-ID")} (di luar kantong New/Eksisting)`, "Finansial", id, "", String(amount));
-  reval("/sales/distribusi-target", "/finansial/journals", "/finansial/cash");
+  reval("/finansial/cash", "/finansial/journals", "/marketing/targets");
   return { ok: true, message: `Pendapatan lain-lain ${id} tercatat dan terjurnal ${journalId}.` };
 }
 

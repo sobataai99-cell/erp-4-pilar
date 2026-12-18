@@ -35,7 +35,7 @@ export default async function SidebarLoader() {
   // navigasi. Baris modul di database + matriks hak akses dibiarkan apa
   // adanya supaya tidak merusak RBAC.
   const modules = visible
-    .filter((m) => m.name !== "Pipeline Penjualan" && !inactiveMenus.has(m.pillar))
+    .filter((m) => m.name !== "Pipeline Penjualan" && m.name !== "Distribusi Target Omzet" && !inactiveMenus.has(m.pillar))
     .map((m) => ({
       pillar: m.pillar,
       name: m.name,
