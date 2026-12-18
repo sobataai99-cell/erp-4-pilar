@@ -949,3 +949,31 @@ yang sama).
   `test-marketing-logic` 16/16, `test-marketing-logic-http` 13/13
   (server uji lokal port 3105, sudah dimatikan).
 - BELUM push — menunggu konfirmasi segar Amir pegang HP.
+
+## Evaluasi aktivitas Marketing dua jalur (arahan Amir 2026-12-18 10:05)
+
+- Logic sama dengan campaign: tiap channel aktivitas dievaluasi sendiri
+  dua jalur berdampingan — awareness/ditonton (views/jangkauan/
+  interaksi/klik, update manual dari platform selama API belum
+  terhubung) dan konversi (lead New/Eksisting/menang/omzet dari input
+  lead yang menempel aktivitas + Channel Asal channel itu). Insight:
+  konversi views→lead %, biaya per lead, biaya per 1.000 views.
+  Lead Channel Asal di luar channel aktivitas tampil terpisah, tidak
+  hilang diam-diam. Tidak ada input lead kedua di aktivitas.
+- Migrasi `0014_aktivitas-dua-jalur-2026-12-18.sql` diterapkan manual
+  via HTTP driver + terverifikasi: tabel riwayat
+  `marketing_activity_channel_metrics` (update bertanggal per channel
+  aktivitas; angka terbaru tampil, riwayat terbaca di form update +
+  Audit Log). Aditif, aman untuk kode live lama.
+- UI tab Aktivitas Marketing: stat total views + konversi views→lead,
+  tabel per aktivitas/channel compact, form "Update <channel>" per
+  channel (label views sesuai cara main channel: Status WA, Reels/
+  Stories, TikTok, produk/live, peta, pengunjung), reset sesudah
+  simpan berhasil (ResetForm), gagal validasi isian dipertahankan.
+- Uji: tsc bersih, build bersih, `test-aktivitas-dua-jalur` 17/17,
+  `test-aktivitas-dua-jalur-http` 8/8 (server uji lokal port 3105,
+  sudah dimatikan), regresi `test-marketing-logic` 16/16 + HTTP 13/13,
+  `test-reset-form` 13/13. Cleanup data uji terverifikasi; target
+  Desember utuh Rp35jt = New Rp5jt + Eksisting Rp30jt.
+- BELUM push — menunggu konfirmasi segar Amir pegang HP. Head remote
+  `042a33ac` sama persis sync record 35 entri (201 path).

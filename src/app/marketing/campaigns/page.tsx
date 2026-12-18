@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { connection } from "next/server";
 import Link from "next/link";
 import {
@@ -34,6 +35,27 @@ const ACTIVITY_PLACEHOLDER: Record<string, string> = {
 
 function pct(part: number, whole: number): string {
   return whole > 0 ? `${Math.round((part / whole) * 100)}%` : "—";
+}
+
+/** Label views menyesuaikan cara main channel-nya, bahasa awam. */
+const VIEWS_LABEL: Record<string, string> = {
+  WhatsApp: "Dilihat (views Status WA)",
+  Instagram: "Ditonton (Reels/Stories)",
+  Facebook: "Ditonton / dilihat",
+  TikTok: "Ditonton",
+  Shopee: "Dilihat (produk/live)",
+  Tokopedia: "Dilihat (produk/live)",
+  "Google Maps": "Dilihat di peta",
+  "Offline/Toko": "Pengunjung / terjangkau",
+  Pameran: "Pengunjung booth",
+  "Walk-in": "Pengunjung",
+  Referral: "Terjangkau",
+  Lainnya: "Ditonton / dilihat",
+};
+
+function pctText(value: number | null): string {
+  if (value === null) return "—";
+  return `${value.toLocaleString("id-ID", { maximumFractionDigits: 2 })}%`;
 }
 
 const TABS = [
@@ -255,19 +277,25 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
         </>
       )}
 
-      {tab === "aktivitas" && (
+      {tab === "aktivitas" && (() => {
+        const evals = [...activities]
+          .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""))
+          .map((a) => ({ activity: a, ...activityChannelEvaluation(a, leads) }));
+        const totalViews = evals.reduce((s, e) => s + e.total.views, 0);
+        const totalLeads = evals.reduce((s, e) => s + e.total.leadsIn, 0);
+        return (
         <>
           <div className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-5">
-            <Stat label="Total aktivitas" value={String(activities.length)} variant="purple" />
+            <Stat label="Total aktivitas" value={String(activities.length)} sub={`organik ${activities.filter((a) => a.cost === 0).length} · berbayar ${activities.filter((a) => a.cost > 0).length}`} variant="purple" />
+            <Stat label="Total ditonton / views" value={totalViews.toLocaleString("id-ID")} sub="jalur awareness, update manual platform" variant="cyan" />
             <Stat label="Total biaya" value={String(activities.reduce((s, a) => s + a.cost, 0).toLocaleString("id-ID"))} variant="orange" />
-            <Stat label="Organik" value={String(activities.filter((a) => a.cost === 0).length)} variant="green" />
-            <Stat label="Berbayar" value={String(activities.filter((a) => a.cost > 0).length)} variant="red" />
             <Stat
               label="Lead dari aktivitas"
               value={String(leads.filter((l) => l.activityId && l.verificationStatus !== "perlu_verifikasi").length)}
-              sub={`New ${leads.filter((l) => l.activityId && l.category !== "eksisting").length} · Eksisting ${leads.filter((l) => l.activityId && l.category === "eksisting").length}`}
+              sub={`New ${leads.filter((l) => l.activityId && l.category !== "eksisting" && l.verificationStatus !== "perlu_verifikasi").length} · Eksisting ${leads.filter((l) => l.activityId && l.category === "eksisting" && l.verificationStatus !== "perlu_verifikasi").length}`}
               variant="blue"
             />
+            <Stat label="Konversi views → lead" value={pctText(totalViews > 0 ? (totalLeads / totalViews) * 100 : null)} sub="lead channel aktivitas ÷ views" variant="green" />
           </div>
           <ActivityCardList
             reports={[...activities]
@@ -277,7 +305,8 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
             onSaveAwareness={saveActivityAwareness}
           />
         </>
-      )}
+        );
+      })()}
     </div>
   );
 }

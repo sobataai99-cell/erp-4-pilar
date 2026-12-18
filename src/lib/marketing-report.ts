@@ -42,7 +42,7 @@ export function campaignChannelReport(
   const mine = countedLeads(leads).filter((l) => l.campaignId === campaign.id);
   const recorded = channels.filter((c) => c.campaignId === campaign.id);
   const myActivities = activities.filter((a) => a.campaignId === campaign.id);
-  const activityChannels = myActivities.flatMap((a) => a.channels ?? [{ channel: a.channel, types: a.activityType ? [a.activityType] : [], cost: a.cost }]);
+  const activityChannels = myActivities.flatMap((a) => a.channels ?? [{ id: 0, channel: a.channel, types: a.activityType ? [a.activityType] : [], cost: a.cost, views: 0, reach: 0, interactions: 0, clicks: 0, metricsUpdatedAt: "", metricsHistory: [] }]);
   const names = new Set<string>([...recorded.map((c) => c.channel), ...mine.map((l) => l.source), ...activityChannels.map((c) => c.channel)]);
   const rows: ChannelReport[] = [...names].map((channel) => {
     const rec = recorded.find((c) => c.channel === channel);
