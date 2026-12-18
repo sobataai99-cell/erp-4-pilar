@@ -3,6 +3,7 @@ import { loadSuppliers, loadPurchaseOrders, loadModules, rp } from "@/lib/data";
 import { MODULE_ROUTES } from "@/lib/menu";
 import ModuleCards from "@/components/ModuleCards";
 import { Card, CardHeader, PageHeader, Stat } from "@/components/ui";
+import { PhoneLink } from "@/components/ContactLinks";
 
 export default async function PurchasingPage() {
   await connection();
@@ -28,7 +29,7 @@ export default async function PurchasingPage() {
           {suppliers.map((s) => (
             <li key={s.id} className="flex items-center justify-between gap-2">
               <span className="font-semibold text-slate-900">{s.name}</span>
-              <span className="text-xs text-slate-500">{s.contact || s.phone || "—"}</span>
+              <span className="flex items-center gap-2 text-xs text-slate-500">{s.contact || (!s.phone ? "—" : null)}{s.phone ? <PhoneLink phone={s.phone} /> : null}</span>
             </li>
           ))}
           {suppliers.length === 0 && <li className="py-3 text-center text-xs text-slate-400">Belum ada supplier.</li>}

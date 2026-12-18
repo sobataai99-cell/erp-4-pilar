@@ -108,7 +108,7 @@ export function handleLink(source: string, handle: string): string | null {
 }
 
 /** Satu tombol/jejak kontak untuk ditampilkan di baris lead / panel OmniChat. */
-export type ContactButton = { key: string; label: string; href: string | null; text: string };
+export type ContactButton = { key: string; channel: Channel | "telepon"; label: string; href: string | null; text: string };
 
 /**
  * Daftar kontak lead yang benar-benar ada datanya: tombol WhatsApp bila
@@ -118,15 +118,15 @@ export type ContactButton = { key: string; label: string; href: string | null; t
 export function contactButtons(lead: { source: string; phone: string; contactHandle: string }): ContactButton[] {
   const waBtn: ContactButton[] = [];
   const wa = waLink(lead.phone);
-  if (wa) waBtn.push({ key: "wa", label: "Buka WhatsApp", href: wa, text: lead.phone });
-  else if (lead.phone.trim()) waBtn.push({ key: "tel", label: "Telepon", href: null, text: lead.phone });
+  if (wa) waBtn.push({ key: "wa", channel: "whatsapp", label: "Buka WhatsApp", href: wa, text: lead.phone });
+  else if (lead.phone.trim()) waBtn.push({ key: "tel", channel: "telepon", label: "Telepon", href: null, text: lead.phone });
   const handleBtn: ContactButton[] = [];
   const h = cleanHandle(lead.contactHandle);
   if (h) {
     const link = handleLink(lead.source, h);
     const ch = channelOfSource(lead.source);
     const label = ch === "marketplace" || ch === "shopee" || ch === "tokopedia" ? `Akun ${CHANNEL_LABEL[ch]}` : `Buka akun ${CHANNEL_LABEL[ch]}`;
-    handleBtn.push({ key: "handle", label, href: link, text: ch === "tiktok" ? `@${h}` : h });
+    handleBtn.push({ key: "handle", channel: ch, label, href: link, text: ch === "tiktok" ? `@${h}` : h });
   }
   // Urutan mengikuti channel sumber: lead Instagram tombol akunnya dulu,
   // channel WhatsApp sebaliknya. Semua jalur tercatat tetap tampil.

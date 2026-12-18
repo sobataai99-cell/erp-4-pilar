@@ -9,7 +9,7 @@ import { updateLeadFollowUp } from "@/app/actions-live";
 import { SalesSelect } from "@/components/SalesSelect";
 import { MasterSearch } from "@/components/MasterSearch";
 import { NO_SALES_VALUE, loadSalesOptions, currentLoginSalesSelection, salesAssignmentLabel } from "@/lib/sales";
-import { contactButtons } from "@/lib/kontak";
+import { ContactLinks } from "@/components/ContactLinks";
 import StageSelect from "@/app/marketing/leads/StageSelect";
 import { ResetForm } from "@/components/ResetForm";
 import { Card, CardHeader, PageHeader, Stat, TableWrap, Th, Td, Money, Empty, Field, inputCls, SubmitButton, NoDbNote, RowButton } from "@/components/ui";
@@ -156,21 +156,7 @@ export default async function SalesPipelinePage({ searchParams }: { searchParams
                   {l.notes && <p className="mt-1.5 text-[11px] text-slate-600">{l.notes}</p>}
                 </div>
                 <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-2">
-                  <div className="flex flex-wrap gap-1">
-                    {contactButtons(l).map((b) =>
-                      b.href ? (
-                        <a
-                          key={b.key}
-                          href={b.href}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-800 ring-1 ring-inset ring-blue-200"
-                        >
-                          {b.label}
-                        </a>
-                      ) : null,
-                    )}
-                  </div>
+                  <ContactLinks source={l.source} phone={l.phone} contactHandle={l.contactHandle} />
                   {canEdit && (
                     <form action={changeStage}>
                       <input type="hidden" name="leadId" value={l.id} />
@@ -229,11 +215,7 @@ export default async function SalesPipelinePage({ searchParams }: { searchParams
                   <tr key={l.id} className="border-b border-slate-100 last:border-0">
                     <Td className="font-semibold text-slate-900">
                       {l.name} <span className="text-xs font-normal text-slate-400">{l.id}</span>
-                      <span className="mt-1 flex flex-wrap gap-1.5">
-                        {contactButtons(l).map((b) => b.href ? (
-                          <a key={b.key} href={b.href} target="_blank" rel="noopener noreferrer" className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-800 ring-1 ring-inset ring-blue-200">{b.label}</a>
-                        ) : <span key={b.key} className="rounded-full bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-600 ring-1 ring-inset ring-slate-200">{b.label}</span>)}
-                      </span>
+                      <span className="mt-1 block"><ContactLinks source={l.source} phone={l.phone} contactHandle={l.contactHandle} /></span>
                       {l.customerId && <span className="block text-xs font-normal text-slate-500">{customerById.get(l.customerId)?.name ?? l.customerId} ({l.customerId}){hist ? ` · ${hist.count} order · AOV ${rp(hist.aov)}` : ""}</span>}
                       {(touchCount.get(l.id) ?? 0) > 1 && <span className="block text-xs font-normal text-slate-500">{touchCount.get(l.id)} sentuhan tercatat</span>}
                     </Td>

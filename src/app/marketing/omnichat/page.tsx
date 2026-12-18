@@ -4,7 +4,8 @@ import type { ReactNode } from "react";
 import { loadLeads, loadCustomers, loadCampaigns, loadEmployees, dateInJakarta, fmtDate, rp, type Lead } from "@/lib/data";
 import { salesAssignmentLabel } from "@/lib/sales";
 import { hasDb } from "@/db";
-import { CHANNEL_LABEL, CHANNEL_TABS, channelOfSource, contactButtons, type Channel } from "@/lib/kontak";
+import { CHANNEL_LABEL, CHANNEL_TABS, channelOfSource, type Channel } from "@/lib/kontak";
+import { ContactLinks } from "@/components/ContactLinks";
 import { stageLabel } from "@/lib/catalog";
 import { Card, CardHeader, PageHeader, Stat, StatusBadge, Money, Empty, NoDbNote } from "@/components/ui";
 
@@ -155,20 +156,8 @@ export default async function OmniChatPage({ searchParams }: { searchParams: Pro
               {/* Tombol klik-kontak — hanya tautan, tanpa API */}
               <div className="border-b border-slate-100 px-5 py-3">
                 <p className="mb-2 text-xs font-semibold text-slate-500">HUBUNGI LEAD</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {contactButtons(selected).map((b) =>
-                    b.href ? (
-                      <a key={b.key} href={b.href} target="_blank" rel="noopener noreferrer" title={`${b.label}: ${b.text}`} className="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200 hover:bg-emerald-100">
-                        Buka {b.label}
-                      </a>
-                    ) : (
-                      <span key={b.key} title={b.text} className="rounded-full bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-200">
-                        {b.label}: {b.text}
-                      </span>
-                    ),
-                  )}
-                  {contactButtons(selected).length === 0 && <span className="text-xs text-slate-400">Belum ada jalur kontak.</span>}
-                </div>
+                <ContactLinks source={selected.source} phone={selected.phone} contactHandle={selected.contactHandle} email={selected.email} />
+                {!selected.phone && !selected.contactHandle && !selected.email && <span className="text-xs text-slate-400">Belum ada jalur kontak.</span>}
               </div>
 
               {/* Catatan tindak lanjut */}

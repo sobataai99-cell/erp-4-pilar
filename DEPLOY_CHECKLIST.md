@@ -977,3 +977,26 @@ yang sama).
   Desember utuh Rp35jt = New Rp5jt + Eksisting Rp30jt.
 - BELUM push — menunggu konfirmasi segar Amir pegang HP. Head remote
   `042a33ac` sama persis sync record 35 entri (201 path).
+
+## Rekonsiliasi kode live terbaru (2026-12-18)
+
+- Standar Amir: selalu cek kode terbaru lengkap sebelum perbaikan, jangan sampai perbaikan di luar Muse tertimpa.
+- Head remote bergerak di luar Muse sesudah push e4a23fea: 578d452 (report aktivitas 3 level, migrasi 0015), lalu 3131c68 (card 3-level Dashboard Campaign), 5a1ec8d (biaya per sub-kegiatan, history log, edit aktivitas, migrasi 0016), a460dab (Marketing Executive Dashboard).
+- Folder lokal diverifikasi persis isi e4a23fea (tidak ada kerja lokal belum ter-push), lalu disinkronkan file-per-file ke a460dab dengan verifikasi hash blob tiap file; dua skrip uji aktivitas-dua-jalur yang terhapus di remote ikut dihapus lokal. Lokal kini persis remote a460dab, kecuali catatan rekonsiliasi ini.
+- Sync record diperbarui atomik: 37 entri, terakhir a460dab (207 path teks).
+- `npx tsc --noEmit` bersih sesudah sinkron. Tidak ada push dalam rekonsiliasi ini.
+
+## Paket penilaian Dashboard Campaign (2026-12-18, belum push)
+
+- Standar cek kode terbaru: head remote bergerak lagi di luar Muse ke 7abb009 (switch mode evaluasi Per Aktivitas vs Per Channel); ActivityCardList.tsx direkonsiliasi via GitHub connector + verifikasi hash blob, sync record 38 entri terakhir 7abb009 (207 path). Perbaikan luar tidak tertimpa.
+- Amir: "pelajari dan update sekarang, untuk kartu insight tidak usah dulu". Dibangun di kartu channel Dashboard Campaign: label SEHAT/PANTAU/BOROS dasarnya Jenis Campaign (Promo omzet/ROAS, Akuisisi Lead New+menang, Reaktivasi eksisting aktif+omzet eksisting, Awareness views/interaksi bukan omzet, Referral lead referral+menang), ROAS per channel, omzet menang pisah New/Eksisting, konversi views ke lead %, biaya/1.000 views, penentu capaian campaign mengikuti jenis (target lead+omzet tetap terbaca). TANPA kartu/kalimat insight. Aktivitas tidak diubah logic-nya; tanpa input baru.
+- Uji: test-penilaian-campaign 14/14, HTTP 8/8 (server uji 3105 dimatikan, sesi uji dihapus), tsc + build bersih, regresi test-marketing-logic 16/16, target Desember utuh Rp35jt = New Rp5jt + Eksisting Rp30jt.
+- BELUM push — menunggu konfirmasi segar Amir pegang HP.
+
+## Logo kontak semua menu (2026-12-18 malam, gabung paket penilaian, belum push)
+
+- Cek kode terbaru dulu: head remote bergerak lagi di luar Muse 7abb009 → 77cb63d (fix sales: pisahkan antrian Tertarik dari tabel Pipeline Sales, hanya src/app/sales/pipeline/page.tsx). File itu direkonsiliasi ke lokal, sync record 39 entri terakhir 77cb63d (207 path). Paket penilaian lokal (campaigns/page, marketing-report, 2 skrip uji) tidak tertimpa.
+- Amir: semua klik tautan kontak hanya logo, seperti daftar lead Marketing, di menu mana pun (WA, IG, sosmed lain, dll). Komponen bersama baru src/components/ContactLinks.tsx (ContactIcon/ContactLinks/PhoneLink): logo kecil platform di depan username/nomor/email, tetap bisa diklik, nama platform di title/tooltip + aria-label. contactButtons kini membawa channel per tombol.
+- Diterapkan: daftar lead Marketing (refactor ke komponen bersama), Pipeline Sales (antrian serah terima + tabel, sebelumnya teks "Buka WhatsApp"/"Telepon"), OmniChat (Hubungi Lead), Customer (kontak logo WA/email/akun), PipelineView detail tahap (kolom Kontak), Supplier & Purchasing + Purchasing (nomor supplier logo), HR Karyawan (nomor logo). Aturan ditambah di Pengaturan > Aturan & Keputusan.
+- Uji: tsc + build bersih; baru test-logo-kontak-http 9/9 (lead/pipeline/omnichat/customer 200 tanpa teks tombol kontak, logo bertitle tampil); regresi test-penilaian-campaign 14/14 + HTTP 8/8, test-leads-kontak 30/30, test-marketing-logic 16/16 (target Desember utuh Rp35jt). Server uji 3105 dimatikan per-PID.
+- BELUM push gabungan (penilaian campaign + logo kontak) — menunggu konfirmasi segar Amir pegang HP.

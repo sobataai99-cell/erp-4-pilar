@@ -4,6 +4,7 @@ import { hasDb } from "@/db";
 import { canManage } from "@/lib/rbac";
 import { createSupplier, createPurchaseOrder, receivePurchaseOrder } from "@/app/actions";
 import { Card, CardHeader, PageHeader, TableWrap, Th, Td, StatusBadge, Money, Empty, Field, inputCls, SubmitButton, NoDbNote, RowButton } from "@/components/ui";
+import { PhoneLink } from "@/components/ContactLinks";
 
 async function receive(formData: FormData) {
   "use server";
@@ -31,7 +32,7 @@ export default async function SuppliersPage() {
             {suppliers.map((s) => (
               <li key={s.id} className="flex items-center justify-between gap-2">
                 <span className="font-semibold text-slate-900">{s.name}</span>
-                <span className="text-xs text-slate-500">{s.contact} · {s.phone}</span>
+                <span className="flex items-center gap-2 text-xs text-slate-500">{s.contact}{s.phone ? <PhoneLink phone={s.phone} /> : null}</span>
               </li>
             ))}
             {suppliers.length === 0 && <li className="py-3 text-center text-xs text-slate-400">Belum ada supplier.</li>}

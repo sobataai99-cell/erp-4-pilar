@@ -4,6 +4,7 @@ import { hasDb } from "@/db";
 import { canManage } from "@/lib/rbac";
 import { createEmployee, setEmployeeSales } from "@/app/actions";
 import { Card, CardHeader, PageHeader, TableWrap, Th, Td, StatusBadge, Money, Empty, Field, inputCls, SubmitButton, NoDbNote } from "@/components/ui";
+import { PhoneLink } from "@/components/ContactLinks";
 
 export default async function EmployeesPage() {
   await connection();
@@ -54,7 +55,7 @@ export default async function EmployeesPage() {
               {employees.map((e) => (
                 <tr key={e.id} className="border-b border-slate-100 last:border-0">
                   <Td className="font-mono text-xs">{e.id}<br /><span className="text-slate-400">masuk {e.joinDate}</span></Td>
-                  <Td className="font-semibold text-slate-900">{e.name}<br /><span className="font-normal text-xs text-slate-500">{e.phone}</span></Td>
+                  <Td className="font-semibold text-slate-900">{e.name}{e.phone ? <span className="mt-0.5 block"><PhoneLink phone={e.phone} /></span> : null}</Td>
                   <Td>{e.position}</Td>
                   <Td>{e.department}</Td>
                   <Td className="text-xs">{e.roleName}</Td>

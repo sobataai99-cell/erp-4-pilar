@@ -8,6 +8,7 @@ import { canManage } from "@/lib/rbac";
 import { createCustomer, updateCustomer } from "@/app/actions";
 import { getMemberData, createMemberForm } from "@/app/actions-member";
 import { Card, CardHeader, PageHeader, TableWrap, Th, Td, Money, Empty, Field, inputCls, SubmitButton, NoDbNote, Badge, RowButton } from "@/components/ui";
+import { ContactLinks } from "@/components/ContactLinks";
 
 export default async function CustomersPage({ searchParams }: { searchParams: Promise<{ pesan?: string; detail?: string; kategori?: string }> }) {
   await connection();
@@ -134,9 +135,9 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
                   <Td className="font-semibold text-slate-900">{c.name}<br /><span className="font-normal text-xs text-slate-500">{c.address}</span></Td>
                   <Td>{c.source || "—"}</Td>
                   <Td className="text-xs">
-                    {c.phone || "—"}
-                    <br />{c.email || "—"}
-                    {c.contactHandle ? <><br />{c.contactHandle}</> : null}
+                    {c.phone || c.email || c.contactHandle ? (
+                      <ContactLinks source={c.source} phone={c.phone} contactHandle={c.contactHandle} email={c.email} className="flex flex-col items-start gap-1" />
+                    ) : "—"}
                   </Td>
                   <Td className="max-w-[260px] text-xs leading-relaxed">
                     {originLeads.length > 0 ? originLeads.map((l) => (

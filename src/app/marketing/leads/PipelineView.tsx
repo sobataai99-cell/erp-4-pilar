@@ -3,6 +3,7 @@ import { LEAD_STAGES, STAGE_LABELS } from "@/lib/catalog";
 import { computePipeline, type StageKey } from "@/lib/pipeline";
 import { rp, type Lead, type Quotation, type SalesOrder } from "@/lib/data";
 import { Card, CardHeader, TableWrap, Th, Td, Money, Empty, Stat } from "@/components/ui";
+import { ContactLinks } from "@/components/ContactLinks";
 
 const STAGE_LABEL = STAGE_LABELS;
 
@@ -136,7 +137,7 @@ export default function PipelineView({
                 <Th>Nama</Th>
                 <Th>Sumber</Th>
                 <Th>Nilai</Th>
-                <Th>Telepon</Th>
+                <Th>Kontak</Th>
                 <Th>Aksi</Th>
               </tr>
             </thead>
@@ -152,7 +153,7 @@ export default function PipelineView({
                   <Td>
                     <Money value={l.value} />
                   </Td>
-                  <Td>{l.phone || "-"}</Td>
+                  <Td>{l.phone || l.contactHandle ? <ContactLinks source={l.source} phone={l.phone} contactHandle={l.contactHandle} /> : "-"}</Td>
                   <Td>
                     <Link
                       href={`/marketing/leads?view=daftar&tahap=${tahap}`}

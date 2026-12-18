@@ -12,7 +12,7 @@ import {
   createCampaignV2, createMarketingActivity, saveActivityAwareness, setCampaignStatus, updateCampaignChannel, updateMarketingActivity,
 } from "@/app/actions-live";
 import { loadActivityAwareness, loadActivityAwarenessLogs } from "@/lib/awareness";
-import { activityHierarchicalReport, campaignChannelReport } from "@/lib/marketing-report";
+import { activityHierarchicalReport, campaignChannelReport, campaignPrimaryTarget } from "@/lib/marketing-report";
 import { ActivityCardList } from "./ActivityCardList";
 import { Card, CardHeader, PageHeader, Stat, Empty, Field, inputCls, SubmitButton, NoDbNote, RowButton, Badge } from "@/components/ui";
 import { CampaignChannelPicker, ActivityMultiChannelFields } from "./CampaignForms";
@@ -172,7 +172,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
 
           {sortedCampaigns.length === 0 && <Card><Empty text="Belum ada campaign." /></Card>}
           {sortedCampaigns.map((campaign) => {
-            const { rows, total } = campaignChannelReport(campaign, channels, leads, activities);
+            const { rows, total } = campaignChannelReport(campaign, channels, leads, activities, awarenessRows);
             const active = isActive(campaign.status);
             const history = historyOf(campaign.id);
             return (
@@ -199,6 +199,11 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                   <Stat label="Lead masuk" value={`${total.leadsIn} (${pct(total.leadsIn, total.targetLead)})`} sub={`target ${total.targetLead} · New ${total.leadsNew} · Eksisting ${total.leadsExisting}`} variant="cyan" />
                   <Stat label="Menang + omzet" value={`${total.won} · ${total.wonValue.toLocaleString("id-ID")}`} sub={total.costPerLead === null ? "biaya per lead —" : `biaya per lead ${total.costPerLead.toLocaleString("id-ID")}`} variant="green" />
                 </div>
+                <div className="flex flex-wrap items-center gap-2 px-3 pb-2 text-xs text-slate-700">
+                  <Badge tone={total.rating === "SEHAT" ? "emerald" : total.rating === "BOROS" ? "rose" : "amber"}>{total.rating}</Badge>
+                  <span>Penentu capaian ({campaign.campaignType || "Lainnya"}): <b>{campaignPrimaryTarget(campaign.campaignType ?? "")}</b></span>
+                  <span className="text-slate-500">target lead {total.leadsIn}/{total.targetLead} · target omzet {rp(total.wonValue)}/{rp(campaign.targetOmzet)}{total.roas !== null ? ` · ROAS ${total.roas.toLocaleString("id-ID")}×` : ""}</span>
+                </div>
                 <div className="px-3 pb-3">
                   {rows.length === 0 ? (
                     <Empty text="Belum ada channel pada campaign ini." />
@@ -215,10 +220,11 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                             <div className="flex flex-wrap items-center justify-between gap-2 rounded-t-xl border-b border-slate-200 bg-slate-100/90 px-3 py-2">
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <span className="text-sm font-bold text-blue-900">{r.channel}</span>
+                                <Badge tone={r.rating === "SEHAT" ? "emerald" : r.rating === "BOROS" ? "rose" : "amber"}>{r.rating}</Badge>
                                 {!r.active && <Badge tone="rose">Dihentikan</Badge>}
                                 {!r.recorded && <Badge tone="amber">Jalan tanpa rencana</Badge>}
                               </div>
-                              <span className="text-xs font-semibold text-slate-700">
+                              <span className="text-xs font-semibold text-slate-700" title={`Dasar penilaian: ${r.ratingBasis}`}>
                                 {r.targetLead} target · {r.leadsIn} masuk ({pct(r.leadsIn, r.targetLead)})
                               </span>
                             </div>
@@ -253,12 +259,32 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                               <div>
                                 <span className="text-[11px] text-slate-500">Menang + Omzet</span>
                                 <p className="font-bold text-slate-900">{r.won} · {rp(r.wonValue)}</p>
+                                <p className="text-[11px]">
+                                  <span className="font-semibold text-blue-700">New {r.wonNew} · {rp(r.wonValueNew)}</span>
+                                  {" · "}
+                                  <span className="font-semibold text-emerald-700">Eks {r.wonExisting} · {rp(r.wonValueExisting)}</span>
+                                </p>
                               </div>
                               <div>
                                 <span className="text-[11px] text-slate-500">Biaya / Lead</span>
                                 <p className="font-bold text-slate-900">
                                   {r.costPerLead === null ? "—" : rp(r.costPerLead)}
                                 </p>
+                              </div>
+                              <div>
+                                <span className="text-[11px] text-slate-500">Ditonton / Views</span>
+                                <p className="font-bold text-slate-900">{r.views.toLocaleString("id-ID")}</p>
+                                <p className="text-[11px] text-slate-500">Jangkauan {r.reach.toLocaleString("id-ID")} · Interaksi {r.interactions.toLocaleString("id-ID")} · Klik {r.clicks.toLocaleString("id-ID")}</p>
+                              </div>
+                              <div>
+                                <span className="text-[11px] text-slate-500">Konversi Views → Lead</span>
+                                <p className="font-bold text-slate-900">{pctText(r.conversionPct)}</p>
+                                <p className="text-[11px] text-slate-500">biaya/1.000 views {r.costPer1kViews === null ? "—" : rp(r.costPer1kViews)}</p>
+                              </div>
+                              <div>
+                                <span className="text-[11px] text-slate-500">ROAS</span>
+                                <p className="font-bold text-slate-900">{r.roas === null ? "—" : `${r.roas.toLocaleString("id-ID")}×`}</p>
+                                <p className="text-[11px] text-slate-500">dasar: {r.ratingBasis}</p>
                               </div>
                             </div>
 

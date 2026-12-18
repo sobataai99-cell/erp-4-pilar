@@ -10,7 +10,7 @@ import { SalesSelect } from "@/components/SalesSelect";
 import { NO_SALES_VALUE, loadSalesOptions, currentLoginSalesSelection, salesAssignmentLabel } from "@/lib/sales";
 import { normalizePhone } from "@/lib/leads";
 import { getMemberData } from "@/app/actions-member";
-import { contactButtons } from "@/lib/kontak";
+import { ContactLinks } from "@/components/ContactLinks";
 import { MasterSearch } from "@/components/MasterSearch";
 import { verifyLead } from "@/app/actions-live";
 import StageSelect from "./StageSelect";
@@ -87,48 +87,17 @@ function SortTh({ label, k, sort, dir, href }: { label: string; k: LeadSortKey; 
   );
 }
 
-/** Logo kecil channel kontak (tanpa tulisan nama platform). */
-function ContactIcon({ source, isPhone }: { source: string; isPhone: boolean }) {
-  const common = "inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-black text-white";
-  if (isPhone) return <span className={`${common} bg-emerald-600`} aria-hidden="true">☎</span>;
-  switch (source) {
-    case "Instagram": return <span className={`${common} bg-gradient-to-tr from-amber-500 via-pink-600 to-purple-600`} aria-hidden="true">◎</span>;
-    case "Facebook": return <span className={`${common} bg-blue-700`} aria-hidden="true">f</span>;
-    case "TikTok": return <span className={`${common} bg-slate-900`} aria-hidden="true">♪</span>;
-    case "Shopee": return <span className={`${common} bg-orange-600`} aria-hidden="true">S</span>;
-    case "Tokopedia": return <span className={`${common} bg-emerald-600`} aria-hidden="true">T</span>;
-    case "WhatsApp": return <span className={`${common} bg-emerald-500`} aria-hidden="true">☎</span>;
-    default: return <span className={`${common} bg-slate-500`} aria-hidden="true">@</span>;
-  }
-}
-
 /**
- * Kontak di bawah nama, compact (revisi Amir 2026-12-18): logo kecil
- * saja di depan username/nomor WA, tanpa tulisan WhatsApp/Instagram
- * dll, dan tanpa detail customer seperti alamat di daftar lead.
+ * Kontak di bawah nama, compact: logo kecil saja di depan
+ * username/nomor WA (komponen bersama ContactLinks, aturan logo
+ * kontak semua menu 2026-12-18), tanpa detail alamat.
  */
 function ContactLines({ lead }: { lead: { source: string; phone: string; contactHandle: string; email: string; address: string; customerId: string } }) {
-  const buttons = contactButtons(lead);
   return (
     <>
-      {buttons.length > 0 && (
-        <span className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
-          {buttons.map((b) => {
-            const isPhone = b.key === "wa" || b.key === "tel";
-            const inner = (
-              <>
-                <ContactIcon source={lead.source} isPhone={isPhone} />
-                <span className="text-[11px] font-semibold">{b.text}</span>
-              </>
-            );
-            return b.href ? (
-              <a key={b.key} href={b.href} target="_blank" rel="noopener noreferrer" title={b.label} aria-label={b.label} className="inline-flex items-center gap-1 text-blue-800 hover:underline">{inner}</a>
-            ) : (
-              <span key={b.key} title={b.label} className="inline-flex items-center gap-1 text-slate-600">{inner}</span>
-            );
-          })}
-        </span>
-      )}
+      <span className="mt-0.5 block">
+        <ContactLinks source={lead.source} phone={lead.phone} contactHandle={lead.contactHandle} />
+      </span>
       {lead.customerId ? (
         <span className="mt-0.5 block text-[11px] font-semibold text-emerald-700">Customer {lead.customerId}</span>
       ) : null}

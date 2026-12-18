@@ -25,7 +25,85 @@ export type ChannelReport = {
   costPerLead: number | null;
   recorded: boolean;
   active: boolean;
+  /** Paket penilaian per channel (Amir 2026-12-18, tanpa kalimat insight). */
+  views: number;
+  reach: number;
+  interactions: number;
+  clicks: number;
+  wonNew: number;
+  wonExisting: number;
+  wonValueNew: number;
+  wonValueExisting: number;
+  referralLeads: number;
+  referralWon: number;
+  roas: number | null;
+  conversionPct: number | null;
+  costPer1kViews: number | null;
+  /** SEHAT/PANTAU/BOROS — dasarnya mengikuti Jenis Campaign. */
+  rating: "SEHAT" | "PANTAU" | "BOROS";
+  ratingBasis: string;
 };
+
+/** Penentu capaian utama campaign mengikuti Jenis Campaign. */
+export function campaignPrimaryTarget(campaignType: string): string {
+  switch (campaignType) {
+    case "Promo & Penjualan": return "Omzet menang (ROAS)";
+    case "Akuisisi Customer Baru": return "Lead New + jadi customer (menang)";
+    case "Reaktivasi Customer Lama": return "Customer aktif lagi + omzet eksisting";
+    case "Awareness & Brand": return "Views/jangkauan + interaksi";
+    case "Referral": return "Lead referral + menang";
+    default: return "Lead masuk + omzet menang";
+  }
+}
+
+type RatingInput = {
+  spent: number; views: number; reach: number; interactions: number; clicks: number;
+  targetLead: number; leadsIn: number; leadsNew: number; leadsExisting: number;
+  won: number; wonValue: number; wonNew: number; wonExisting: number; wonValueExisting: number;
+  referralLeads: number; referralWon: number; roas: number | null;
+};
+
+/**
+ * Label penilaian per channel. Dasar mengikuti Jenis Campaign — bukan
+ * satu rumus ROAS untuk semua: awareness tidak dinilai omzet, promo
+ * ramai views tanpa pembeli tidak terbaca sehat.
+ */
+export function channelRating(campaignType: string, r: RatingInput): { rating: ChannelReport["rating"]; basis: string } {
+  const basis = campaignPrimaryTarget(campaignType);
+  const noData = r.spent === 0 && r.views === 0 && r.leadsIn === 0;
+  if (noData) return { rating: "PANTAU", basis: `${basis} · belum ada data` };
+  switch (campaignType) {
+    case "Promo & Penjualan":
+      if (r.spent === 0) return { rating: r.won > 0 ? "SEHAT" : "PANTAU", basis };
+      if ((r.roas ?? 0) >= 2) return { rating: "SEHAT", basis };
+      if ((r.roas ?? 0) >= 1) return { rating: "PANTAU", basis };
+      return { rating: r.leadsIn > 0 && r.won === 0 ? "PANTAU" : "BOROS", basis };
+    case "Akuisisi Customer Baru": {
+      const capaian = r.targetLead > 0 ? r.leadsNew / r.targetLead : (r.leadsNew > 0 ? 1 : 0);
+      if (capaian >= 0.8 || (r.wonNew > 0 && capaian >= 0.4)) return { rating: "SEHAT", basis };
+      if (capaian >= 0.4 || r.leadsNew > 0) return { rating: "PANTAU", basis };
+      return { rating: "BOROS", basis };
+    }
+    case "Reaktivasi Customer Lama":
+      if (r.wonExisting > 0) return { rating: "SEHAT", basis };
+      if (r.leadsExisting > 0) return { rating: "PANTAU", basis };
+      return { rating: "BOROS", basis };
+    case "Awareness & Brand": {
+      const engaged = r.views > 0 && (r.interactions / r.views >= 0.01 || r.clicks > 0);
+      if (r.views >= 1000 || (r.views > 0 && engaged)) return { rating: "SEHAT", basis };
+      if (r.views > 0 || r.reach > 0) return { rating: "PANTAU", basis };
+      return { rating: "BOROS", basis };
+    }
+    case "Referral":
+      if (r.referralWon > 0) return { rating: "SEHAT", basis };
+      if (r.referralLeads > 0) return { rating: "PANTAU", basis };
+      return { rating: "BOROS", basis };
+    default:
+      if (r.won > 0 && (r.spent === 0 || (r.roas ?? 0) >= 1)) return { rating: "SEHAT", basis };
+      if (r.leadsIn > 0 || r.views > 0) return { rating: "PANTAU", basis };
+      return { rating: "BOROS", basis };
+  }
+}
 
 /**
  * Rapot per channel campaign: rencana (anggaran + target lead dari
@@ -38,6 +116,7 @@ export function campaignChannelReport(
   channels: CampaignChannel[],
   leads: Lead[],
   activities: MarketingActivity[] = [],
+  awarenessRows: ActivityAwarenessRow[] = [],
 ): { rows: ChannelReport[]; total: ChannelReport } {
   const mine = countedLeads(leads).filter((l) => l.campaignId === campaign.id);
   const recorded = channels.filter((c) => c.campaignId === campaign.id);
@@ -52,6 +131,31 @@ export function campaignChannelReport(
     const spentLegacy = rec?.spent ?? 0;
     const spent = spentActivity + spentLegacy;
     const types = [...new Set(activityChannels.filter((c) => c.channel === channel).flatMap((c) => c.types))];
+    const myActivityIds = new Set(myActivities.map((a) => a.id));
+    const aw = awarenessRows.filter((a) => myActivityIds.has(a.activityId) && a.channel === channel);
+    const views = aw.reduce((sum, a) => sum + a.views, 0);
+    const wonNewLeads = wonLeads.filter((l) => l.category !== "eksisting");
+    const wonExistingLeads = wonLeads.filter((l) => l.category === "eksisting");
+    const referral = inChannel.filter((l) => l.opportunityType === "referral" || l.referredByCustomerId);
+    const partial = {
+      spent, views,
+      reach: aw.reduce((sum, a) => sum + a.reach, 0),
+      interactions: aw.reduce((sum, a) => sum + a.interactions, 0),
+      clicks: aw.reduce((sum, a) => sum + a.clicks, 0),
+      targetLead: rec?.targetLead ?? 0,
+      leadsIn: inChannel.length,
+      leadsNew: inChannel.filter((l) => l.category !== "eksisting").length,
+      leadsExisting: inChannel.filter((l) => l.category === "eksisting").length,
+      won: wonLeads.length,
+      wonValue: wonLeads.reduce((sum, l) => sum + l.value, 0),
+      wonNew: wonNewLeads.length,
+      wonExisting: wonExistingLeads.length,
+      wonValueExisting: wonExistingLeads.reduce((sum, l) => sum + l.value, 0),
+      referralLeads: referral.length,
+      referralWon: referral.filter((l) => l.stage === "menang").length,
+      roas: spent > 0 ? Number((wonLeads.reduce((sum, l) => sum + l.value, 0) / spent).toFixed(2)) : null,
+    };
+    const { rating, basis } = channelRating(campaign.campaignType ?? "", partial);
     return {
       channel,
       activity: [rec?.activity, types.join(", ")].filter(Boolean).join(" · "),
@@ -67,6 +171,15 @@ export function campaignChannelReport(
       costPerLead: inChannel.length > 0 ? Math.round(spent / inChannel.length) : null,
       recorded: Boolean(rec),
       active: rec?.active ?? true,
+      views: partial.views, reach: partial.reach, interactions: partial.interactions, clicks: partial.clicks,
+      wonNew: partial.wonNew, wonExisting: partial.wonExisting,
+      wonValueNew: wonNewLeads.reduce((sum, l) => sum + l.value, 0),
+      wonValueExisting: partial.wonValueExisting,
+      referralLeads: partial.referralLeads, referralWon: partial.referralWon,
+      roas: partial.roas,
+      conversionPct: views > 0 ? Number(((inChannel.length / views) * 100).toFixed(2)) : null,
+      costPer1kViews: views > 0 ? Math.round((spent / views) * 1000) : null,
+      rating, ratingBasis: basis,
     };
   }).sort((a, b) => a.channel.localeCompare(b.channel, "id"));
   const sum = (f: (r: ChannelReport) => number) => rows.reduce((acc, r) => acc + f(r), 0);
@@ -79,7 +192,18 @@ export function campaignChannelReport(
     won: sum((r) => r.won), wonValue: sum((r) => r.wonValue),
     costPerLead: sum((r) => r.leadsIn) > 0 ? Math.round(sum((r) => r.spent) / sum((r) => r.leadsIn)) : null,
     recorded: true, active: true,
+    views: sum((r) => r.views), reach: sum((r) => r.reach), interactions: sum((r) => r.interactions), clicks: sum((r) => r.clicks),
+    wonNew: sum((r) => r.wonNew), wonExisting: sum((r) => r.wonExisting),
+    wonValueNew: sum((r) => r.wonValueNew), wonValueExisting: sum((r) => r.wonValueExisting),
+    referralLeads: sum((r) => r.referralLeads), referralWon: sum((r) => r.referralWon),
+    roas: sum((r) => r.spent) > 0 ? Number((sum((r) => r.wonValue) / sum((r) => r.spent)).toFixed(2)) : null,
+    conversionPct: sum((r) => r.views) > 0 ? Number(((sum((r) => r.leadsIn) / sum((r) => r.views)) * 100).toFixed(2)) : null,
+    costPer1kViews: sum((r) => r.views) > 0 ? Math.round((sum((r) => r.spent) / sum((r) => r.views)) * 1000) : null,
+    rating: "PANTAU", ratingBasis: campaignPrimaryTarget(campaign.campaignType ?? ""),
   };
+  const totalRating = channelRating(campaign.campaignType ?? "", total);
+  total.rating = totalRating.rating;
+  total.ratingBasis = totalRating.basis;
   return { rows, total };
 }
 
