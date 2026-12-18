@@ -64,6 +64,7 @@ export function LeadForm({
   const [handle, setHandle] = useState("");
   const [source, setSource] = useState("");
   const [origin, setOrigin] = useState("");
+  const [subType, setSubType] = useState("");
   const [resetKey, setResetKey] = useState(0);
   const submitting = useRef(false);
 
@@ -83,6 +84,7 @@ export function LeadForm({
         setHandle("");
         setSource("");
         setOrigin("");
+        setSubType("");
         setResetKey((k) => k + 1);
       }
     } finally {
@@ -133,13 +135,13 @@ export function LeadForm({
         <input name="contactHandle" value={handle} onChange={(e) => setHandle(e.target.value)} className={inputCls} placeholder="Mis. @toko.kita atau nama akun Shopee" />
       </Field>
       <Field label="Channel Asal *">
-        <select name="source" required value={source} onChange={(e) => setSource(e.target.value)} className={inputCls}>
+        <select name="source" required value={source} onChange={(e) => { setSource(e.target.value); setSubType(""); }} className={inputCls}>
           <option value="" disabled hidden>Pilih channel asal…</option>
           {sources.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
       </Field>
       <Field label="Asal-usul lead *">
-        <select name="origin" required value={origin} onChange={(e) => setOrigin(e.target.value)} className={inputCls}>
+        <select name="origin" required value={origin} onChange={(e) => { setOrigin(e.target.value); setSubType(""); }} className={inputCls}>
           <option value="" disabled hidden>Pilih asal-usul lead…</option>
           {activities.map((a) => (
             <option key={a.id} value={a.id}>{a.name} · {a.channel}{a.campaignName ? ` · Campaign: ${a.campaignName}` : ""}</option>
@@ -158,7 +160,7 @@ export function LeadForm({
         <>
           {subTypeOptions.length > 0 && (
             <Field label="Sub-Kegiatan" hint="Opsional — agar report per Reels / Stories / Status WA terpecah akurat.">
-              <select name="activitySubType" defaultValue="" className={inputCls}>
+              <select name="activitySubType" value={subType} onChange={(e) => setSubType(e.target.value)} className={inputCls}>
                 <option value="">Semua / Umum ({source || "semua channel"})</option>
                 {subTypeOptions.map((t) => <option key={t} value={t}>{t}</option>)}
               </select>

@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { Card, CardHeader, Badge, Empty, Field, inputCls } from "@/components/ui";
 import type { ActivityReportDetail, SubActivityReport } from "@/lib/marketing-report";
+import type { MarketingActivity } from "@/lib/data";
 
 function fmtRp(n: number): string {
   return `Rp ${Math.round(n).toLocaleString("id-ID")}`;
@@ -31,17 +32,35 @@ type ModalTarget = {
 export function ActivityCardList({
   reports,
   canEdit,
+  channels,
+  categories,
+  activityTypes,
   onSaveAwareness,
+  onUpdateActivity,
 }: {
   reports: ActivityReportDetail[];
   canEdit: boolean;
+  channels: readonly string[];
+  categories: readonly string[];
+  activityTypes: { channel: string; name: string }[];
   onSaveAwareness: (formData: FormData) => Promise<boolean>;
+  onUpdateActivity: (formData: FormData) => Promise<boolean>;
 }) {
   const [editing, setEditing] = useState<ModalTarget | null>(null);
+  const [editingAct, setEditingAct] = useState<MarketingActivity | null>(null);
+  const [selectedChannels, setSelectedChannels] = useState<Record<string, boolean>>({});
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
-  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  function openEditActivity(act: MarketingActivity) {
+    const map: Record<string, boolean> = {};
+    for (const c of act.channels ?? []) map[c.channel] = true;
+    setSelectedChannels(map);
+    setErrorMsg("");
+    setEditingAct(act);
+  }
+
+  async function handleSubmitAwareness(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (saving || !editing) return;
     setSaving(true);
@@ -53,6 +72,26 @@ export function ActivityCardList({
         setEditing(null);
       } else {
         setErrorMsg("Gagal menyimpan update awareness.");
+      }
+    } catch {
+      setErrorMsg("Terjadi kesalahan saat menyimpan.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleSubmitActivity(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (saving || !editingAct) return;
+    setSaving(true);
+    setErrorMsg("");
+    try {
+      const fd = new FormData(e.currentTarget);
+      const ok = await onUpdateActivity(fd);
+      if (ok) {
+        setEditingAct(null);
+      } else {
+        setErrorMsg("Gagal menyimpan perubahan aktivitas. Pastikan minimal 1 channel & 1 sub-kegiatan dipilih.");
       }
     } catch {
       setErrorMsg("Terjadi kesalahan saat menyimpan.");
@@ -93,13 +132,22 @@ export function ActivityCardList({
               title={activity.name}
               sub={subHeader}
               action={
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded-md bg-white/15 px-2 py-0.5 text-xs font-semibold text-white">
                     {fmtRp(rep.totalCost)}
                   </span>
                   <Badge tone={rep.totalCost === 0 ? "emerald" : "amber"}>
                     {rep.totalCost === 0 ? "Organik" : "Berbayar"}
                   </Badge>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={() => openEditActivity(activity)}
+                      className="rounded-md bg-white px-2.5 py-1 text-xs font-bold text-slate-800 hover:bg-slate-100"
+                    >
+                      Edit
+                    </button>
+                  )}
                 </div>
               }
             />
@@ -193,6 +241,7 @@ export function ActivityCardList({
                               <p className="text-xs font-bold text-slate-900">{sub.subActivity}</p>
                               <p className="text-[11px] text-slate-500">
                                 {sub.hasUpdate ? `Update ${sub.updatedDate || "tercatat"}` : "Belum di-update"}
+                                {sub.history.length > 0 ? ` · ${sub.history.length} log` : ""}
                               </p>
                             </div>
                             {canEdit && (
@@ -235,6 +284,16 @@ export function ActivityCardList({
                                 {sub.leadsTotal} ({sub.conversionPct !== null ? `${sub.conversionPct}%` : "—"})
                               </p>
                             </div>
+                            <div>
+                              <span className="text-[11px] text-slate-500">Biaya Sub</span>
+                              <p className="font-semibold text-slate-800">{fmtRp(sub.cost)}</p>
+                            </div>
+                            <div>
+                              <span className="text-[11px] text-slate-500">Biaya/Lead · /1k</span>
+                              <p className="font-semibold text-slate-800">
+                                {sub.costPerLead !== null ? fmtRp(sub.costPerLead) : "—"} · {sub.costPer1kViews !== null ? fmtRp(sub.costPer1kViews) : "—"}
+                              </p>
+                            </div>
                           </div>
                         </div>
 
@@ -275,7 +334,7 @@ export function ActivityCardList({
         );
       })}
 
-      {/* Modal Form Utuh Update Awareness Sub-Kegiatan (anti-tutup saat klik luar) */}
+      {/* Modal Form Utuh Update Awareness Sub-Kegiatan + History Log (anti-tutup saat klik luar) */}
       {editing && (
         <div
           className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
@@ -283,7 +342,7 @@ export function ActivityCardList({
           aria-modal="true"
           aria-labelledby="awareness-modal-title"
         >
-          <div className="w-full max-w-md overflow-hidden rounded-xl border border-slate-300 bg-white shadow-xl">
+          <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl border border-slate-300 bg-white shadow-xl">
             <div className="bg-gradient-to-r from-[#1d4ed8] to-[#1e40af] px-4 py-3 text-white">
               <h3 id="awareness-modal-title" className="text-sm font-bold">
                 Update Awareness — {editing.channel} ({editing.sub.subActivity})
@@ -292,7 +351,7 @@ export function ActivityCardList({
                 {editing.activityName} · {editing.activityId}
               </p>
             </div>
-            <form onSubmit={handleSubmit} className="space-y-2.5 p-4">
+            <form onSubmit={handleSubmitAwareness} className="space-y-2.5 p-4">
               <input type="hidden" name="activityId" value={editing.activityId} />
               <input type="hidden" name="channel" value={editing.channel} />
               <input
@@ -303,56 +362,33 @@ export function ActivityCardList({
 
               <div className="grid grid-cols-2 gap-2.5">
                 <Field label="Ditonton (Views)">
-                  <input
-                    name="views"
-                    type="number"
-                    min="0"
-                    defaultValue={editing.sub.views}
-                    className={inputCls}
-                    required
-                  />
+                  <input name="views" type="number" min="0" defaultValue={editing.sub.views} className={inputCls} required />
                 </Field>
                 <Field label="Jangkauan (Orang)">
-                  <input
-                    name="reach"
-                    type="number"
-                    min="0"
-                    defaultValue={editing.sub.reach}
-                    className={inputCls}
-                    required
-                  />
+                  <input name="reach" type="number" min="0" defaultValue={editing.sub.reach} className={inputCls} required />
                 </Field>
                 <Field label="Interaksi">
-                  <input
-                    name="interactions"
-                    type="number"
-                    min="0"
-                    defaultValue={editing.sub.interactions}
-                    className={inputCls}
-                    required
-                  />
+                  <input name="interactions" type="number" min="0" defaultValue={editing.sub.interactions} className={inputCls} required />
                 </Field>
                 <Field label="Klik">
+                  <input name="clicks" type="number" min="0" defaultValue={editing.sub.clicks} className={inputCls} required />
+                </Field>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <Field label="Biaya Sub-Kegiatan (Rp)">
+                  <input name="cost" type="number" min="0" defaultValue={editing.sub.cost} className={inputCls} required />
+                </Field>
+                <Field label="Tanggal Update (WIB)">
                   <input
-                    name="clicks"
-                    type="number"
-                    min="0"
-                    defaultValue={editing.sub.clicks}
+                    name="updatedDate"
+                    type="date"
+                    defaultValue={editing.sub.updatedDate || todayWib()}
                     className={inputCls}
                     required
                   />
                 </Field>
               </div>
-
-              <Field label="Tanggal Update (WIB)">
-                <input
-                  name="updatedDate"
-                  type="date"
-                  defaultValue={editing.sub.updatedDate || todayWib()}
-                  className={inputCls}
-                  required
-                />
-              </Field>
 
               <Field label="Catatan (opsional)">
                 <input
@@ -363,6 +399,24 @@ export function ActivityCardList({
                   className={inputCls}
                 />
               </Field>
+
+              {editing.sub.history.length > 0 && (
+                <details className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
+                  <summary className="cursor-pointer text-xs font-bold text-blue-800">
+                    Riwayat Update ({editing.sub.history.length} terakhir)
+                  </summary>
+                  <ul className="mt-2 space-y-1 text-[11px] text-slate-600">
+                    {editing.sub.history.map((h) => (
+                      <li key={h.id} className="border-b border-slate-200/70 pb-1 last:border-0">
+                        <span className="font-semibold text-slate-800">{h.recordedDate || h.createdAt.slice(0, 10)}</span>
+                        {" — "}
+                        {fmtNum(h.views)} views · {fmtNum(h.reach)} jangkauan · {fmtNum(h.interactions)} interaksi · {fmtNum(h.clicks)} klik · {fmtRp(h.cost)}
+                        {h.notes ? <span className="block text-slate-500">{h.notes}</span> : null}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
 
               {errorMsg && <p className="text-xs font-semibold text-rose-700">{errorMsg}</p>}
 
@@ -381,6 +435,117 @@ export function ActivityCardList({
                   className="rounded-lg bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-60"
                 >
                   {saving ? "Menyimpan..." : "Simpan Update"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Form Utuh Edit Aktivitas Marketing (anti-tutup saat klik luar) */}
+      {editingAct && (
+        <div
+          className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="edit-activity-modal-title"
+        >
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-slate-300 bg-white shadow-xl">
+            <div className="bg-gradient-to-r from-[#1d4ed8] to-[#1e40af] px-4 py-3 text-white">
+              <h3 id="edit-activity-modal-title" className="text-sm font-bold">
+                Edit Aktivitas Marketing — {editingAct.id}
+              </h3>
+              <p className="text-xs text-white/85">Ubah nama, kategori, channel, sub-kegiatan, atau biaya channel.</p>
+            </div>
+            <form onSubmit={handleSubmitActivity} className="space-y-3 p-4">
+              <input type="hidden" name="activityId" value={editingAct.id} />
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <Field label="Nama Aktivitas *">
+                  <input name="name" required defaultValue={editingAct.name} className={inputCls} />
+                </Field>
+                <Field label="Kategori Tujuan *">
+                  <select name="category" required defaultValue={editingAct.category} className={inputCls}>
+                    {categories.map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </Field>
+              </div>
+
+              <Field label="Catatan">
+                <input name="notes" defaultValue={editingAct.notes} className={inputCls} />
+              </Field>
+
+              <div className="space-y-2">
+                <p className="text-xs font-bold text-slate-700">Channel & Sub-Kegiatan</p>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {channels.map((chName) => {
+                    const existingCh = editingAct.channels?.find((c) => c.channel === chName);
+                    const checked = Boolean(selectedChannels[chName]);
+                    const chTypes = activityTypes.filter((t) => t.channel === chName);
+                    return (
+                      <div key={chName} className="rounded-lg border border-slate-200 p-2.5">
+                        <label className="flex items-center gap-2 text-xs font-bold text-slate-900">
+                          <input
+                            type="checkbox"
+                            name={`use_${chName}`}
+                            value="1"
+                            checked={checked}
+                            onChange={(e) => setSelectedChannels((prev) => ({ ...prev, [chName]: e.target.checked }))}
+                            className="h-3.5 w-3.5"
+                          />
+                          {chName}
+                        </label>
+                        {checked && (
+                          <div className="mt-2 space-y-2">
+                            <div className="flex flex-wrap gap-1.5">
+                              {chTypes.map((t) => (
+                                <label key={t.name} className="flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-700">
+                                  <input
+                                    type="checkbox"
+                                    name={`type_${chName}`}
+                                    value={t.name}
+                                    defaultChecked={existingCh?.types.includes(t.name) ?? false}
+                                  />
+                                  {t.name}
+                                </label>
+                              ))}
+                            </div>
+                            <Field label="Biaya Channel (Rp)">
+                              <input
+                                name={`cost_${chName}`}
+                                type="number"
+                                min="0"
+                                defaultValue={existingCh?.cost ?? 0}
+                                className={inputCls}
+                              />
+                            </Field>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {errorMsg && <p className="text-xs font-semibold text-rose-700">{errorMsg}</p>}
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingAct(null)}
+                  disabled={saving}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="rounded-lg bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-60"
+                >
+                  {saving ? "Menyimpan..." : "Simpan Perubahan"}
                 </button>
               </div>
             </form>

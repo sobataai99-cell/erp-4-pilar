@@ -9,9 +9,9 @@ import { hasDb } from "@/db";
 import { canManage } from "@/lib/rbac";
 import { ACTIVITY_CATEGORIES, CAMPAIGN_TYPES, CHANNELS } from "@/lib/catalog";
 import {
-  createCampaignV2, createMarketingActivity, saveActivityAwareness, setCampaignStatus, updateCampaignChannel,
+  createCampaignV2, createMarketingActivity, saveActivityAwareness, setCampaignStatus, updateCampaignChannel, updateMarketingActivity,
 } from "@/app/actions-live";
-import { loadActivityAwareness } from "@/lib/awareness";
+import { loadActivityAwareness, loadActivityAwarenessLogs } from "@/lib/awareness";
 import { activityHierarchicalReport, campaignChannelReport } from "@/lib/marketing-report";
 import { ActivityCardList } from "./ActivityCardList";
 import { Card, CardHeader, PageHeader, Stat, Empty, Field, inputCls, SubmitButton, NoDbNote, RowButton, Badge } from "@/components/ui";
@@ -75,9 +75,9 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
   await connection();
   const params = await searchParams;
   const tab = TABS.some((t) => t.id === params.tab) ? params.tab! : "input";
-  const [campaigns, channels, leads, activities, activityTypes, touches, awarenessRows, audit, canEdit] = await Promise.all([
+  const [campaigns, channels, leads, activities, activityTypes, touches, awarenessRows, awarenessLogs, audit, canEdit] = await Promise.all([
     loadCampaigns(), loadCampaignChannels(), loadLeads(), loadMarketingActivities(),
-    loadActivityTypes(), loadLeadTouches(), loadActivityAwareness(), loadAudit(), canManage("Campaign & Promosi"),
+    loadActivityTypes(), loadLeadTouches(), loadActivityAwareness(), loadActivityAwarenessLogs(), loadAudit(), canManage("Campaign & Promosi"),
   ]);
   const isActive = (status: string) => !/dihentikan|selesai|nonaktif/i.test(status ?? "");
   const sortedCampaigns = [...campaigns].sort((a, b) => Number(isActive(b.status)) - Number(isActive(a.status)));
@@ -207,7 +207,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                       {rows.map((r) => {
                         const channelActs = activities
                           .filter((a) => a.campaignId === campaign.id)
-                          .map((a) => activityHierarchicalReport(a, leads, awarenessRows))
+                          .map((a) => activityHierarchicalReport(a, leads, awarenessRows, awarenessLogs))
                           .filter((rep) => rep.channels.some((c) => c.channel === r.channel));
 
                         return (
@@ -362,7 +362,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
       {tab === "aktivitas" && (() => {
         const reports = [...activities]
           .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""))
-          .map((a) => activityHierarchicalReport(a, leads, awarenessRows));
+          .map((a) => activityHierarchicalReport(a, leads, awarenessRows, awarenessLogs));
         const totalViews = reports.reduce((s, r) => s + r.totalViews, 0);
         const totalLeads = reports.reduce((s, r) => s + r.totalLeads, 0);
         const convPct = totalViews > 0 ? `${((totalLeads / totalViews) * 100).toFixed(2)}%` : "—";
@@ -371,7 +371,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
           <div className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-5">
             <Stat label="Total aktivitas" value={String(activities.length)} sub={`organik ${activities.filter((a) => a.cost === 0).length} · berbayar ${activities.filter((a) => a.cost > 0).length}`} variant="purple" />
             <Stat label="Total ditonton / views" value={totalViews.toLocaleString("id-ID")} sub="jalur awareness per sub-kegiatan" variant="cyan" />
-            <Stat label="Total biaya" value={String(activities.reduce((s, a) => s + a.cost, 0).toLocaleString("id-ID"))} variant="orange" />
+            <Stat label="Total biaya" value={String(reports.reduce((s, r) => s + r.totalCost, 0).toLocaleString("id-ID"))} variant="orange" />
             <Stat
               label="Lead dari aktivitas"
               value={String(totalLeads)}
@@ -383,7 +383,11 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
           <ActivityCardList
             reports={reports}
             canEdit={canEdit}
+            channels={CHANNELS}
+            categories={ACTIVITY_CATEGORIES}
+            activityTypes={activityTypes.filter((t) => t.active).map((t) => ({ channel: t.channel, name: t.name }))}
             onSaveAwareness={saveActivityAwareness}
+            onUpdateActivity={updateMarketingActivity}
           />
         </>
         );

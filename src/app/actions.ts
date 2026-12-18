@@ -231,6 +231,26 @@ export async function attachLeadToExistingCustomer(leadId: string): Promise<{ ok
   return r;
 }
 
+/** Lengkapi / ubah sub-kegiatan (Reels, Stories, dll.) pada lead yang menempel aktivitas. */
+export async function updateLeadSubActivity(formData: FormData): Promise<void> {
+  if (!db) return;
+  const leadId = str(formData.get("leadId"));
+  const subType = str(formData.get("activitySubType"));
+  if (!leadId) return;
+  await db
+    .update(schema.leads)
+    .set({ activitySubType: subType })
+    .where(eq(schema.leads.id, leadId));
+  await logAudit(
+    await currentActor(),
+    `Sub-kegiatan lead ${leadId} diperbarui`,
+    `Sub-kegiatan diset ke "${subType || "Umum"}"`,
+    { menu: "Marketing", entity: leadId },
+  );
+  revalidatePath("/marketing/leads");
+  revalidatePath("/marketing/campaigns");
+}
+
 /**
  * Lengkapi / ubah kontak lead yang sudah ada (logika + validasi di
  * src/lib/leads.ts). Form menyertakan `returnTo` (halaman asal, mis.

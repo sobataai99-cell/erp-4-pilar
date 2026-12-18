@@ -5,7 +5,7 @@ import { loadLeads, loadQuotations, loadSalesOrders, loadCustomers, loadCampaign
 import { hasDb } from "@/db";
 import { canManage } from "@/lib/rbac";
 import { LEAD_STAGES, LEAD_SOURCES, OPPORTUNITY_SOURCES, OPPORTUNITY_TYPES, labelOf, stageLabel } from "@/lib/catalog";
-import { createLead, updateLeadStage, convertLeadToCustomer, attachLeadToExistingCustomer } from "@/app/actions";
+import { createLead, updateLeadStage, convertLeadToCustomer, attachLeadToExistingCustomer, updateLeadSubActivity } from "@/app/actions";
 import { SalesSelect } from "@/components/SalesSelect";
 import { NO_SALES_VALUE, loadSalesOptions, currentLoginSalesSelection, salesAssignmentLabel } from "@/lib/sales";
 import { normalizePhone } from "@/lib/leads";
@@ -451,7 +451,30 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                   <Td className="max-w-[220px] text-xs leading-relaxed">
                     <>{labelOf(OPPORTUNITY_SOURCES, l.opportunitySource)} · {labelOf(OPPORTUNITY_TYPES, l.opportunityType)}<br /></>
                     {l.productId ? <>Produk: {productById.get(l.productId)?.name ?? l.productId}<br /></> : null}
-                    {l.activityId ? <>Aktivitas: {activityById.get(l.activityId)?.name ?? l.activityId}<br /></> : null}
+                    {l.activityId ? (
+                      <>
+                        Aktivitas: {activityById.get(l.activityId)?.name ?? l.activityId}
+                        {l.activitySubType ? ` (${l.activitySubType})` : ""}
+                        <br />
+                        {canEdit && !l.activitySubType && (() => {
+                          const act = activityById.get(l.activityId);
+                          const subOpts = act?.channels?.find((c) => c.channel === l.source)?.types ?? [];
+                          if (subOpts.length === 0) return null;
+                          return (
+                            <form action={updateLeadSubActivity} className="my-1 flex items-center gap-1">
+                              <input type="hidden" name="leadId" value={l.id} />
+                              <select name="activitySubType" defaultValue="" className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[11px]">
+                                <option value="" disabled hidden>Pilih sub-kegiatan…</option>
+                                {subOpts.map((t) => <option key={t} value={t}>{t}</option>)}
+                              </select>
+                              <button type="submit" className="rounded bg-blue-700 px-1.5 py-0.5 text-[10px] font-semibold text-white hover:bg-blue-800">
+                                Simpan
+                              </button>
+                            </form>
+                          );
+                        })()}
+                      </>
+                    ) : null}
                     {(touchCount.get(l.id) ?? 0) > 1 ? <>{touchCount.get(l.id)} sentuhan tercatat<br /></> : null}
                     {l.campaignId ? <>Campaign: {campaignById.get(l.campaignId)?.name ?? l.campaignId}<br /></> : null}
                     {l.referredByCustomerId ? <>Direferensikan oleh: {customerById.get(l.referredByCustomerId)?.name ?? l.referredByCustomerId} ({l.referredByCustomerId})</> : null}

@@ -1338,10 +1338,28 @@ export const marketingActivityAwareness = pgTable("marketing_activity_awareness"
   reach: integer("reach").notNull().default(0),
   interactions: integer("interactions").notNull().default(0),
   clicks: integer("clicks").notNull().default(0),
+  cost: integer("cost").notNull().default(0),
   updatedDate: text("updated_date").notNull().default(""),
   notes: text("notes").notNull().default(""),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 }, (t) => [unique("marketing_activity_awareness_unique").on(t.companyId, t.activityId, t.channel, t.subActivity)]);
+
+/** Riwayat update awareness per sub-kegiatan untuk melacak tren harian. */
+export const marketingActivityAwarenessLogs = pgTable("marketing_activity_awareness_logs", {
+  id: serial("id").primaryKey(),
+  companyId: integer("company_id").notNull().references(() => companies.id),
+  activityId: text("activity_id").notNull().references(() => marketingActivities.id, { onDelete: "cascade" }),
+  channel: text("channel").notNull(),
+  subActivity: text("sub_activity").notNull().default(""),
+  views: integer("views").notNull().default(0),
+  reach: integer("reach").notNull().default(0),
+  interactions: integer("interactions").notNull().default(0),
+  clicks: integer("clicks").notNull().default(0),
+  cost: integer("cost").notNull().default(0),
+  recordedDate: text("recorded_date").notNull().default(""),
+  notes: text("notes").notNull().default(""),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
 
 export const marketingLeadTargets = pgTable("marketing_lead_targets", {
   id: serial("id").primaryKey(),

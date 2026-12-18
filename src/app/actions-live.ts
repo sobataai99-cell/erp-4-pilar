@@ -264,7 +264,7 @@ export async function createMarketingActivity(formData: FormData): Promise<boole
   return true;
 }
 
-/** Simpan/update metrik awareness mandiri per (aktivitas, channel, sub-kegiatan). */
+/** Simpan/update metrik awareness mandiri per (aktivitas, channel, sub-kegiatan) + catat history log. */
 export async function saveActivityAwareness(formData: FormData): Promise<boolean> {
   if (!db) return false;
   await ensureAwarenessSchema();
@@ -276,6 +276,7 @@ export async function saveActivityAwareness(formData: FormData): Promise<boolean
   const reach = Math.max(0, num(formData.get("reach")));
   const interactions = Math.max(0, num(formData.get("interactions")));
   const clicks = Math.max(0, num(formData.get("clicks")));
+  const cost = Math.max(0, num(formData.get("cost")));
   const updatedDate = str(formData.get("updatedDate")) || todayStr();
   const notes = str(formData.get("notes"));
 
@@ -294,7 +295,7 @@ export async function saveActivityAwareness(formData: FormData): Promise<boolean
   if (existing.length > 0) {
     await db
       .update(schema.marketingActivityAwareness)
-      .set({ views, reach, interactions, clicks, updatedDate, notes, updatedAt: new Date() })
+      .set({ views, reach, interactions, clicks, cost, updatedDate, notes, updatedAt: new Date() })
       .where(eq(schema.marketingActivityAwareness.id, existing[0].id));
   } else {
     await db.insert(schema.marketingActivityAwareness).values({
@@ -306,17 +307,95 @@ export async function saveActivityAwareness(formData: FormData): Promise<boolean
       reach,
       interactions,
       clicks,
+      cost,
       updatedDate,
       notes,
     });
   }
+
+  await db.insert(schema.marketingActivityAwarenessLogs).values({
+    companyId: 1,
+    activityId,
+    channel,
+    subActivity,
+    views,
+    reach,
+    interactions,
+    clicks,
+    cost,
+    recordedDate: updatedDate,
+    notes,
+  });
+
   await audit(
     `Awareness ${activityId} (${channel}${subActivity ? ` - ${subActivity}` : ""}) diperbarui`,
-    `Views ${views}, jangkauan ${reach}, interaksi ${interactions}, klik ${clicks}${notes ? `, catatan: ${notes}` : ""}`,
+    `Views ${views}, jangkauan ${reach}, interaksi ${interactions}, klik ${clicks}, biaya ${cost}${notes ? `, catatan: ${notes}` : ""}`,
     "Marketing",
     activityId,
   );
   reval("/marketing/campaigns");
+  return true;
+}
+
+/** Edit aktivitas marketing: nama, kategori, catatan, serta daftar sub-kegiatan & biaya per channel. */
+export async function updateMarketingActivity(formData: FormData): Promise<boolean> {
+  if (!db) return false;
+  const activityId = str(formData.get("activityId"));
+  const name = str(formData.get("name"));
+  const category = str(formData.get("category"));
+  const notes = str(formData.get("notes"));
+  if (!activityId || !name || !(ACTIVITY_CATEGORIES as readonly string[]).includes(category)) return false;
+
+  const [existing] = await db
+    .select()
+    .from(schema.marketingActivities)
+    .where(eq(schema.marketingActivities.id, activityId));
+  if (!existing) return false;
+
+  const channelInputs = CHANNELS
+    .filter((channel) => str(formData.get(`use_${channel}`)) === "1")
+    .map((channel) => ({
+      channel,
+      types: formData.getAll(`type_${channel}`).map((v) => str(v)).filter(Boolean),
+      cost: Math.max(0, num(formData.get(`cost_${channel}`))),
+    }));
+  if (channelInputs.length === 0) return false;
+  if (channelInputs.some((c) => c.types.length === 0)) return false;
+
+  const totalCost = channelInputs.reduce((sum, c) => sum + c.cost, 0);
+  await db
+    .update(schema.marketingActivities)
+    .set({
+      name,
+      category,
+      notes,
+      channel: channelInputs.map((c) => c.channel).join(", "),
+      activityType: channelInputs.flatMap((c) => c.types).join(", "),
+      cost: totalCost,
+    })
+    .where(eq(schema.marketingActivities.id, activityId));
+
+  await db
+    .delete(schema.marketingActivityChannels)
+    .where(eq(schema.marketingActivityChannels.activityId, activityId));
+
+  for (const input of channelInputs) {
+    await db.insert(schema.marketingActivityChannels).values({
+      companyId: 1,
+      activityId,
+      channel: input.channel,
+      activityTypes: input.types.join(", "),
+      cost: input.cost,
+    });
+  }
+
+  await audit(
+    `Aktivitas marketing ${activityId} diubah`,
+    `${name} — ${category}, ${channelInputs.map((c) => `${c.channel} (${c.types.join("+")})`).join("; ")}, biaya ${totalCost}`,
+    "Marketing",
+    existing.campaignId ?? activityId,
+  );
+  reval("/marketing/campaigns", "/marketing/leads");
   return true;
 }
 

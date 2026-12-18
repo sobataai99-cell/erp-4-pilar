@@ -1,5 +1,5 @@
 import type { Campaign, CampaignChannel, Lead, MarketingActivity } from "./data";
-import type { ActivityAwarenessRow } from "./awareness";
+import type { ActivityAwarenessLog, ActivityAwarenessRow } from "./awareness";
 
 /** Lead yang dihitung rapot/KPI: terverifikasi saja. */
 export function countedLeads(leads: Lead[]): Lead[] {
@@ -101,6 +101,7 @@ export type SubActivityReport = {
   reach: number;
   interactions: number;
   clicks: number;
+  cost: number;
   updatedDate: string;
   notes: string;
   hasUpdate: boolean;
@@ -110,6 +111,9 @@ export type SubActivityReport = {
   won: number;
   wonValue: number;
   conversionPct: number | null;
+  costPerLead: number | null;
+  costPer1kViews: number | null;
+  history: ActivityAwarenessLog[];
 };
 
 export type ActivityChannelReport = {
@@ -158,9 +162,11 @@ export function activityHierarchicalReport(
   activity: MarketingActivity,
   leads: Lead[],
   awarenessRows: ActivityAwarenessRow[],
+  awarenessLogs: ActivityAwarenessLog[] = [],
 ): ActivityReportDetail {
   const mineLeads = countedLeads(leads).filter((l) => l.activityId === activity.id);
   const mineAwareness = awarenessRows.filter((a) => a.activityId === activity.id);
+  const mineLogs = awarenessLogs.filter((a) => a.activityId === activity.id);
   const rawChannels = activity.channels?.length
     ? activity.channels
     : [{ channel: activity.channel, types: activity.activityType ? [activity.activityType] : [], cost: activity.cost }];
@@ -188,8 +194,12 @@ export function activityHierarchicalReport(
       const aw = mineAwareness.find(
         (a) => a.channel === c.channel && (a.subActivity === subName || (dbSub === "" && a.subActivity === "")),
       );
+      const logs = mineLogs
+        .filter((a) => a.channel === c.channel && (a.subActivity === subName || (dbSub === "" && a.subActivity === "")))
+        .slice(0, 10);
       const subLeads = channelLeads.filter((l) => (l.activitySubType || "") === subName || (dbSub === "" && !(l.activitySubType || "")));
       const views = aw?.views ?? 0;
+      const subCost = aw?.cost ?? 0;
       const leadsNew = subLeads.filter((l) => l.category !== "eksisting").length;
       const leadsExisting = subLeads.filter((l) => l.category === "eksisting").length;
       const leadsTotal = subLeads.length;
@@ -200,6 +210,7 @@ export function activityHierarchicalReport(
         reach: aw?.reach ?? 0,
         interactions: aw?.interactions ?? 0,
         clicks: aw?.clicks ?? 0,
+        cost: subCost,
         updatedDate: aw?.updatedDate ?? "",
         notes: aw?.notes ?? "",
         hasUpdate: Boolean(aw),
@@ -209,9 +220,14 @@ export function activityHierarchicalReport(
         won: wonLeads.length,
         wonValue: wonLeads.reduce((s, l) => s + l.value, 0),
         conversionPct: views > 0 ? Number(((leadsTotal / views) * 100).toFixed(2)) : null,
+        costPerLead: leadsTotal > 0 ? Math.round(subCost / leadsTotal) : null,
+        costPer1kViews: views > 0 ? Math.round((subCost / views) * 1000) : null,
+        history: logs,
       };
     });
 
+    const sumSubCost = subActivities.reduce((s, x) => s + x.cost, 0);
+    const effectiveCost = sumSubCost > 0 ? sumSubCost : c.cost;
     const views = subActivities.reduce((s, x) => s + x.views, 0);
     const reach = subActivities.reduce((s, x) => s + x.reach, 0);
     const interactions = subActivities.reduce((s, x) => s + x.interactions, 0);
@@ -224,8 +240,8 @@ export function activityHierarchicalReport(
 
     return {
       channel: c.channel,
-      cost: c.cost,
-      isOrganic: c.cost === 0,
+      cost: effectiveCost,
+      isOrganic: effectiveCost === 0,
       views,
       reach,
       interactions,
@@ -237,8 +253,8 @@ export function activityHierarchicalReport(
       won: wonLeads.length,
       wonValue: wonLeads.reduce((s, l) => s + l.value, 0),
       conversionPct: views > 0 ? Number(((leadsTotal / views) * 100).toFixed(2)) : null,
-      costPerLead: leadsTotal > 0 ? Math.round(c.cost / leadsTotal) : null,
-      costPer1kViews: views > 0 ? Math.round((c.cost / views) * 1000) : null,
+      costPerLead: leadsTotal > 0 ? Math.round(effectiveCost / leadsTotal) : null,
+      costPer1kViews: views > 0 ? Math.round((effectiveCost / views) * 1000) : null,
       subActivities,
     };
   });
