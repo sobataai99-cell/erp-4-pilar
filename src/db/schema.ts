@@ -289,6 +289,8 @@ export const leads = pgTable("leads", {
   opportunityType: text("opportunity_type").notNull().default("order_baru"),
   /** Aktivitas marketing yang mengait lead ini (bila ada). */
   activityId: text("activity_id"),
+  /** Sub-kegiatan spesifik pada channel (mis. Reels, Stories, Broadcast). */
+  activitySubType: text("activity_sub_type").notNull().default(""),
   /** Produk yang diminati (kebutuhan) — pencarian master. */
   productId: text("product_id").references(() => products.id),
   /** Kunci kebutuhan ternormalisasi untuk aturan satu peluang aktif. */
@@ -1325,6 +1327,22 @@ export const marketingActivityChannels = pgTable("marketing_activity_channels", 
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (t) => [unique("marketing_activity_channels_company_activity_channel_unique").on(t.companyId, t.activityId, t.channel)]);
 
+/** Report awareness mandiri per (aktivitas, channel, sub-kegiatan). */
+export const marketingActivityAwareness = pgTable("marketing_activity_awareness", {
+  id: serial("id").primaryKey(),
+  companyId: integer("company_id").notNull().references(() => companies.id),
+  activityId: text("activity_id").notNull().references(() => marketingActivities.id, { onDelete: "cascade" }),
+  channel: text("channel").notNull(),
+  subActivity: text("sub_activity").notNull().default(""),
+  views: integer("views").notNull().default(0),
+  reach: integer("reach").notNull().default(0),
+  interactions: integer("interactions").notNull().default(0),
+  clicks: integer("clicks").notNull().default(0),
+  updatedDate: text("updated_date").notNull().default(""),
+  notes: text("notes").notNull().default(""),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (t) => [unique("marketing_activity_awareness_unique").on(t.companyId, t.activityId, t.channel, t.subActivity)]);
+
 export const marketingLeadTargets = pgTable("marketing_lead_targets", {
   id: serial("id").primaryKey(),
   companyId: integer("company_id").notNull().references(() => companies.id),
@@ -1341,6 +1359,7 @@ export const leadTouches = pgTable("lead_touches", {
   channel: text("channel").notNull().default(""),
   campaignId: text("campaign_id").references(() => campaigns.id),
   activityId: text("activity_id").references(() => marketingActivities.id),
+  activitySubType: text("activity_sub_type").notNull().default(""),
   note: text("note").notNull().default(""),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });

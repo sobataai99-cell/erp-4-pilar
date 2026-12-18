@@ -286,7 +286,14 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
             customers={customers.filter((c) => c.id !== "CUST-RETAIL").map((c) => ({ id: c.id, name: c.name, phone: c.phone, contactHandle: c.contactHandle }))}
             activities={activities
               .filter((a) => !a.campaignId || campaigns.some((c) => c.id === a.campaignId && !/dihentikan|selesai|nonaktif/i.test(c.status ?? "")))
-              .map((a) => ({ id: a.id, name: a.name, campaignId: a.campaignId, campaignName: campaignById.get(a.campaignId)?.name ?? "", channel: a.channel }))}
+              .map((a) => ({
+                id: a.id,
+                name: a.name,
+                campaignId: a.campaignId,
+                campaignName: campaignById.get(a.campaignId)?.name ?? "",
+                channel: a.channel,
+                channels: a.channels?.map((c) => ({ channel: c.channel, types: c.types })),
+              }))}
             salesOptions={salesOptions}
             defaultSales={defaultSales || NO_SALES_VALUE}
             productOptions={products.map((x) => ({ id: x.id, label: x.name, hint: rp(x.salePrice) }))}

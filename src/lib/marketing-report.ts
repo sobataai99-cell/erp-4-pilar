@@ -1,4 +1,5 @@
 import type { Campaign, CampaignChannel, Lead, MarketingActivity } from "./data";
+import type { ActivityAwarenessRow } from "./awareness";
 
 /** Lead yang dihitung rapot/KPI: terverifikasi saja. */
 export function countedLeads(leads: Lead[]): Lead[] {
@@ -91,6 +92,185 @@ export function activityResult(activity: MarketingActivity, leads: Lead[], touch
     wonValue: mine.filter((l) => l.stage === "menang").reduce((s, l) => s + l.value, 0),
     extraTouches: touches.filter((t) => t.activityId === activity.id).length,
     costPerLead: mine.length > 0 ? Math.round(activity.cost / mine.length) : null,
+  };
+}
+
+export type SubActivityReport = {
+  subActivity: string;
+  views: number;
+  reach: number;
+  interactions: number;
+  clicks: number;
+  updatedDate: string;
+  notes: string;
+  hasUpdate: boolean;
+  leadsNew: number;
+  leadsExisting: number;
+  leadsTotal: number;
+  won: number;
+  wonValue: number;
+  conversionPct: number | null;
+};
+
+export type ActivityChannelReport = {
+  channel: string;
+  cost: number;
+  isOrganic: boolean;
+  views: number;
+  reach: number;
+  interactions: number;
+  clicks: number;
+  leadsNew: number;
+  leadsExisting: number;
+  leadsTotal: number;
+  unassignedLeads: number;
+  won: number;
+  wonValue: number;
+  conversionPct: number | null;
+  costPerLead: number | null;
+  costPer1kViews: number | null;
+  subActivities: SubActivityReport[];
+};
+
+export type ActivityReportDetail = {
+  activity: MarketingActivity;
+  channels: ActivityChannelReport[];
+  totalViews: number;
+  totalReach: number;
+  totalInteractions: number;
+  totalClicks: number;
+  totalLeads: number;
+  totalLeadsNew: number;
+  totalLeadsExisting: number;
+  totalWon: number;
+  totalWonValue: number;
+  totalCost: number;
+  conversionPct: number | null;
+  costPerLead: number | null;
+  costPer1kViews: number | null;
+};
+
+/**
+ * Report hierarkis 3-level per aktivitas:
+ * Sub-Kegiatan (Reels, Stories, Broadcast, Status WA, dll.) -> Channel -> Aktivitas Total.
+ */
+export function activityHierarchicalReport(
+  activity: MarketingActivity,
+  leads: Lead[],
+  awarenessRows: ActivityAwarenessRow[],
+): ActivityReportDetail {
+  const mineLeads = countedLeads(leads).filter((l) => l.activityId === activity.id);
+  const mineAwareness = awarenessRows.filter((a) => a.activityId === activity.id);
+  const rawChannels = activity.channels?.length
+    ? activity.channels
+    : [{ channel: activity.channel, types: activity.activityType ? [activity.activityType] : [], cost: activity.cost }];
+
+  // Sertakan juga channel dari lead yang menempel aktivitas ini meski belum tercatat di konfigurasi channel.
+  const channelMap = new Map<string, { channel: string; types: string[]; cost: number }>();
+  for (const c of rawChannels) {
+    channelMap.set(c.channel, { channel: c.channel, types: [...c.types], cost: c.cost });
+  }
+  for (const l of mineLeads) {
+    if (l.source && !channelMap.has(l.source)) {
+      channelMap.set(l.source, { channel: l.source, types: l.activitySubType ? [l.activitySubType] : [], cost: 0 });
+    } else if (l.source && l.activitySubType) {
+      const entry = channelMap.get(l.source)!;
+      if (!entry.types.includes(l.activitySubType)) entry.types.push(l.activitySubType);
+    }
+  }
+
+  const channels: ActivityChannelReport[] = [...channelMap.values()].map((c) => {
+    const subNames = c.types.length > 0 ? c.types : ["Umum"];
+    const channelLeads = mineLeads.filter((l) => l.source === c.channel);
+
+    const subActivities: SubActivityReport[] = subNames.map((subName) => {
+      const dbSub = subName === "Umum" ? "" : subName;
+      const aw = mineAwareness.find(
+        (a) => a.channel === c.channel && (a.subActivity === subName || (dbSub === "" && a.subActivity === "")),
+      );
+      const subLeads = channelLeads.filter((l) => (l.activitySubType || "") === subName || (dbSub === "" && !(l.activitySubType || "")));
+      const views = aw?.views ?? 0;
+      const leadsNew = subLeads.filter((l) => l.category !== "eksisting").length;
+      const leadsExisting = subLeads.filter((l) => l.category === "eksisting").length;
+      const leadsTotal = subLeads.length;
+      const wonLeads = subLeads.filter((l) => l.stage === "menang");
+      return {
+        subActivity: subName,
+        views,
+        reach: aw?.reach ?? 0,
+        interactions: aw?.interactions ?? 0,
+        clicks: aw?.clicks ?? 0,
+        updatedDate: aw?.updatedDate ?? "",
+        notes: aw?.notes ?? "",
+        hasUpdate: Boolean(aw),
+        leadsNew,
+        leadsExisting,
+        leadsTotal,
+        won: wonLeads.length,
+        wonValue: wonLeads.reduce((s, l) => s + l.value, 0),
+        conversionPct: views > 0 ? Number(((leadsTotal / views) * 100).toFixed(2)) : null,
+      };
+    });
+
+    const views = subActivities.reduce((s, x) => s + x.views, 0);
+    const reach = subActivities.reduce((s, x) => s + x.reach, 0);
+    const interactions = subActivities.reduce((s, x) => s + x.interactions, 0);
+    const clicks = subActivities.reduce((s, x) => s + x.clicks, 0);
+    const leadsNew = channelLeads.filter((l) => l.category !== "eksisting").length;
+    const leadsExisting = channelLeads.filter((l) => l.category === "eksisting").length;
+    const leadsTotal = channelLeads.length;
+    const assignedCount = subActivities.reduce((s, x) => s + x.leadsTotal, 0);
+    const wonLeads = channelLeads.filter((l) => l.stage === "menang");
+
+    return {
+      channel: c.channel,
+      cost: c.cost,
+      isOrganic: c.cost === 0,
+      views,
+      reach,
+      interactions,
+      clicks,
+      leadsNew,
+      leadsExisting,
+      leadsTotal,
+      unassignedLeads: Math.max(0, leadsTotal - assignedCount),
+      won: wonLeads.length,
+      wonValue: wonLeads.reduce((s, l) => s + l.value, 0),
+      conversionPct: views > 0 ? Number(((leadsTotal / views) * 100).toFixed(2)) : null,
+      costPerLead: leadsTotal > 0 ? Math.round(c.cost / leadsTotal) : null,
+      costPer1kViews: views > 0 ? Math.round((c.cost / views) * 1000) : null,
+      subActivities,
+    };
+  });
+
+  const totalViews = channels.reduce((s, c) => s + c.views, 0);
+  const totalReach = channels.reduce((s, c) => s + c.reach, 0);
+  const totalInteractions = channels.reduce((s, c) => s + c.interactions, 0);
+  const totalClicks = channels.reduce((s, c) => s + c.clicks, 0);
+  const totalLeads = mineLeads.length;
+  const totalLeadsNew = mineLeads.filter((l) => l.category !== "eksisting").length;
+  const totalLeadsExisting = mineLeads.filter((l) => l.category === "eksisting").length;
+  const wonAll = mineLeads.filter((l) => l.stage === "menang");
+  const totalWon = wonAll.length;
+  const totalWonValue = wonAll.reduce((s, l) => s + l.value, 0);
+  const totalCost = channels.reduce((s, c) => s + c.cost, 0);
+
+  return {
+    activity,
+    channels,
+    totalViews,
+    totalReach,
+    totalInteractions,
+    totalClicks,
+    totalLeads,
+    totalLeadsNew,
+    totalLeadsExisting,
+    totalWon,
+    totalWonValue,
+    totalCost,
+    conversionPct: totalViews > 0 ? Number(((totalLeads / totalViews) * 100).toFixed(2)) : null,
+    costPerLead: totalLeads > 0 ? Math.round(totalCost / totalLeads) : null,
+    costPer1kViews: totalViews > 0 ? Math.round((totalCost / totalViews) * 1000) : null,
   };
 }
 

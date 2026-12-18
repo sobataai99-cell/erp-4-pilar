@@ -93,6 +93,7 @@ export async function createLead(formData: FormData): Promise<boolean> {
   const originRaw = str(formData.get("origin"));
   const campaignRaw = str(formData.get("campaignId"));
   const activityIdRaw = originRaw && originRaw !== "__bukan__" ? originRaw : str(formData.get("activityId"));
+  const activitySubType = activityIdRaw ? str(formData.get("activitySubType")) : "";
   const bukanAktivitas = originRaw === "__bukan__";
   if (touchTypeInput !== "personal" && !originRaw && !activityIdRaw) return false;
   if (touchTypeInput === "personal" && (originRaw || activityIdRaw)) return false;
@@ -182,7 +183,7 @@ export async function createLead(formData: FormData): Promise<boolean> {
   if (activeDuplicate) {
     await db.insert(schema.leadTouches).values({
       companyId: 1, leadId: activeDuplicate.id, channel: source,
-      campaignId: effectiveCampaignId, activityId, note: notes,
+      campaignId: effectiveCampaignId, activityId, activitySubType, note: notes,
     });
     await logAudit(await currentActor(), `Sentuhan tambahan lead ${activeDuplicate.id}`,
       `${name} — ${source}, kebutuhan sama; tidak menambah target/KPI/pipeline.`,
@@ -204,12 +205,12 @@ export async function createLead(formData: FormData): Promise<boolean> {
     salesEmployeeId: sales.assignment.salesEmployeeId,
     salesNoSales: sales.assignment.salesNoSales,
     referredByCustomerId,
-    category, opportunitySource, opportunityType, activityId, productId, needKey,
+    category, opportunitySource, opportunityType, activityId, activitySubType, productId, needKey,
     verificationStatus, touchType,
     followUpDate: str(formData.get("followUpDate")),
   });
   await db.insert(schema.leadTouches).values({
-    companyId: 1, leadId: id, channel: source, campaignId: effectiveCampaignId, activityId, note: "Sentuhan pertama",
+    companyId: 1, leadId: id, channel: source, campaignId: effectiveCampaignId, activityId, activitySubType, note: "Sentuhan pertama",
   });
   await logAudit(await currentActor(), `Lead ${id} dibuat`,
     `${name} — ${category === "eksisting" ? "Lead Eksisting" : "Lead New"}, ${source}, sumber peluang ${opportunitySource}, sales: ${salesAssignmentLabel(sales.assignment, sales.employeeName)}${verificationStatus === "perlu_verifikasi" ? ", PERLU VERIFIKASI" : ""}.`,

@@ -5,6 +5,7 @@ import * as schema from "@/db/schema";
 import { CATALOG_MODULES, CATALOG_ROLES, defaultLevel, type Level, type PillarId } from "./catalog";
 import { moduleMenuIndex } from "./menu";
 import { COA_SEED } from "./coa";
+import { ensureAwarenessSchema } from "./awareness";
 
 /**
  * Lapisan data ERP 4 Pilar.
@@ -53,7 +54,7 @@ export type BomRow = { productId: string; materialId: string; qty: number };
 export type StockRow = { productId: string; productName: string; type: string; unit: string; qty: number; minStock: number; costPrice: number; warehouse: string };
 export type StockMove = { productId: string; type: "masuk" | "keluar"; qty: number; refType: string; refId: string; note: string };
 export type Employee = { id: string; name: string; position: string; department: string; roleName: string; isSales: boolean; salesTeam?: string; joinDate: string; status: string; phone: string; email: string; salary: number; leaveBalance: number };
-export type Lead = { id: string; name: string; source: string; phone: string; contactHandle: string; email: string; address: string; notes: string; stage: string; value: number; campaignId: string; customerId: string; salesEmployeeId: string | null; salesNoSales: boolean; referredByCustomerId: string | null; createdAt: string; category: string; opportunitySource: string; opportunityType: string; activityId: string; productId: string; verificationStatus: string; touchType: string; followUpDate: string; lostReason: string; touchCount?: number };
+export type Lead = { id: string; name: string; source: string; phone: string; contactHandle: string; email: string; address: string; notes: string; stage: string; value: number; campaignId: string; customerId: string; salesEmployeeId: string | null; salesNoSales: boolean; referredByCustomerId: string | null; createdAt: string; category: string; opportunitySource: string; opportunityType: string; activityId: string; activitySubType?: string; productId: string; verificationStatus: string; touchType: string; followUpDate: string; lostReason: string; touchCount?: number };
 
 /** Kunci sortir daftar lead. "tanggal" = createdAt (tanggal lead dibuat). */
 export type LeadSortKey = "id" | "nama" | "sumber" | "tahap" | "nilai" | "tanggal";
@@ -355,6 +356,7 @@ function toLeadRow(row: typeof schema.leads.$inferSelect): Lead {
     opportunitySource: row.opportunitySource ?? "datang_sendiri",
     opportunityType: row.opportunityType ?? "order_baru",
     activityId: row.activityId ?? "",
+    activitySubType: row.activitySubType ?? "",
     productId: row.productId ?? "",
     verificationStatus: row.verificationStatus ?? "terverifikasi",
     touchType: row.touchType ?? "non_personal",
@@ -389,6 +391,7 @@ export async function loadLeads(opts?: { sort?: LeadSortKey; dir?: SortDir }): P
   const dir = opts?.dir ?? "desc";
   if (db) {
     try {
+      await ensureAwarenessSchema();
       const col = LEAD_SORT_COLUMNS[sort];
       const rows = await db
         .select()

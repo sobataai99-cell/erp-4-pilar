@@ -6,7 +6,14 @@ import { MasterSearch, type MasterOption } from "@/components/MasterSearch";
 import { SalesSelect, type SalesOption } from "@/components/SalesSelect";
 
 export type LeadFormCustomer = { id: string; name: string; phone: string; contactHandle: string };
-export type LeadFormActivity = { id: string; name: string; campaignId: string; campaignName: string; channel: string };
+export type LeadFormActivity = {
+  id: string;
+  name: string;
+  campaignId: string;
+  campaignName: string;
+  channel: string;
+  channels?: { channel: string; types: string[] }[];
+};
 
 function normalizePhone(raw: string): string {
   const digits = raw.replace(/\D/g, "");
@@ -55,6 +62,7 @@ export function LeadForm({
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [handle, setHandle] = useState("");
+  const [source, setSource] = useState("");
   const [origin, setOrigin] = useState("");
   const [resetKey, setResetKey] = useState(0);
   const submitting = useRef(false);
@@ -73,6 +81,7 @@ export function LeadForm({
         setName("");
         setPhone("");
         setHandle("");
+        setSource("");
         setOrigin("");
         setResetKey((k) => k + 1);
       }
@@ -104,6 +113,13 @@ export function LeadForm({
   }, [name, phone, handle, customers]);
 
   const chosenActivity = activities.find((a) => a.id === origin);
+  const subTypeOptions = useMemo(() => {
+    if (!chosenActivity?.channels?.length) return [];
+    const filtered = source
+      ? chosenActivity.channels.filter((c) => c.channel === source)
+      : chosenActivity.channels;
+    return [...new Set(filtered.flatMap((c) => c.types))];
+  }, [chosenActivity, source]);
 
   return (
     <form onSubmit={onSubmit} className="grid gap-2.5 p-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -117,7 +133,7 @@ export function LeadForm({
         <input name="contactHandle" value={handle} onChange={(e) => setHandle(e.target.value)} className={inputCls} placeholder="Mis. @toko.kita atau nama akun Shopee" />
       </Field>
       <Field label="Channel Asal *">
-        <select name="source" required defaultValue="" className={inputCls}>
+        <select name="source" required value={source} onChange={(e) => setSource(e.target.value)} className={inputCls}>
           <option value="" disabled hidden>Pilih channel asal…</option>
           {sources.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
@@ -139,9 +155,19 @@ export function LeadForm({
         </p>
       )}
       {chosenActivity && (
-        <p className="self-end text-xs text-slate-600">
-          Campaign terbaca dari aktivitas: <strong>{chosenActivity.campaignName || "Tanpa campaign (aktivitas berdiri sendiri)"}</strong>
-        </p>
+        <>
+          {subTypeOptions.length > 0 && (
+            <Field label="Sub-Kegiatan" hint="Opsional — agar report per Reels / Stories / Status WA terpecah akurat.">
+              <select name="activitySubType" defaultValue="" className={inputCls}>
+                <option value="">Semua / Umum ({source || "semua channel"})</option>
+                {subTypeOptions.map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </Field>
+          )}
+          <p className="self-end text-xs text-slate-600">
+            Campaign terbaca dari aktivitas: <strong>{chosenActivity.campaignName || "Tanpa campaign (aktivitas berdiri sendiri)"}</strong>
+          </p>
+        </>
       )}
       <div
         className={`rounded-xl border border-dashed px-3 py-2 text-xs sm:col-span-2 lg:col-span-3 ${

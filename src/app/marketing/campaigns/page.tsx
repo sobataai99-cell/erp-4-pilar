@@ -8,9 +8,11 @@ import { hasDb } from "@/db";
 import { canManage } from "@/lib/rbac";
 import { ACTIVITY_CATEGORIES, CAMPAIGN_TYPES, CHANNELS } from "@/lib/catalog";
 import {
-  createCampaignV2, createMarketingActivity, setCampaignStatus, updateCampaignChannel,
+  createCampaignV2, createMarketingActivity, saveActivityAwareness, setCampaignStatus, updateCampaignChannel,
 } from "@/app/actions-live";
-import { activityResult, campaignChannelReport } from "@/lib/marketing-report";
+import { loadActivityAwareness } from "@/lib/awareness";
+import { activityHierarchicalReport, campaignChannelReport } from "@/lib/marketing-report";
+import { ActivityCardList } from "./ActivityCardList";
 import { Card, CardHeader, PageHeader, Stat, TableWrap, Th, Td, Money, Empty, Field, inputCls, SubmitButton, NoDbNote, RowButton, Badge } from "@/components/ui";
 import { CampaignChannelPicker, ActivityMultiChannelFields } from "./CampaignForms";
 import { ResetForm } from "@/components/ResetForm";
@@ -51,9 +53,9 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
   await connection();
   const params = await searchParams;
   const tab = TABS.some((t) => t.id === params.tab) ? params.tab! : "input";
-  const [campaigns, channels, leads, activities, activityTypes, touches, audit, canEdit] = await Promise.all([
+  const [campaigns, channels, leads, activities, activityTypes, touches, awarenessRows, audit, canEdit] = await Promise.all([
     loadCampaigns(), loadCampaignChannels(), loadLeads(), loadMarketingActivities(),
-    loadActivityTypes(), loadLeadTouches(), loadAudit(), canManage("Campaign & Promosi"),
+    loadActivityTypes(), loadLeadTouches(), loadActivityAwareness(), loadAudit(), canManage("Campaign & Promosi"),
   ]);
   const isActive = (status: string) => !/dihentikan|selesai|nonaktif/i.test(status ?? "");
   const sortedCampaigns = [...campaigns].sort((a, b) => Number(isActive(b.status)) - Number(isActive(a.status)));
@@ -267,33 +269,13 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
               variant="blue"
             />
           </div>
-          <Card>
-            <CardHeader title="Dashboard Aktivitas Marketing" sub="Hasil terbaca dari lead yang menempel aktivitas ini." />
-            <TableWrap>
-              <table className="w-full min-w-[860px] border-collapse">
-                <thead><tr className="border-b border-slate-200 bg-slate-100">
-                  <Th>Aktivitas</Th><Th>Kategori Tujuan</Th><Th>Channel / Jenis</Th><Th>Biaya</Th><Th>Lead New</Th><Th>Lead Eksisting</Th><Th>Menang</Th><Th>Biaya per lead</Th>
-                </tr></thead>
-                <tbody>
-                  {[...activities].sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? "")).map((a) => {
-                    const r = activityResult(a, leads, touches);
-                    return (
-                      <tr key={a.id} className="border-b border-slate-100 last:border-0">
-                        <Td className="font-semibold text-slate-900">{a.name}<span className="block text-xs font-normal text-slate-400">{a.id}{a.campaignId ? ` · ${a.campaignId}` : ""}{a.createdAt ? ` · ${fmtDate(a.createdAt.slice(0, 10))}` : ""}</span></Td>
-                        <Td className="text-xs">{a.category}</Td>
-                        <Td className="text-xs">{(a.channels ?? []).map((c) => <span key={c.channel} className="block">{c.channel}: {c.types.join(", ") || "—"} · <Money value={c.cost} /></span>)}</Td>
-                        <Td><Money value={a.cost} /> <Badge tone={a.cost === 0 ? "emerald" : "amber"}>{a.cost === 0 ? "Organik" : "Berbayar"}</Badge></Td>
-                        <Td>{r.leadsNew}</Td><Td>{r.leadsExisting}</Td>
-                        <Td>{r.won} · <Money value={r.wonValue} /></Td>
-                        <Td>{r.costPerLead === null ? "—" : <Money value={r.costPerLead} />}</Td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-              {activities.length === 0 && <Empty text="Belum ada aktivitas marketing tercatat." />}
-            </TableWrap>
-          </Card>
+          <ActivityCardList
+            reports={[...activities]
+              .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""))
+              .map((a) => activityHierarchicalReport(a, leads, awarenessRows))}
+            canEdit={canEdit}
+            onSaveAwareness={saveActivityAwareness}
+          />
         </>
       )}
     </div>

@@ -6,9 +6,10 @@
  * pendapatan lain-lain, verifikasi lead.
  */
 import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
+import { ensureAwarenessSchema } from "@/lib/awareness";
 import { currentActor, getSessionUser } from "@/lib/auth";
 import { writeAudit } from "@/lib/audit";
 import { nextDocId, nextJournalId, postJournal, adjustStock } from "@/lib/journal";
@@ -260,6 +261,62 @@ export async function createMarketingActivity(formData: FormData): Promise<boole
     `${name} — ${category}, ${channelInputs.map((c) => `${c.channel} (${c.types.join("+")})`).join("; ")}, biaya ${cost} (${cost === 0 ? "organik" : "berbayar"})${campaignId ? `, campaign ${campaignId}` : ""}`,
     "Marketing", campaignId ?? id);
   reval("/marketing/campaigns", "/marketing/leads");
+  return true;
+}
+
+/** Simpan/update metrik awareness mandiri per (aktivitas, channel, sub-kegiatan). */
+export async function saveActivityAwareness(formData: FormData): Promise<boolean> {
+  if (!db) return false;
+  await ensureAwarenessSchema();
+  const activityId = str(formData.get("activityId"));
+  const channel = str(formData.get("channel"));
+  const subActivity = str(formData.get("subActivity"));
+  if (!activityId || !channel) return false;
+  const views = Math.max(0, num(formData.get("views")));
+  const reach = Math.max(0, num(formData.get("reach")));
+  const interactions = Math.max(0, num(formData.get("interactions")));
+  const clicks = Math.max(0, num(formData.get("clicks")));
+  const updatedDate = str(formData.get("updatedDate")) || todayStr();
+  const notes = str(formData.get("notes"));
+
+  const existing = await db
+    .select({ id: schema.marketingActivityAwareness.id })
+    .from(schema.marketingActivityAwareness)
+    .where(
+      and(
+        eq(schema.marketingActivityAwareness.companyId, 1),
+        eq(schema.marketingActivityAwareness.activityId, activityId),
+        eq(schema.marketingActivityAwareness.channel, channel),
+        eq(schema.marketingActivityAwareness.subActivity, subActivity),
+      ),
+    );
+
+  if (existing.length > 0) {
+    await db
+      .update(schema.marketingActivityAwareness)
+      .set({ views, reach, interactions, clicks, updatedDate, notes, updatedAt: new Date() })
+      .where(eq(schema.marketingActivityAwareness.id, existing[0].id));
+  } else {
+    await db.insert(schema.marketingActivityAwareness).values({
+      companyId: 1,
+      activityId,
+      channel,
+      subActivity,
+      views,
+      reach,
+      interactions,
+      clicks,
+      updatedDate,
+      notes,
+    });
+  }
+  await audit(
+    `Awareness ${activityId} (${channel}${subActivity ? ` - ${subActivity}` : ""}) diperbarui`,
+    `Views ${views}, jangkauan ${reach}, interaksi ${interactions}, klik ${clicks}${notes ? `, catatan: ${notes}` : ""}`,
+    "Marketing",
+    activityId,
+  );
+  reval("/marketing/campaigns");
   return true;
 }
 
