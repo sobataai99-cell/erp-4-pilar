@@ -11,7 +11,8 @@ import { NO_SALES_VALUE, loadSalesOptions, currentLoginSalesSelection, salesAssi
 import { normalizePhone } from "@/lib/leads";
 import { getMemberData } from "@/app/actions-member";
 import { ContactLinks } from "@/components/ContactLinks";
-import { TimeFilterFields, parseTimeFilter, leadInTimeFilter } from "@/components/TimeFilterFields";
+import { parseTimeFilter, leadInTimeFilter } from "@/components/TimeFilterFields";
+import { TimeFilterPanel } from "@/components/TimeFilterPanel";
 import { MasterSearch } from "@/components/MasterSearch";
 import { verifyLead } from "@/app/actions-live";
 import StageSelect from "./StageSelect";
@@ -315,7 +316,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
           <Field label="Cari">
             <input name="q" defaultValue={q} className={inputCls} placeholder="Nama / telepon / username / email / alamat" />
           </Field>
-          <TimeFilterFields filter={timeFilter} />
+          <TimeFilterPanel filter={timeFilter} />
           <Field label="Channel Asal">
             <select name="sumber" defaultValue={sumber} className={inputCls}>
               <option value="semua">Semua channel asal</option>

@@ -10,7 +10,8 @@ import { SalesSelect } from "@/components/SalesSelect";
 import { MasterSearch } from "@/components/MasterSearch";
 import { NO_SALES_VALUE, loadSalesOptions, currentLoginSalesSelection, salesAssignmentLabel } from "@/lib/sales";
 import { ContactLinks } from "@/components/ContactLinks";
-import { TimeFilterFields, parseTimeFilter, leadInTimeFilter } from "@/components/TimeFilterFields";
+import { parseTimeFilter, leadInTimeFilter } from "@/components/TimeFilterFields";
+import { TimeFilterPanel } from "@/components/TimeFilterPanel";
 import StageSelect from "@/app/marketing/leads/StageSelect";
 import { ResetForm } from "@/components/ResetForm";
 import { Card, CardHeader, PageHeader, Stat, TableWrap, Th, Td, Money, Empty, Field, inputCls, SubmitButton, NoDbNote, RowButton } from "@/components/ui";
@@ -193,7 +194,7 @@ export default async function SalesPipelinePage({ searchParams }: { searchParams
           <Field label="Cari">
             <input name="q" defaultValue={q} className={inputCls} placeholder="Nama / telepon / username / email / alamat" />
           </Field>
-          <TimeFilterFields filter={timeFilter} />
+          <TimeFilterPanel filter={timeFilter} />
           <Field label="Kategori">
             <select name="kategori" defaultValue={kategori} className={inputCls}>
               <option value="semua">Semua (All)</option>

@@ -1028,3 +1028,37 @@ yang sama).
   masih mengharap label tahap "Baru" padahal label live "Tertarik"
   (sudah begitu di bf5a11ff, bukan dari perubahan ini).
 - BELUM push — menunggu konfirmasi segar Amir pegang HP.
+
+## Filter waktu pipeline satu panel otomatis (2026-12-19, belum push)
+
+- Standar Amir: pelajari update dari real kode terbaru lengkap sebelum
+  eksekusi, jangan rubah flow/logic/desain yang tidak berhubungan,
+  contoh desain menu lain dicontoh persis. Cek kode terbaru: head
+  remote ed55c46a sama persis sync record 42 entri (214 path), tidak
+  ada perbaikan luar baru, tidak ada yang tertimpa.
+- Amir (tangkapan layar filter waktu baru live): jaga logika ini —
+  kalau ada filter bulan, Waktu otomatis jangan Semua waktu; buatkan
+  1 panel saja, tombol kecil semua bulan di panel itu, tidak usah
+  tekan tombol Filter, otomatis setelah terpilih filter jalan. Gaya
+  flow otomatis compact adalah style editor/developer Amir.
+- Dibangun: komponen client baru src/components/TimeFilterPanel.tsx —
+  satu panel compact [Semua waktu] [‹ tahun ›] [Jan..Des], gaya
+  tombol kecil mencontoh persis tombol centang channel campaign
+  (rounded-full px-2.5 py-1, aktif biru). Klik bulan langsung jalan
+  (router.push, mode bulan tertentu otomatis), klik Semua waktu
+  membersihkan bulan; filter lain di form yang sama (search,
+  kategori, regu, tahap, sortir, per halaman) ikut terbawa apa
+  adanya tanpa menunggu tombol Filter mereka. Diterapkan konsisten
+  di Lead & Pipeline Marketing tab Daftar + tab Pipeline dan
+  Pipeline & Follow-up Sales. Select Waktu + input month lama
+  dihapus; parseTimeFilter menjaga logika: URL bertentangan
+  waktu=semua&periode=... dibaca Semua waktu dan bulan dibuang,
+  periode saja otomatis bulan tertentu. Aturan gaya dicatat di
+  Pengaturan > Aturan & Keputusan (Tampilan dan flow otomatis
+  compact). Flow/logic/desain lain tidak diubah.
+- Uji: tsc + build bersih; test-filter-waktu-pipeline-http 13/13
+  (server uji 3105 dimatikan per-PID, cleanup lead+sesi uji bersih,
+  target Desember utuh Rp35jt = New Rp5jt + Eksisting Rp30jt).
+- BELUM push — menunggu konfirmasi segar Amir pegang HP. Manifest
+  snapshot ±215 file teks (214 + TimeFilterPanel.tsx), kecualikan
+  sync record + 3 biner remote.

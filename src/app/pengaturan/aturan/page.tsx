@@ -60,6 +60,14 @@ const SECTIONS: { title: string; items: string[] }[] = [
       "Modul baru tidak boleh hanya judul: dikaji dulu (data, dokumen, relasi, jurnal, hak akses) lalu dikembangkan beneran.",
     ],
   },
+  {
+    title: "Tampilan dan flow otomatis compact",
+    items: [
+      "Filter dan pilihan dibuat satu panel tombol kecil yang compact; begitu terpilih langsung jalan tanpa menekan tombol Filter/Terapkan.",
+      "Keadaan yang bertentangan tidak boleh tampil bersamaan: pada filter waktu pipeline, memilih bulan otomatis mode bulan tertentu dan memilih Semua waktu membersihkan bulan.",
+      "Filter waktu semua pipeline (Lead & Pipeline Marketing dan Pipeline Sales) satu panel: Semua waktu, geser tahun, dan tombol bulan Jan–Des; menyaring tanggal lead masuk dan tetap bekerja bersama search/filter lain.",
+    ],
+  },
 ];
 
 export default function AturanPage() {

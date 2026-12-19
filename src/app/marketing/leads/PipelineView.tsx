@@ -3,7 +3,8 @@ import { LEAD_STAGES, STAGE_LABELS } from "@/lib/catalog";
 import { computePipeline, type StageKey } from "@/lib/pipeline";
 import { rp, type Lead, type Quotation, type SalesOrder } from "@/lib/data";
 import { Card, CardHeader, TableWrap, Th, Td, Money, Empty, Stat, Field, inputCls, SubmitButton } from "@/components/ui";
-import { TimeFilterFields, type TimeFilter } from "@/components/TimeFilterFields";
+import type { TimeFilter } from "@/components/TimeFilterFields";
+import { TimeFilterPanel } from "@/components/TimeFilterPanel";
 import { ContactLinks } from "@/components/ContactLinks";
 
 const STAGE_LABEL = STAGE_LABELS;
@@ -85,7 +86,7 @@ export default function PipelineView({
         <Field label="Cari">
           <input name="q" defaultValue={q} className={inputCls} placeholder="Nama / telepon / username / email / alamat" />
         </Field>
-        <TimeFilterFields filter={timeFilter} />
+        <TimeFilterPanel filter={timeFilter} />
         <div className="flex gap-2">
           <SubmitButton label="Filter" />
           <a href="/marketing/leads?view=pipeline" className="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-50">Reset</a>
