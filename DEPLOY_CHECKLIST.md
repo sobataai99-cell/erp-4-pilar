@@ -1000,3 +1000,31 @@ yang sama).
 - Diterapkan: daftar lead Marketing (refactor ke komponen bersama), Pipeline Sales (antrian serah terima + tabel, sebelumnya teks "Buka WhatsApp"/"Telepon"), OmniChat (Hubungi Lead), Customer (kontak logo WA/email/akun), PipelineView detail tahap (kolom Kontak), Supplier & Purchasing + Purchasing (nomor supplier logo), HR Karyawan (nomor logo). Aturan ditambah di Pengaturan > Aturan & Keputusan.
 - Uji: tsc + build bersih; baru test-logo-kontak-http 9/9 (lead/pipeline/omnichat/customer 200 tanpa teks tombol kontak, logo bertitle tampil); regresi test-penilaian-campaign 14/14 + HTTP 8/8, test-leads-kontak 30/30, test-marketing-logic 16/16 (target Desember utuh Rp35jt). Server uji 3105 dimatikan per-PID.
 - BELUM push gabungan (penilaian campaign + logo kontak) — menunggu konfirmasi segar Amir pegang HP.
+
+## Filter waktu semua pipeline (2026-12-19, belum push)
+
+- Standar Amir: pelajari update selalu sebelum eksekusi, basis real kode
+  yang sudah diterapkan; jangan rubah yang tidak berhubungan (flow,
+  logic, desain); contoh desain menu lain dicontoh persis.
+- Cek kode terbaru: head remote bergerak di luar Muse bf5a11ff →
+  2e25241 (gabung Distribusi Target ke Target & Laporan Penjualan,
+  Pendapatan Lain-lain ke Kas & Bank; 6 file). Lokal diverifikasi
+  persis bf5a11ff (211 path, nol beda), direkonsiliasi 6 file itu,
+  sync record 41 entri terakhir 2e25241 (212 path). Tidak tertimpa.
+- Amir: semua pipeline selain search juga filter waktu — Semua waktu
+  (all time, bawaan) atau bulan + tahun tertentu, menyaring tanggal
+  lead masuk. Komponen bersama src/components/TimeFilterFields.tsx
+  (Field + inputCls + input type=month periode YYYY-MM, gaya filter
+  yang sudah ada). Diterapkan: Lead & Pipeline Marketing tab Daftar
+  (search lama + waktu) dan tab Pipeline (search + waktu, ringkasan
+  dan detail ikut terfilter), Pipeline & Follow-up Sales (search +
+  waktu; antrian serah terima, statistik, tabel ikut terfilter).
+  Filter lain yang sudah ada tetap jalan bersama filter waktu.
+  Flow/logic/desain lain tidak diubah.
+- Uji: tsc + build bersih; baru test-filter-waktu-pipeline-http 11/11
+  (server uji 3105 dimatikan per-PID, cleanup lead+sesi uji bersih,
+  target Desember utuh Rp35jt = New Rp5jt + Eksisting Rp30jt).
+  Regresi test-pipeline-http 19/24 — 5 gagal lama karena uji itu
+  masih mengharap label tahap "Baru" padahal label live "Tertarik"
+  (sudah begitu di bf5a11ff, bukan dari perubahan ini).
+- BELUM push — menunggu konfirmasi segar Amir pegang HP.

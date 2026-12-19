@@ -10,6 +10,7 @@ import { SalesSelect } from "@/components/SalesSelect";
 import { MasterSearch } from "@/components/MasterSearch";
 import { NO_SALES_VALUE, loadSalesOptions, currentLoginSalesSelection, salesAssignmentLabel } from "@/lib/sales";
 import { ContactLinks } from "@/components/ContactLinks";
+import { TimeFilterFields, parseTimeFilter, leadInTimeFilter } from "@/components/TimeFilterFields";
 import StageSelect from "@/app/marketing/leads/StageSelect";
 import { ResetForm } from "@/components/ResetForm";
 import { Card, CardHeader, PageHeader, Stat, TableWrap, Th, Td, Money, Empty, Field, inputCls, SubmitButton, NoDbNote, RowButton } from "@/components/ui";
@@ -19,9 +20,11 @@ async function changeStage(formData: FormData) {
   await updateLeadStage(String(formData.get("leadId")), String(formData.get("stage")));
 }
 
-export default async function SalesPipelinePage({ searchParams }: { searchParams: Promise<{ kategori?: string; regu?: string }> }) {
+export default async function SalesPipelinePage({ searchParams }: { searchParams: Promise<{ q?: string; waktu?: string; periode?: string; kategori?: string; regu?: string }> }) {
   await connection();
   const params = await searchParams;
+  const q = (params.q ?? "").trim();
+  const timeFilter = parseTimeFilter(params);
   const kategori = params.kategori === "new" || params.kategori === "eksisting" ? params.kategori : "semua";
   const regu = ["online", "offline", "tanpa_sales"].includes(params.regu ?? "") ? params.regu! : "semua";
   const [leads, customers, employees, touches, products, orders, salesOptions, defaultSales, canEdit] = await Promise.all([
@@ -33,7 +36,15 @@ export default async function SalesPipelinePage({ searchParams }: { searchParams
   const productById = new Map(products.map((p) => [p.id, p]));
   const touchCount = new Map<string, number>();
   for (const t of touches) touchCount.set(t.leadId, (touchCount.get(t.leadId) ?? 0) + 1);
-  const verified = leads.filter((l) => l.verificationStatus !== "perlu_verifikasi");
+  const verified = leads.filter((l) => {
+    if (l.verificationStatus === "perlu_verifikasi") return false;
+    if (!leadInTimeFilter(l.createdAt, timeFilter)) return false;
+    if (q) {
+      const hay = `${l.name} ${l.phone} ${l.contactHandle} ${l.email ?? ""} ${l.address ?? ""}`.toLowerCase();
+      if (!hay.includes(q.toLowerCase())) return false;
+    }
+    return true;
+  });
   const handover = verified.filter((l) => l.stage === "baru" && l.touchType !== "personal");
   const salesStages = LEAD_STAGES.filter((s) => s !== "baru");
   const filtered = verified.filter((l) => {
@@ -179,6 +190,10 @@ export default async function SalesPipelinePage({ searchParams }: { searchParams
       <Card>
         <CardHeader title="Pipeline Sales" sub="Prospek sampai Menang/Kalah; perubahan tahap tercermin di Marketing." />
         <form method="get" className="flex flex-wrap items-end gap-3 border-b border-slate-100 px-3 py-2.5">
+          <Field label="Cari">
+            <input name="q" defaultValue={q} className={inputCls} placeholder="Nama / telepon / username / email / alamat" />
+          </Field>
+          <TimeFilterFields filter={timeFilter} />
           <Field label="Kategori">
             <select name="kategori" defaultValue={kategori} className={inputCls}>
               <option value="semua">Semua (All)</option>
@@ -194,7 +209,10 @@ export default async function SalesPipelinePage({ searchParams }: { searchParams
               <option value="tanpa_sales">Tanpa sales</option>
             </select>
           </Field>
-          <SubmitButton label="Filter" />
+          <div className="flex gap-2">
+            <SubmitButton label="Filter" />
+            <a href="/sales/pipeline" className="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-50">Reset</a>
+          </div>
         </form>
         <div className="flex flex-wrap gap-2 border-b border-slate-100 px-5 py-3">
           {salesStages.map((stage) => (

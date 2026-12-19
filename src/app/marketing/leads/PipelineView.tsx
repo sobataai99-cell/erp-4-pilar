@@ -2,7 +2,8 @@ import Link from "next/link";
 import { LEAD_STAGES, STAGE_LABELS } from "@/lib/catalog";
 import { computePipeline, type StageKey } from "@/lib/pipeline";
 import { rp, type Lead, type Quotation, type SalesOrder } from "@/lib/data";
-import { Card, CardHeader, TableWrap, Th, Td, Money, Empty, Stat } from "@/components/ui";
+import { Card, CardHeader, TableWrap, Th, Td, Money, Empty, Stat, Field, inputCls, SubmitButton } from "@/components/ui";
+import { TimeFilterFields, type TimeFilter } from "@/components/TimeFilterFields";
 import { ContactLinks } from "@/components/ContactLinks";
 
 const STAGE_LABEL = STAGE_LABELS;
@@ -42,12 +43,16 @@ export default function PipelineView({
   salesOrders,
   tahapRaw,
   pageRaw,
+  q = "",
+  timeFilter = { waktu: "semua", periode: "" },
 }: {
   leads: Lead[];
   quotations: Quotation[];
   salesOrders: SalesOrder[];
   tahapRaw: string;
   pageRaw: string;
+  q?: string;
+  timeFilter?: TimeFilter;
 }) {
   const { summary, stages } = computePipeline(leads, quotations, salesOrders);
 
@@ -65,6 +70,8 @@ export default function PipelineView({
   const href = (t: string, p: number) => {
     const qs = new URLSearchParams();
     qs.set("view", "pipeline");
+    if (q) qs.set("q", q);
+    if (timeFilter.waktu === "periode") { qs.set("waktu", "periode"); qs.set("periode", timeFilter.periode); }
     if (t !== "baru") qs.set("tahap", t);
     if (p !== 1) qs.set("page", String(p));
     return `/marketing/leads?${qs.toString()}`;
@@ -72,6 +79,18 @@ export default function PipelineView({
 
   return (
     <div>
+      <form method="get" className="mb-3 flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+        <input type="hidden" name="view" value="pipeline" />
+        {tahap !== "baru" && <input type="hidden" name="tahap" value={tahap} />}
+        <Field label="Cari">
+          <input name="q" defaultValue={q} className={inputCls} placeholder="Nama / telepon / username / email / alamat" />
+        </Field>
+        <TimeFilterFields filter={timeFilter} />
+        <div className="flex gap-2">
+          <SubmitButton label="Filter" />
+          <a href="/marketing/leads?view=pipeline" className="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-50">Reset</a>
+        </div>
+      </form>
       <p className="mb-3 text-sm text-slate-500">Ringkasan per tahap — klik kartu untuk melihat detail lead-nya. Pindah tahap tetap dari tampilan Daftar.</p>
 
       {/* ── Baris ringkasan ─────────────────────────────────────────── */}
@@ -156,7 +175,7 @@ export default function PipelineView({
                   <Td>{l.phone || l.contactHandle ? <ContactLinks source={l.source} phone={l.phone} contactHandle={l.contactHandle} /> : "-"}</Td>
                   <Td>
                     <Link
-                      href={`/marketing/leads?view=daftar&tahap=${tahap}`}
+                      href={`/marketing/leads?view=daftar&tahap=${tahap}${q ? `&q=${encodeURIComponent(q)}` : ""}${timeFilter.waktu === "periode" ? `&waktu=periode&periode=${timeFilter.periode}` : ""}`}
                       className="inline-block rounded-lg bg-blue-800 px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-white hover:bg-blue-900"
                     >
                       Lihat

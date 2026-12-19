@@ -11,6 +11,7 @@ import { NO_SALES_VALUE, loadSalesOptions, currentLoginSalesSelection, salesAssi
 import { normalizePhone } from "@/lib/leads";
 import { getMemberData } from "@/app/actions-member";
 import { ContactLinks } from "@/components/ContactLinks";
+import { TimeFilterFields, parseTimeFilter, leadInTimeFilter } from "@/components/TimeFilterFields";
 import { MasterSearch } from "@/components/MasterSearch";
 import { verifyLead } from "@/app/actions-live";
 import StageSelect from "./StageSelect";
@@ -18,7 +19,7 @@ import { LeadForm } from "./LeadForm";
 import PipelineView from "./PipelineView";
 import { Card, CardHeader, PageHeader, TableWrap, Th, Td, StatusBadge, Money, Empty, Field, inputCls, SubmitButton, NoDbNote, RowButton } from "@/components/ui";
 
-type SearchParams = { q?: string; sumber?: string; tahap?: string; sales?: string; kategori?: string; verifikasi?: string; regu?: string; page?: string; perPage?: string; pesan?: string; detail?: string; view?: string; sort?: string; dir?: string };
+type SearchParams = { q?: string; waktu?: string; periode?: string; sumber?: string; tahap?: string; sales?: string; kategori?: string; verifikasi?: string; regu?: string; page?: string; perPage?: string; pesan?: string; detail?: string; view?: string; sort?: string; dir?: string };
 
 async function changeStage(formData: FormData) {
   "use server";
@@ -35,12 +36,15 @@ async function convertLead(formData: FormData) {
   const sales = String(formData.get("sales") ?? "semua");
   const page = String(formData.get("page") ?? "1");
   const perPage = String(formData.get("perPage") ?? "50");
+  const waktu = String(formData.get("waktu") ?? "semua");
+  const periode = String(formData.get("periode") ?? "");
   const sort = String(formData.get("sort") ?? "tanggal");
   const dir = String(formData.get("dir") ?? "desc");
   if (q) params.set("q", q);
   if (sumber !== "semua") params.set("sumber", sumber);
   if (tahap !== "semua") params.set("tahap", tahap);
   if (sales !== "semua") params.set("sales", sales);
+  if (waktu === "periode" && periode) { params.set("waktu", waktu); params.set("periode", periode); }
   if (page !== "1") params.set("page", page);
   if (perPage !== "50") params.set("perPage", perPage);
   if (sort !== "tanggal") params.set("sort", sort);
@@ -148,6 +152,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
 
   // ── Filter ────────────────────────────────────────────────────────────
   const q = (params.q ?? "").trim();
+  const timeFilter = parseTimeFilter(params);
   const sumber = params.sumber && params.sumber !== "semua" ? params.sumber : "semua";
   const tahap = params.tahap && params.tahap !== "semua" ? params.tahap : "semua";
   const salesFilter = params.sales && params.sales !== "semua" ? params.sales : "semua";
@@ -163,6 +168,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
       const hay = `${l.name} ${l.phone} ${l.contactHandle} ${l.email ?? ""} ${l.address ?? ""}`.toLowerCase();
       if (!hay.includes(q.toLowerCase())) return false;
     }
+    if (!leadInTimeFilter(l.createdAt, timeFilter)) return false;
     if (sumber !== "semua" && l.source !== sumber) return false;
     if (tahap !== "semua" && l.stage !== tahap) return false;
     if (salesFilter === NO_SALES_VALUE && !l.salesNoSales) return false;
@@ -188,6 +194,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
     if (sumber !== "semua") qs.set("sumber", sumber);
     if (tahap !== "semua") qs.set("tahap", tahap);
     if (salesFilter !== "semua") qs.set("sales", salesFilter);
+    if (timeFilter.waktu === "periode") { qs.set("waktu", "periode"); qs.set("periode", timeFilter.periode); }
     if (perPage !== 50) qs.set("perPage", String(perPage));
     if (sort !== "tanggal") qs.set("sort", sort);
     if (dir !== "desc") qs.set("dir", dir);
@@ -203,6 +210,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
     if (sumber !== "semua") qs.set("sumber", sumber);
     if (tahap !== "semua") qs.set("tahap", tahap);
     if (salesFilter !== "semua") qs.set("sales", salesFilter);
+    if (timeFilter.waktu === "periode") { qs.set("waktu", "periode"); qs.set("periode", timeFilter.periode); }
     if (perPage !== 50) qs.set("perPage", String(perPage));
     qs.set("sort", key);
     qs.set("dir", sort === key && dir === "asc" ? "desc" : "asc");
@@ -223,7 +231,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
       {/* ── Tab Daftar / Pipeline ─────────────────────────────────────── */}
       <div className="mb-3 flex gap-2" role="tablist" aria-label="Tampilan Lead & Pipeline">
         <Link
-          href="/marketing/leads"
+          href={`/marketing/leads${(() => { const qs = new URLSearchParams(); if (q) qs.set("q", q); if (timeFilter.waktu === "periode") { qs.set("waktu", "periode"); qs.set("periode", timeFilter.periode); } const t = qs.toString(); return t ? `?${t}` : ""; })()}`}
           role="tab"
           aria-selected={view === "daftar"}
           className={`rounded-xl px-4 py-2 text-sm font-semibold ring-1 ring-inset ${
@@ -233,7 +241,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
           Daftar
         </Link>
         <Link
-          href="/marketing/leads?view=pipeline"
+          href={`/marketing/leads?view=pipeline${q ? `&q=${encodeURIComponent(q)}` : ""}${timeFilter.waktu === "periode" ? `&waktu=periode&periode=${timeFilter.periode}` : ""}`}
           role="tab"
           aria-selected={view === "pipeline"}
           className={`rounded-xl px-4 py-2 text-sm font-semibold ring-1 ring-inset ${
@@ -307,6 +315,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
           <Field label="Cari">
             <input name="q" defaultValue={q} className={inputCls} placeholder="Nama / telepon / username / email / alamat" />
           </Field>
+          <TimeFilterFields filter={timeFilter} />
           <Field label="Channel Asal">
             <select name="sumber" defaultValue={sumber} className={inputCls}>
               <option value="semua">Semua channel asal</option>
@@ -466,6 +475,8 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                             <input type="hidden" name="sumber" value={sumber} />
                             <input type="hidden" name="tahap" value={tahap} />
                             <input type="hidden" name="sales" value={salesFilter} />
+                            <input type="hidden" name="waktu" value={timeFilter.waktu} />
+                            <input type="hidden" name="periode" value={timeFilter.periode} />
                             <input type="hidden" name="page" value={String(page)} />
                             <input type="hidden" name="perPage" value={String(perPage)} />
                             <input type="hidden" name="sort" value={sort} />
@@ -503,7 +514,16 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
         </>
       ) : (
         <PipelineView
-          leads={allLeads}
+          leads={allLeads.filter((l) => {
+            if (!leadInTimeFilter(l.createdAt, timeFilter)) return false;
+            if (q) {
+              const hay = `${l.name} ${l.phone} ${l.contactHandle} ${l.email ?? ""} ${l.address ?? ""}`.toLowerCase();
+              if (!hay.includes(q.toLowerCase())) return false;
+            }
+            return true;
+          })}
+          q={q}
+          timeFilter={timeFilter}
           quotations={quotations}
           salesOrders={salesOrders}
           tahapRaw={params.tahap ?? "baru"}
