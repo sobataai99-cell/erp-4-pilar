@@ -1,6 +1,5 @@
 import { Fragment } from "react";
 import { connection } from "next/server";
-import Link from "next/link";
 import {
   loadActivityTypes, loadAudit, loadCampaignChannels, loadCampaigns, loadLeadTouches, loadLeads,
   loadMarketingActivities, fmtDate, rp,
@@ -14,9 +13,8 @@ import {
 import { loadActivityAwareness, loadActivityAwarenessLogs } from "@/lib/awareness";
 import { activityHierarchicalReport, campaignChannelReport, campaignPrimaryTarget } from "@/lib/marketing-report";
 import { ActivityCardList } from "./ActivityCardList";
-import { Card, CardHeader, PageHeader, Stat, Empty, Field, inputCls, SubmitButton, NoDbNote, RowButton, Badge, stickyTopCls, filterBarCls, stickyStatsCls, resetBtnCls } from "@/components/ui";
-import { CampaignChannelPicker, ActivityMultiChannelFields } from "./CampaignForms";
-import { ResetForm } from "@/components/ResetForm";
+import { Card, CardHeader, PageHeader, Stat, Empty, Field, inputCls, NoDbNote, RowButton, Badge, stickyTopCls, filterBarCls, stickyStatsCls, resetBtnCls } from "@/components/ui";
+import { InputPopup } from "./InputPopup";
 import { parseTimeFilter, leadInTimeFilter } from "@/components/TimeFilterFields";
 import { TimeFilterPanel } from "@/components/TimeFilterPanel";
 import { AutoSearchInput, AutoSelect } from "@/components/AutoFilter";
@@ -61,23 +59,22 @@ function pctText(value: number | null): string {
   return `${value.toLocaleString("id-ID", { maximumFractionDigits: 2 })}%`;
 }
 
-const TABS = [
-  { id: "input", label: "Input" },
-  { id: "dashboard", label: "Dashboard Campaign" },
-  { id: "aktivitas", label: "Aktivitas Marketing" },
-] as const;
-
 /**
- * Campaign & Promosi bersub-menu atas (revisi pratinjau Amir 2026-12-17):
- * Input · Dashboard Campaign · Aktivitas Marketing. Dashboard evaluasi
- * compact, warna tegas. KPI Marketing vs Sales dan card Target Lead
- * Marketing disembunyikan/dihapus sementara; Master Jenis Aktivitas
- * pindah ke Pengaturan paling bawah.
+ * Campaign & Promosi & Aktivitas Marketing: dua sub-menu sejajar di
+ * Marketing (pilihan B Amir 2026-12-21, tanpa tingkat ketiga).
+ * Campaign & Promosi isinya dashboard campaign itu sendiri (satu
+ * halaman saling menggantikan, bukan menu Dashboard Campaign terpisah).
+ * Alamat
+ * tetap ?tab=dashboard / ?tab=aktivitas. Tab Input hilang — input baru
+ * lewat tombol Input pojok kanan atas yang membuka pop-up form yang
+ * sama. Tautan lama tab=input membuka Aktivitas + pop-up inputnya.
+ * Dashboard evaluasi compact, warna tegas; logic evaluasi tidak berubah.
  */
-export default async function CampaignsPage({ searchParams }: { searchParams: Promise<{ tab?: string; waktu?: string; periode?: string; q?: string; status?: string; kategori?: string }> }) {
+export default async function CampaignsPage({ searchParams }: { searchParams: Promise<{ tab?: string; input?: string; waktu?: string; periode?: string; q?: string; status?: string; kategori?: string }> }) {
   await connection();
   const params = await searchParams;
-  const tab = TABS.some((t) => t.id === params.tab) ? params.tab! : "input";
+  const tab = params.tab === "aktivitas" || params.tab === "input" ? "aktivitas" : "dashboard";
+  const autoOpenInput = params.tab === "input" || params.input === "1";
   const [campaigns, channels, leads, activities, activityTypes, touches, awarenessRows, awarenessLogs, audit, canEdit] = await Promise.all([
     loadCampaigns(), loadCampaignChannels(), loadLeads(), loadMarketingActivities(),
     loadActivityTypes(), loadLeadTouches(), loadActivityAwareness(), loadActivityAwarenessLogs(), loadAudit(), canManage("Campaign & Promosi"),
@@ -116,13 +113,6 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
   const activityTotalViews = activityReports.reduce((sum, r) => sum + r.totalViews, 0);
   const activityTotalLeads = activityReports.reduce((sum, r) => sum + r.totalLeads, 0);
   const activityConvPct = activityTotalViews > 0 ? `${((activityTotalLeads / activityTotalViews) * 100).toFixed(2)}%` : "—";
-  const tabHref = (id: string) => {
-    const qs = new URLSearchParams();
-    qs.set("tab", id);
-    if (q) qs.set("q", q);
-    if (timeFilter.waktu === "periode") { qs.set("waktu", "periode"); qs.set("periode", timeFilter.periode); }
-    return `/marketing/campaigns?${qs.toString()}`;
-  };
   const historyOf = (campaignId: string) =>
     audit
       .filter((a) => a.entity === campaignId || a.action.includes(campaignId))
@@ -132,22 +122,21 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
   return (
     <div>
       <div className={stickyTopCls}>
-      <PageHeader title="Campaign & Promosi" />
-      <div className="mb-2 flex flex-wrap gap-1.5" role="tablist" aria-label="Sub-menu Campaign & Promosi">
-        {TABS.map((t) => (
-          <Link
-            key={t.id}
-            href={tabHref(t.id)}
-            role="tab"
-            aria-selected={tab === t.id}
-            className={`rounded-lg px-2.5 py-1 text-xs font-bold ring-1 ring-inset sm:px-3 sm:py-1.5 sm:text-sm ${
-              tab === t.id ? "bg-blue-700 text-white ring-blue-800" : "bg-white text-slate-700 ring-slate-300 hover:bg-slate-50"
-            }`}
-          >
-            {t.label}
-          </Link>
-        ))}
-      </div>
+      <PageHeader
+        title={tab === "aktivitas" ? "Aktivitas Marketing" : "Campaign & Promosi"}
+        action={canEdit ? (
+          <InputPopup
+            kind={tab === "aktivitas" ? "aktivitas" : "campaign"}
+            action={tab === "aktivitas" ? createMarketingActivity : createCampaignV2}
+            channels={CHANNELS}
+            campaignTypes={tab === "aktivitas" ? [] : CAMPAIGN_TYPES}
+            categories={tab === "aktivitas" ? ACTIVITY_CATEGORIES : []}
+            activeCampaigns={tab === "aktivitas" ? campaigns.filter((c) => isActive(c.status)).map((c) => ({ id: c.id, name: c.name })) : []}
+            activityTypes={tab === "aktivitas" ? activityTypes.filter((t) => t.active).map((t) => ({ channel: t.channel, name: t.name })) : []}
+            autoOpen={autoOpenInput}
+          />
+        ) : undefined}
+      />
       {tab === "dashboard" && (<>
           <form method="get" className={filterBarCls}>
             <input type="hidden" name="tab" value="dashboard" />
@@ -203,58 +192,6 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
       </>)}
       </div>
       {!hasDb && <NoDbNote />}
-      {tab === "input" && (
-        <>
-          {canEdit ? (
-            <>
-              <Card className="mb-3">
-                <CardHeader title="Input Campaign dan Promosi" />
-                <ResetForm action={createCampaignV2} className="grid gap-2.5 p-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <Field label="Nama Campaign *"><input name="name" required className={inputCls} placeholder="Mis. Promo Meja Jati" /></Field>
-                  <Field label="Jenis Campaign *">
-                    <select name="campaignType" required defaultValue="" className={inputCls}>
-                      <option value="" disabled hidden>Pilih jenis campaign…</option>
-                      {CAMPAIGN_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-                    </select>
-                  </Field>
-                  <Field label="Target Omzet (Rp)"><input name="targetOmzet" type="number" min="0" className={inputCls} placeholder="0" /></Field>
-                  <Field label="Tanggal Mulai"><input name="startDate" type="date" className={inputCls} /></Field>
-                  <Field label="Tanggal Selesai"><input name="endDate" type="date" className={inputCls} /></Field>
-                  <div className="sm:col-span-2 lg:col-span-4">
-                    <CampaignChannelPicker channels={CHANNELS} />
-                  </div>
-                  <div className="sm:col-span-2 lg:col-span-4"><SubmitButton label="Simpan campaign" /></div>
-                </ResetForm>
-              </Card>
-
-              <Card className="mb-3">
-                <CardHeader title="Input Aktivitas Marketing" sub="Biaya 0 = organik, terisi = berbayar." />
-                <ResetForm action={createMarketingActivity} className="grid gap-2.5 p-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <Field label="Nama Aktivitas *"><input name="name" required className={inputCls} placeholder="Mis. Status WA promo meja" /></Field>
-                  <Field label="Kategori Tujuan *">
-                    <select name="category" required defaultValue="" className={inputCls}>
-                      <option value="" disabled hidden>Pilih kategori…</option>
-                      {ACTIVITY_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-                    </select>
-                  </Field>
-                  <Field label="Campaign">
-                    <select name="campaignId" defaultValue="" className={inputCls}>
-                      <option value="">Tanpa campaign</option>
-                      {campaigns.filter((c) => isActive(c.status)).map((c) => <option key={c.id} value={c.id}>{c.name} ({c.id})</option>)}
-                    </select>
-                  </Field>
-                  <ActivityMultiChannelFields channels={CHANNELS} activityTypes={activityTypes.filter((t) => t.active).map((t) => ({ channel: t.channel, name: t.name }))} />
-                  <Field label="Catatan"><input name="notes" className={inputCls} /></Field>
-                  <div className="flex items-end"><SubmitButton label="Simpan aktivitas" /></div>
-                </ResetForm>
-              </Card>
-            </>
-          ) : (
-            <Card><Empty text="Anda tidak punya akses menginput campaign/aktivitas." /></Card>
-          )}
-        </>
-      )}
-
       {tab === "dashboard" && (
         <>
           {shownCampaigns.length === 0 && <Card><Empty text={campaigns.length === 0 ? "Belum ada campaign." : "Tidak ada campaign pada filter ini."} /></Card>}

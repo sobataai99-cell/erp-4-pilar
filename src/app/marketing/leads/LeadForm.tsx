@@ -152,7 +152,7 @@ export function LeadForm({
       {activities.length === 0 && (
         <p className="self-end text-xs text-amber-800">
           Belum ada aktivitas Marketing yang lagi live.{" "}
-          <a href="/marketing/campaigns?tab=input" className="font-bold text-blue-800 underline">Input Aktivitas Marketing</a>{" "}
+          <a href="/marketing/campaigns?tab=aktivitas&input=1" className="font-bold text-blue-800 underline">Input Aktivitas Marketing</a>{" "}
           dulu, atau pilih Bukan aktivitas Marketing bila memang datang sendiri/referral.
         </p>
       )}

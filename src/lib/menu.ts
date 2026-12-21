@@ -5,6 +5,7 @@ export const MODULE_ROUTES: Record<string, string> = {
   "Lead & Pipeline": "/marketing/leads",
   "OmniChat": "/marketing/omnichat",
   "Campaign & Promosi": "/marketing/campaigns",
+  "Aktivitas Marketing": "/marketing/campaigns?tab=aktivitas",
   "Distribusi Target Omzet": "/sales/distribusi-target",
   "Pipeline & Follow-up": "/sales/pipeline",
   "Asset & Maintenance": "/aset",
@@ -48,6 +49,7 @@ export const MODULE_ROUTES: Record<string, string> = {
 /** Urutan sub-menu yang tampil, termasuk dua entri sidebar bukan modul DB. */
 export const MODULE_MENU_ORDER = [
   "Campaign & Promosi",
+  "Aktivitas Marketing",
   "Lead & Pipeline",
   "OmniChat",
   "Pipeline & Follow-up",

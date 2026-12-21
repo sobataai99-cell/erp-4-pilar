@@ -50,8 +50,23 @@ export default async function SidebarLoader() {
   if (leadModule && !modules.some((m) => m.name === "OmniChat")) {
     modules.push({ pillar: "marketing" as const, name: "OmniChat", href: "/marketing/omnichat", level: leadModule.level });
   }
-  // Urutan sub-menu: Marketing = Campaign & Promosi (paling atas setelah
-  // Ringkasan), Lead & Pipeline, OmniChat; Distribusi Target Omzet di Sales.
+  // "Campaign & Promosi" dan "Aktivitas Marketing" dua sub-menu sejajar
+  // di Marketing (pilihan B Amir 2026-12-21, tanpa tingkat ketiga).
+  // Campaign & Promosi isinya dashboard campaign itu sendiri — nama
+  // Dashboard Campaign dan Campaign & Promosi halaman yang sama saling
+  // menggantikan, jangan tampil dua-duanya sebagai menu berbeda.
+  // Modul DB + hak akses tetap satu "Campaign & Promosi"; alamat halaman
+  // tetap ?tab=dashboard (Campaign & Promosi) / ?tab=aktivitas.
+  const campaignModule = modules.find((m) => m.name === "Campaign & Promosi");
+  if (campaignModule) {
+    modules.splice(modules.indexOf(campaignModule), 1,
+      { pillar: "marketing" as const, name: "Campaign & Promosi", href: "/marketing/campaigns?tab=dashboard", level: campaignModule.level },
+      { pillar: "marketing" as const, name: "Aktivitas Marketing", href: "/marketing/campaigns?tab=aktivitas", level: campaignModule.level },
+    );
+  }
+  // Urutan sub-menu: Marketing = Campaign & Promosi + Aktivitas Marketing
+  // (paling atas setelah Ringkasan), Lead & Pipeline, OmniChat;
+  // Distribusi Target Omzet di Sales.
   modules.sort((a, b) => moduleMenuIndex(a.name) - moduleMenuIndex(b.name));
 
   return (

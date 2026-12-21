@@ -427,7 +427,7 @@ export default async function MarketingPage({
                 Aktivitas Marketing
               </Link>
               <Link href="/marketing/campaigns?tab=dashboard" className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50">
-                Dashboard Campaign
+                Campaign &amp; Promosi
               </Link>
             </div>
           </div>
@@ -441,7 +441,7 @@ export default async function MarketingPage({
           sub={`${activeCampaigns.length} campaign aktif (roll-up otomatis dari aktivitas & lead)`}
           action={
             <Link href="/marketing/campaigns?tab=dashboard" className="rounded bg-white/15 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-white/25">
-              Buka Dashboard Campaign
+              Buka Campaign &amp; Promosi
             </Link>
           }
         />

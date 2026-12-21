@@ -36,7 +36,7 @@ const SECTIONS: { title: string; items: string[] }[] = [
       "Rapot per channel: anggaran, biaya terpakai, sisa, Target Lead vs masuk, lead masuk, menang + omzet, biaya per lead. Lead dari channel yang belum dicatat tetap tampil.",
       "Semua aktivitas Marketing dicatat lewat Input Aktivitas Marketing: Nama, Kategori Tujuan, Campaign (opsional), Channel, Jenis Aktivitas, Biaya, Catatan. Biaya 0 = organik, terisi = berbayar.",
       "Hasil aktivitas terbaca dari lead yang menempel aktivitas itu; jumlah lead tidak diinput ulang.",
-      "Campaign & Promosi bersub-menu Input, Dashboard Campaign (aktif teratas, dihentikan terbawah, history + rapot per channel), dan Aktivitas Marketing (dashboard + history). Channel campaign tombol kecil berkotak centang; kartu isian hanya muncul bila dicentang. Jenis Aktivitas hanya menampilkan milik channel terpilih.",
+      "Campaign & Promosi (isinya dashboard campaign: aktif teratas, dihentikan terbawah, history + rapot per channel) dan Aktivitas Marketing (dashboard + history) adalah dua sub-menu sejajar di Marketing. Input campaign/aktivitas baru lewat tombol Input di pojok kanan atas tiap halaman, membuka pop-up form yang sama. Channel campaign tombol kecil berkotak centang; kartu isian hanya muncul bila dicentang. Jenis Aktivitas hanya menampilkan milik channel terpilih.",
       "Master Jenis Aktivitas per Channel ada di Pengaturan paling bawah (Master Aktivitas). KPI Marketing vs Sales disembunyikan sementara dari tampilan; data dan hitungannya tetap ada.",
     ],
   },

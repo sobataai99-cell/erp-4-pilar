@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import type { PillarId } from "@/lib/catalog";
 import { PILLAR_ROUTES, resolveOpenPillar, toggleOpenPillar, type MenuSectionId, type PillarToggleState } from "@/lib/menu";
 import { logoutAction } from "@/app/actions-auth";
@@ -66,6 +66,8 @@ const PENGATURAN_ICONS: Record<string, IconName> = {
 /** Simbol kecil sub-menu pilar tertentu (yang lain teks saja agar tidak ramai). */
 const MODULE_ICONS: Record<string, IconName> = {
   "Tutup Buku": "lock",
+  "Campaign & Promosi": "bar-chart",
+  "Aktivitas Marketing": "megaphone",
 };
 
 export default function Sidebar({
@@ -86,6 +88,7 @@ export default function Sidebar({
   pendingApprovals: number;
 }) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   // undefined = ikuti default pathname; null = ditutup manual; MenuSectionId = dibuka manual.
@@ -105,7 +108,10 @@ export default function Sidebar({
     if (landing) return landing;
     const matched = [...modules]
       .sort((a, b) => b.href.length - a.href.length)
-      .find((m) => href === m.href || href.startsWith(`${m.href}/`));
+      .find((m) => {
+        const mPath = m.href.split("?")[0];
+        return href === mPath || href.startsWith(`${mPath}/`);
+      });
     if (matched) return matched.pillar;
     if (href.startsWith("/sales")) return "sales";
     if (href.startsWith("/inventory")) return "inventory";
@@ -122,6 +128,22 @@ export default function Sidebar({
   };
   const activePillar = pillarOf(pathname);
   const openPillar = resolveOpenPillar(pillarToggle, activePillar);
+
+  // Penanda aktif sub-menu membaca tab untuk halaman ber-tab yang jadi
+  // sub-menu sejajar (Campaign & Promosi / Aktivitas Marketing, pilihan B
+  // Amir 2026-12-21). Tab bawaan halaman campaign = dashboard; tautan
+  // lama tab=input membuka Aktivitas + pop-up input, jadi aktifnya
+  // Aktivitas Marketing.
+  const isModuleActive = (href: string): boolean => {
+    const [mPath, mQuery] = href.split("?");
+    if (pathname !== mPath) return false;
+    if (!mQuery) return true;
+    const wantTab = new URLSearchParams(mQuery).get("tab");
+    if (!wantTab) return true;
+    const rawTab = searchParams.get("tab");
+    const effectiveTab = rawTab === "aktivitas" || rawTab === "input" ? "aktivitas" : "dashboard";
+    return wantTab === effectiveTab;
+  };
 
   // Pengaturan = satu menu berpanah dengan sub-menu (aturan 2026-12-14),
   // bukan label bagian yang selalu terbuka. Visibilitas tiap item sama
@@ -233,7 +255,7 @@ export default function Sidebar({
                       href={m.href}
                       onClick={() => setMobileOpen(false)}
                       className={`flex items-center gap-2 rounded-lg px-3 py-2 text-[13px] leading-snug transition ${
-                        pathname === m.href ? "bg-white/15 font-semibold text-white" : "text-blue-300/80 hover:bg-white/10 hover:text-white"
+                        isModuleActive(m.href) ? "bg-white/15 font-semibold text-white" : "text-blue-300/80 hover:bg-white/10 hover:text-white"
                       }`}
                     >
                       {MODULE_ICONS[m.name] && (

@@ -1149,3 +1149,44 @@ yang sama).
 - BELUM push — menunggu konfirmasi segar Amir pegang HP. Manifest
   snapshot ±217 file teks (tidak ada file baru), kecualikan sync
   record + 3 biner remote.
+
+## Sub-menu sejajar Campaign & Promosi + Aktivitas, Input pop-up (2026-12-21, belum push)
+
+- Standar Amir: pelajari update dari real kode terbaru lengkap sebelum
+  eksekusi, jangan rubah flow/logic/desain yang tidak berhubungan.
+  Cek kode terbaru: head remote 7f29ecd4 sama persis sync record
+  45 entri (awal dan akhir), tidak ada perbaikan di luar Muse yang
+  baru, tidak ada yang tertimpa.
+- Pilihan B Amir: tanpa tingkat ketiga. Sidebar Marketing kini dua
+  sub-menu sejajar: "Campaign & Promosi" (isinya dashboard campaign
+  itu sendiri — nama Dashboard Campaign dan Campaign & Promosi satu
+  halaman saling menggantikan, tidak tampil dua-duanya) dan
+  "Aktivitas Marketing", masing-masing bersimbol kecil (grafik batang
+  / megafon), penanda aktif membaca tab. Modul DB + hak akses tetap
+  satu "Campaign & Promosi"; alamat tetap ?tab=dashboard (Campaign &
+  Promosi, juga bawaan tanpa tab) / ?tab=aktivitas.
+- Tab Input hilang. Tombol + Input Campaign / + Input Aktivitas di
+  pojok kanan atas ikut menempel kepala sticky, membuka pop-up form
+  yang sama persis (isian kesepakatan tidak berubah), pola mencontoh
+  pop-up Update Awareness: tidak tertutup klik luar tak sengaja, HP
+  selebar layar scroll di dalam, Simpan menempel bawah pop-up.
+  Simpan berhasil menutup pop-up + daftar/statistik segar tanpa
+  pindah halaman; gagal validasi pop-up tetap terbuka. Tombol hanya
+  tampil bila boleh mengelola Campaign & Promosi.
+- Ringan: tanpa pustaka baru, form hanya dirender saat pop-up dibuka,
+  data form hanya dikirim ke halaman yang memakainya. Filter otomatis
+  compact + sticky tetap; logic evaluasi tidak berubah. Tautan lama
+  tab=input membuka Aktivitas + pop-up input; tautan form lead
+  diarahkan ?tab=aktivitas&input=1. Label tautan Ringkasan Marketing
+  disamakan "Campaign & Promosi"; Aturan & Keputusan diperbarui.
+- Uji: tsc + build bersih; baru test-submenu-campaign-http 14/14
+  (sidebar sejajar, tanpa item Dashboard Campaign terpisah, tanpa tab
+  Input, tombol Input, form belum dirender sebelum dibuka, filter
+  tetap, tautan lama); regresi test-filter-otomatis-http 20/20 +
+  test-penilaian-campaign-http 8/8, server uji 3105 dimatikan
+  per-PID, cleanup bersih, target Desember utuh Rp35jt = New Rp5jt +
+  Eksisting Rp30jt.
+- BELUM push — menunggu konfirmasi segar Amir pegang HP. Manifest
+  snapshot ±219 file teks (217 + InputPopup.tsx +
+  test-submenu-campaign-http.ts), kecualikan sync record + 3 biner
+  remote.

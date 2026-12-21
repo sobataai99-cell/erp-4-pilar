@@ -93,7 +93,7 @@ export function ActivityMultiChannelFields({
     setTypes((prev) => ({ ...prev, [channel]: on ? [...(prev[channel] ?? []), type] : (prev[channel] ?? []).filter((t) => t !== type) }));
   const total = picked.reduce((sum, c) => sum + (Number(costs[c]) || 0), 0);
   return (
-    <div className="sm:col-span-2 lg:col-span-4">
+    <div className="sm:col-span-2">
       <p className="mb-1.5 text-[11px] font-bold tracking-wide text-slate-600 uppercase">
         Channel yang Digunakan <span className="text-rose-600">*</span>
       </p>
