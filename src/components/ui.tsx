@@ -70,9 +70,19 @@ export function PageHeader({ title, sub, action }: { title: string; sub?: string
 export const stickyTopCls =
   "sticky top-[65px] z-30 -mx-4 bg-[#e8eef7]/95 px-4 pt-2 pb-2 shadow-[0_10px_16px_-12px_rgba(15,23,42,0.35)] backdrop-blur max-lg:[&_h1]:text-base max-lg:[&>div:first-child_p]:hidden sm:-mx-6 sm:px-6 lg:top-0";
 
-/** Bar filter compact: satu baris geser samping di HP, membungkus di desktop. */
+/**
+ * Bar filter compact satu baris (Amir 2026-12-21): Cari, kotak
+ * bulan-tahun, status/filter khusus tiap menu, dan Reset sejajar naik
+ * ke baris yang sama — tidak turun baris sendiri. Di HP satu baris
+ * geser samping, di desktop membungkus hanya bila filternya memang
+ * banyak (daftar lead).
+ */
 export const filterBarCls =
-  "mb-2 flex flex-nowrap items-end gap-2 overflow-x-auto rounded-xl border border-slate-200 bg-white px-2.5 py-2 lg:flex-wrap lg:gap-3 lg:px-3 lg:py-2.5 [&>*]:shrink-0";
+  "mb-2 flex flex-nowrap items-end gap-2 overflow-x-auto rounded-xl border border-slate-200 bg-white px-2.5 py-2 lg:flex-wrap lg:px-3 [&>*]:shrink-0";
+
+/** Tombol Reset bar filter: compact, sejajar tinggi isian filter. */
+export const resetBtnCls =
+  "inline-block rounded-lg bg-white px-3 py-1.5 text-sm font-semibold whitespace-nowrap text-slate-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-50";
 
 /**
  * Statistik di kepala sticky: desktop persis seperti semula (grid),

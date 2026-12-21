@@ -19,7 +19,7 @@ import { verifyLead } from "@/app/actions-live";
 import StageSelect from "./StageSelect";
 import { LeadForm } from "./LeadForm";
 import PipelineView from "./PipelineView";
-import { Card, CardHeader, PageHeader, Stat, TableWrap, Th, Td, StatusBadge, Money, Empty, Field, inputCls, NoDbNote, RowButton, stickyTopCls, filterBarCls, stickyStatsCls } from "@/components/ui";
+import { Card, CardHeader, PageHeader, Stat, TableWrap, Th, Td, StatusBadge, Money, Empty, Field, inputCls, NoDbNote, RowButton, stickyTopCls, filterBarCls, stickyStatsCls, resetBtnCls } from "@/components/ui";
 import { computePipeline } from "@/lib/pipeline";
 
 type SearchParams = { q?: string; waktu?: string; periode?: string; sumber?: string; tahap?: string; sales?: string; kategori?: string; verifikasi?: string; regu?: string; page?: string; perPage?: string; pesan?: string; detail?: string; view?: string; sort?: string; dir?: string };
@@ -323,9 +323,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
           </Field>
           <input type="hidden" name="sort" value={sort} />
           <input type="hidden" name="dir" value={dir} />
-          <div className="flex gap-2">
-            <a href="/marketing/leads" className="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-50">Reset</a>
-          </div>
+          <a href="/marketing/leads" className={resetBtnCls}>Reset</a>
         </form>
       </>)}
       {view === "pipeline" && pipelineSummary && (<>
@@ -336,9 +334,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
             <AutoSearchInput name="q" defaultValue={q} className={inputCls} placeholder="Nama / telepon / username / email / alamat" />
           </Field>
           <TimeFilterPanel filter={timeFilter} />
-          <div className="flex gap-2">
-            <a href="/marketing/leads?view=pipeline" className="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-50">Reset</a>
-          </div>
+          <a href="/marketing/leads?view=pipeline" className={resetBtnCls}>Reset</a>
         </form>
         <div className={`${stickyStatsCls} lg:grid-cols-4`}>
           <Stat label="Lead aktif" value={`${pipelineSummary.activeCount} lead`} sub="Belum kalah" variant="blue" />

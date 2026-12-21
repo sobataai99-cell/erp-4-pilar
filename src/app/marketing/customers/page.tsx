@@ -101,7 +101,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
       )}
       <Card>
         <CardHeader title="Semua pelanggan" sub={`${shownCustomers.length} pelanggan tampil dari ${customers.length} tercatat.`} />
-        <form method="get" className="flex flex-wrap items-end gap-3 border-b border-slate-100 px-3 py-2.5">
+        <form method="get" className="flex flex-wrap items-end gap-2 border-b border-slate-100 px-3 py-2">
           <Field label="Kategori customer">
             <AutoSelect name="kategori" defaultValue={kategoriCustomer} className={inputCls}>
               <option value="semua">Semua (All)</option>

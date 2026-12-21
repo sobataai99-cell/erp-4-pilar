@@ -14,7 +14,7 @@ import {
 import { loadActivityAwareness, loadActivityAwarenessLogs } from "@/lib/awareness";
 import { activityHierarchicalReport, campaignChannelReport, campaignPrimaryTarget } from "@/lib/marketing-report";
 import { ActivityCardList } from "./ActivityCardList";
-import { Card, CardHeader, PageHeader, Stat, Empty, Field, inputCls, SubmitButton, NoDbNote, RowButton, Badge, stickyTopCls, filterBarCls, stickyStatsCls } from "@/components/ui";
+import { Card, CardHeader, PageHeader, Stat, Empty, Field, inputCls, SubmitButton, NoDbNote, RowButton, Badge, stickyTopCls, filterBarCls, stickyStatsCls, resetBtnCls } from "@/components/ui";
 import { CampaignChannelPicker, ActivityMultiChannelFields } from "./CampaignForms";
 import { ResetForm } from "@/components/ResetForm";
 import { parseTimeFilter, leadInTimeFilter } from "@/components/TimeFilterFields";
@@ -162,9 +162,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                 <option value="dihentikan">Dihentikan</option>
               </AutoSelect>
             </Field>
-            <div className="flex gap-2">
-              <a href="/marketing/campaigns?tab=dashboard" className="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-50">Reset</a>
-            </div>
+            <a href="/marketing/campaigns?tab=dashboard" className={resetBtnCls}>Reset</a>
           </form>
           <div className={`${stickyStatsCls} lg:grid-cols-5`}>
             <Stat label="Campaign" value={String(shownCampaigns.length)} variant="orange" />
@@ -188,9 +186,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                 {ACTIVITY_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
               </AutoSelect>
             </Field>
-            <div className="flex gap-2">
-              <a href="/marketing/campaigns?tab=aktivitas" className="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-50">Reset</a>
-            </div>
+            <a href="/marketing/campaigns?tab=aktivitas" className={resetBtnCls}>Reset</a>
           </form>
           <div className={`${stickyStatsCls} lg:grid-cols-5`}>
             <Stat label="Total aktivitas" value={String(shownActivities.length)} sub={`organik ${shownActivities.filter((a) => a.cost === 0).length} · berbayar ${shownActivities.filter((a) => a.cost > 0).length}`} variant="purple" />

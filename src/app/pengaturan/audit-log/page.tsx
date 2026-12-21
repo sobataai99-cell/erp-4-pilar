@@ -106,7 +106,7 @@ export default async function AuditLogPage({
       </div>
       <Card>
         <CardHeader title="Jejak aktivitas" sub="Terbaru dulu." />
-        <form method="get" className="flex flex-wrap items-end gap-3 border-b border-slate-100 px-3 py-2.5">
+        <form method="get" className="flex flex-wrap items-end gap-2 border-b border-slate-100 px-3 py-2">
           <Field label="Kata kunci"><AutoSearchInput name="q" defaultValue={sp.q ?? ""} className={inputCls} placeholder="Aksi / pelaku / dokumen" /></Field>
           <Field label="Menu">
             <AutoSelect name="menu" defaultValue={menuFilter} className={inputCls}>

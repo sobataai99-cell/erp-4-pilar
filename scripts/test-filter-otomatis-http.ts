@@ -2,7 +2,7 @@
  * Uji HTTP filter otomatis semua menu hasil audit (Amir 2026-12-21):
  * pipeline (3 tampilan), Customer, Stok, Audit Log, Distribusi Target,
  * Pajak, plus Campaign & Aktivitas Marketing — dropdown langsung jalan,
- * cari debounce/Enter, panel bulan tombol kecil, tanpa tombol
+ * cari debounce/Enter, satu kotak bulan-tahun kalender tahunan, tanpa tombol
  * Filter/Tampilkan. Dashboard Campaign menyaring tanggal mulai
  * campaign, Aktivitas menyaring tanggal aktivitas dibuat.
  * Server harus sudah jalan: npm run build && npx next start -p 3105
@@ -76,18 +76,22 @@ async function main() {
     html = await get(`/pengaturan/audit-log`, cookie);
     check("Audit Log: tanpa tombol Filter", noFilterButton(html) && html.includes("Kata kunci"));
 
-    console.log("3) Distribusi Target & Pajak: panel bulan, tanpa input month/Tampilkan");
+    console.log("3) Distribusi Target & Pajak: satu kotak bulan-tahun, tanpa input month/Tampilkan");
     html = await get(`/marketing/targets?tab=distribusi&periode=2026-12`, cookie);
-    check("Distribusi: panel Jan–Des, tanpa type=month, tanpa Tampilkan",
-      html.includes(">Jan<") && html.includes(">Des<") && !html.includes('type="month"') && noFilterButton(html));
+    check("Distribusi: kotak Periode Des 2026, tanpa strip bulan/type=month/Tampilkan",
+      html.includes("Des 2026") && html.includes('aria-haspopup="dialog"') && !html.includes(">Jan<") && !html.includes('type="month"') && noFilterButton(html));
     html = await get(`/finansial/pajak?periode=2026-12`, cookie);
-    check("Pajak: panel Jan–Des, tanpa type=month, tanpa Tampilkan",
-      html.includes(">Jan<") && html.includes(">Des<") && !html.includes('type="month"') && noFilterButton(html));
+    check("Pajak: kotak Periode Des 2026, tanpa strip bulan/type=month/Tampilkan",
+      html.includes("Des 2026") && html.includes('aria-haspopup="dialog"') && !html.includes(">Jan<") && !html.includes('type="month"') && noFilterButton(html));
 
     console.log("4) Dashboard Campaign: filter waktu/status/cari");
     html = await get(`/marketing/campaigns?tab=dashboard&q=${encodeURIComponent("Campaign Uji Filter")}`, cookie);
     check("Semua waktu: dua campaign uji tampil + panel + tanpa tombol Filter",
       html.includes(cmpNov) && html.includes(cmpDes) && html.includes("Semua waktu") && noFilterButton(html));
+    check("Bar satu baris: Cari → kotak Waktu → Status → Reset sejajar",
+      html.indexOf("Nama campaign") < html.indexOf('aria-haspopup="dialog"') &&
+      html.indexOf('aria-haspopup="dialog"') < html.indexOf("Semua status") &&
+      html.indexOf("Semua status") < html.indexOf(">Reset</a>"));
     check("Sticky Campaign: kepala menempel + statistik menyusut di HP (geser samping)",
       html.includes("sticky top-[65px]") && html.includes("overflow-x-auto") && html.includes("min-w-[7.5rem]"));
     html = await get(`/marketing/campaigns?tab=dashboard&q=${encodeURIComponent("Campaign Uji Filter")}&waktu=periode&periode=2026-11`, cookie);

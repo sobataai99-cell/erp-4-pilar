@@ -1108,3 +1108,44 @@ yang sama).
   snapshot ±217 file teks (215 + AutoFilter.tsx +
   test-filter-otomatis-http.ts), kecualikan sync record + 3 biner
   remote.
+
+## Satu kotak bulan-tahun compact semua filter (2026-12-21, belum push)
+
+- Standar Amir: pelajari update dari real kode terbaru lengkap sebelum
+  eksekusi, jangan rubah flow/logic/desain yang tidak berhubungan.
+  Cek kode terbaru: head remote 7e898ee0 sama persis sync record
+  44 entri, tidak ada perbaikan di luar Muse yang baru, tidak ada
+  yang tertimpa.
+- Arahan Amir: daripada bulan memanjang, kolom tahun diklik muncul
+  kalender tahunan — bulan dan tahun dipilih dari 1 kotak yang sama;
+  Semua status, Reset, dan filter lain di menu mana pun naik lebih
+  compact; jalankan di semua model filter, isi filter khusus tiap
+  menu tetap beda.
+- Dibangun: TimeFilterPanel/MonthFilterPanel kini satu kotak
+  (MonthYearBox) menampilkan pilihan sekarang (Semua waktu /
+  Des 2026), diklik membuka popover kalender tahunan (geser tahun
+  ‹ › + grid bulan Jan–Des + Semua waktu bila modelnya punya);
+  klik bulan langsung jalan dan menutup, tanpa tombol Filter,
+  keadaan bertentangan tidak tampil bersamaan. Popover portal ke
+  body posisi fixed supaya tidak terpotong bar filter geser samping
+  / kepala sticky; klik luar/Escape menutup. Berlaku di pipeline
+  (Daftar + Pipeline + Sales), Dashboard Campaign, Aktivitas,
+  Distribusi Target, Pajak.
+- Bar filter satu baris compact: Cari, kotak waktu, status/filter
+  khusus, Reset sejajar (resetBtnCls baru, wrapper Reset dihapus);
+  filterBarCls gap dirapatkan; form PipelineView dan Distribusi
+  Target memakai filterBarCls; bar Customer/Audit Log dirapatkan;
+  label Periode Distribusi tidak lagi dobel dengan isi kotak.
+  Sticky kepala tetap, mobile tidak overflow (bar geser samping,
+  popover lebar 264px di-clamp ke layar).
+- Aturan gaya di Pengaturan > Aturan & Keputusan diperbarui
+  (satu kotak bulan-tahun + bar satu baris compact).
+- Uji: tsc + build bersih; test-filter-otomatis-http 20/20
+  (termasuk urutan bar Cari → kotak Waktu → Status → Reset dan
+  kotak Periode Des 2026 tanpa strip bulan) +
+  test-filter-waktu-pipeline-http 13/13 (kotak menampilkan
+  Nov 2026), server uji 3105 dimatikan per-PID, cleanup bersih,
+  target Desember utuh Rp35jt = New Rp5jt + Eksisting Rp30jt.
+- BELUM push — menunggu konfirmasi segar Amir pegang HP. Manifest
+  snapshot ±217 file teks (tidak ada file baru), kecualikan sync
+  record + 3 biner remote.

@@ -15,7 +15,7 @@ import { TimeFilterPanel } from "@/components/TimeFilterPanel";
 import { AutoSearchInput, AutoSelect } from "@/components/AutoFilter";
 import StageSelect from "@/app/marketing/leads/StageSelect";
 import { ResetForm } from "@/components/ResetForm";
-import { Card, CardHeader, PageHeader, Stat, TableWrap, Th, Td, Money, Empty, Field, inputCls, SubmitButton, NoDbNote, RowButton, stickyTopCls, filterBarCls, stickyStatsCls } from "@/components/ui";
+import { Card, CardHeader, PageHeader, Stat, TableWrap, Th, Td, Money, Empty, Field, inputCls, SubmitButton, NoDbNote, RowButton, stickyTopCls, filterBarCls, stickyStatsCls, resetBtnCls } from "@/components/ui";
 
 async function changeStage(formData: FormData) {
   "use server";
@@ -95,9 +95,7 @@ export default async function SalesPipelinePage({ searchParams }: { searchParams
               <option value="tanpa_sales">Tanpa sales</option>
             </AutoSelect>
           </Field>
-          <div className="flex gap-2">
-            <a href="/sales/pipeline" className="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-50">Reset</a>
-          </div>
+          <a href="/sales/pipeline" className={resetBtnCls}>Reset</a>
         </form>
       </div>
       {!hasDb && <NoDbNote />}

@@ -1,7 +1,7 @@
 /**
  * Uji HTTP filter waktu semua pipeline (Amir 2026-12-19): selain search,
- * semua pipeline filter waktu — satu panel tombol kecil otomatis
- * (Semua waktu / geser tahun / Jan–Des, klik langsung jalan tanpa tombol
+ * semua pipeline filter waktu — satu kotak bulan-tahun compact
+ * (Semua waktu / Des 2026, diklik membuka kalender tahunan, klik bulan langsung jalan tanpa tombol
  * Filter), menyaring tanggal lead masuk. Keadaan bertentangan
  * (waktu=semua bersama periode) dibaca Semua waktu, bulan dibersihkan.
  * Server harus sudah jalan: npm run build && npx next start -p 3105
@@ -48,14 +48,14 @@ async function main() {
     console.log("1) Lead & Pipeline Marketing — Daftar");
     let html = await get(`/marketing/leads?q=${encodeURIComponent("Lead Uji Waktu")}`, cookie);
     check("Semua waktu (bawaan): dua lead tampil", html.includes(nameNov) && html.includes(nameDes));
-    check("Panel satu: Semua waktu + tombol bulan Jan–Des, tanpa select/month lama",
-      html.includes("Semua waktu") && html.includes(">Jan<") && html.includes(">Des<") && !html.includes('type="month"') && !html.includes("Bulan tertentu"));
+    check("Satu kotak bulan-tahun: Semua waktu, diklik membuka kalender, tanpa strip bulan/select/month lama",
+      html.includes("Semua waktu") && html.includes('aria-haspopup="dialog"') && !html.includes(">Jan<") && !html.includes('type="month"') && !html.includes("Bulan tertentu"));
     html = await get(`/marketing/leads?q=${encodeURIComponent("Lead Uji Waktu")}&waktu=semua&periode=2026-11`, cookie);
     check("Bertentangan waktu=semua+periode: dibaca Semua waktu, dua lead tampil", html.includes(nameNov) && html.includes(nameDes));
     html = await get(`/marketing/leads?q=${encodeURIComponent("Lead Uji Waktu")}&periode=2026-11`, cookie);
     check("Periode saja: otomatis bulan tertentu, hanya lead Nov", html.includes(nameNov) && !html.includes(nameDes));
     html = await get(`/marketing/leads?q=${encodeURIComponent("Lead Uji Waktu")}&waktu=periode&periode=2026-11`, cookie);
-    check("Periode 2026-11: hanya lead Nov", html.includes(nameNov) && !html.includes(nameDes));
+    check("Periode 2026-11: hanya lead Nov + kotak menampilkan Nov 2026", html.includes(nameNov) && !html.includes(nameDes) && html.includes("Nov 2026"));
     html = await get(`/marketing/leads?waktu=periode&periode=2026-12&q=${encodeURIComponent(nameNov)}`, cookie);
     check("Search + waktu bersama: Nov dicari di Des = kosong", html.includes("Tidak ada lead yang cocok dengan filter."));
 

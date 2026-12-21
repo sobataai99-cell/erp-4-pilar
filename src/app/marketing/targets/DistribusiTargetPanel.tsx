@@ -5,12 +5,12 @@ import {
 } from "@/lib/data";
 import { hasDb } from "@/db";
 import { canManage } from "@/lib/rbac";
-import { isValidPeriod, periodLabel } from "@/lib/periods";
+import { isValidPeriod } from "@/lib/periods";
 import { channelReport, realizationLines, streamReport, teamReport } from "@/lib/income-stream";
 import {
   saveIncomeStream, saveStreamTarget, saveTeamTarget, setEmployeeTeam, setProductStream,
 } from "@/app/actions-live";
-import { Card, CardHeader, Stat, TableWrap, Th, Td, Money, Empty, Field, inputCls, NoDbNote, RowButton } from "@/components/ui";
+import { Card, CardHeader, Stat, TableWrap, Th, Td, Money, Empty, Field, inputCls, NoDbNote, RowButton, filterBarCls } from "@/components/ui";
 import { AutoSelect } from "@/components/AutoFilter";
 import { MonthFilterPanel } from "@/components/TimeFilterPanel";
 
@@ -64,9 +64,9 @@ export default async function DistribusiTargetPanel({
   return (
     <div>
       {!hasDb && <NoDbNote />}
-      <form method="get" className="mb-3 flex flex-wrap items-end gap-3">
+      <form method="get" className={filterBarCls}>
         <input type="hidden" name="tab" value="distribusi" />
-        <MonthFilterPanel periode={period} label={`Periode (${periodLabel(period)})`} />
+        <MonthFilterPanel periode={period} label="Periode" />
         <Field label="Customer">
           <AutoSelect name="customer" defaultValue={customerFilter} className={inputCls}>
             <option value="semua">Semua (All)</option>

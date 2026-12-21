@@ -63,9 +63,9 @@ const SECTIONS: { title: string; items: string[] }[] = [
   {
     title: "Tampilan dan flow otomatis compact",
     items: [
-      "Filter dan pilihan dibuat satu panel tombol kecil yang compact; begitu terpilih langsung jalan tanpa menekan tombol Filter/Terapkan.",
-      "Keadaan yang bertentangan tidak boleh tampil bersamaan: pada filter waktu pipeline, memilih bulan otomatis mode bulan tertentu dan memilih Semua waktu membersihkan bulan.",
-      "Filter waktu semua pipeline (Lead & Pipeline Marketing dan Pipeline Sales) satu panel: Semua waktu, geser tahun, dan tombol bulan Jan–Des; menyaring tanggal lead masuk dan tetap bekerja bersama search/filter lain.",
+      "Filter dan pilihan dibuat compact; begitu terpilih langsung jalan tanpa menekan tombol Filter/Terapkan.",
+      "Keadaan yang bertentangan tidak boleh tampil bersamaan: pada filter waktu, memilih bulan otomatis mode bulan tertentu dan memilih Semua waktu membersihkan bulan.",
+      "Bulan dan tahun dipilih dari satu kotak yang sama: kotak menampilkan pilihan sekarang (Semua waktu atau mis. Des 2026), diklik membuka kalender tahunan (geser tahun + grid bulan Jan–Des); berlaku di semua model filter (pipeline, Campaign, Aktivitas, Distribusi Target, Pajak). Bar filter satu baris compact: Cari, kotak waktu, status/filter khusus tiap menu, dan Reset sejajar.",
     ],
   },
 ];
