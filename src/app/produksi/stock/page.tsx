@@ -8,6 +8,7 @@ import { adjustStockAction } from "@/app/actions";
 import { transferStockAction } from "@/app/actions-inventory";
 import { getBatches, expiringBatches } from "@/lib/inventory";
 import { Card, CardHeader, PageHeader, TableWrap, Th, Td, Empty, Field, inputCls, SubmitButton, NoDbNote, Badge } from "@/components/ui";
+import { AutoSelect } from "@/components/AutoFilter";
 
 type SearchParams = { gudang?: string; pesan?: string; detail?: string };
 
@@ -109,13 +110,12 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
           sub={`${shown.length} item tercatat${gudangFilter ? ` di ${gudangFilter}` : " di semua gudang"}.`}
           action={
             <form method="get" className="flex items-center gap-2">
-              <select name="gudang" defaultValue={params.gudang ?? "semua"} className={inputCls} aria-label="Filter gudang">
+              <AutoSelect name="gudang" defaultValue={params.gudang ?? "semua"} className={inputCls} ariaLabel="Filter gudang">
                 <option value="semua">Semua gudang</option>
                 {warehouses.map((w) => (
                   <option key={w} value={w}>{w}</option>
                 ))}
-              </select>
-              <SubmitButton label="Filter" />
+              </AutoSelect>
             </form>
           }
         />

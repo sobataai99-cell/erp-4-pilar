@@ -5,7 +5,8 @@ import { desc } from "drizzle-orm";
 import { db, hasDb } from "@/db";
 import * as schema from "@/db/schema";
 import { getSessionUser } from "@/lib/auth";
-import { Card, CardHeader, PageHeader, Stat, TableWrap, Th, Td, Empty, Field, inputCls, SubmitButton, NoDbNote } from "@/components/ui";
+import { Card, CardHeader, PageHeader, Stat, TableWrap, Th, Td, Empty, Field, inputCls, NoDbNote } from "@/components/ui";
+import { AutoSearchInput, AutoSelect } from "@/components/AutoFilter";
 
 function fmtDate(d: Date): string {
   return d.toLocaleString("id-ID", { timeZone: "Asia/Jakarta", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
@@ -106,21 +107,20 @@ export default async function AuditLogPage({
       <Card>
         <CardHeader title="Jejak aktivitas" sub="Terbaru dulu." />
         <form method="get" className="flex flex-wrap items-end gap-3 border-b border-slate-100 px-3 py-2.5">
-          <Field label="Kata kunci"><input name="q" defaultValue={sp.q ?? ""} className={inputCls} placeholder="Aksi / pelaku / dokumen" /></Field>
+          <Field label="Kata kunci"><AutoSearchInput name="q" defaultValue={sp.q ?? ""} className={inputCls} placeholder="Aksi / pelaku / dokumen" /></Field>
           <Field label="Menu">
-            <select name="menu" defaultValue={menuFilter} className={inputCls}>
+            <AutoSelect name="menu" defaultValue={menuFilter} className={inputCls}>
               <option value="semua">Semua menu</option>
               {menus.map((m) => <option key={m} value={m}>{m}</option>)}
-            </select>
+            </AutoSelect>
           </Field>
           <Field label="Pengguna">
-            <select name="pengguna" defaultValue={userFilter} className={inputCls}>
+            <AutoSelect name="pengguna" defaultValue={userFilter} className={inputCls}>
               <option value="semua">Semua pengguna</option>
               {users.map((u) => <option key={u} value={u}>{u}</option>)}
-            </select>
+            </AutoSelect>
           </Field>
-          <Field label="Jenis aksi"><input name="aksi" defaultValue={sp.aksi ?? ""} className={inputCls} placeholder="Mis. dibuat, diubah, dibayar" /></Field>
-          <SubmitButton label="Filter" />
+          <Field label="Jenis aksi"><AutoSearchInput name="aksi" defaultValue={sp.aksi ?? ""} className={inputCls} placeholder="Mis. dibuat, diubah, dibayar" /></Field>
         </form>
         <TableWrap>
           <table className="w-full min-w-[900px] border-collapse">

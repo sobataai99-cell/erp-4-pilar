@@ -14,9 +14,12 @@ import {
 import { loadActivityAwareness, loadActivityAwarenessLogs } from "@/lib/awareness";
 import { activityHierarchicalReport, campaignChannelReport, campaignPrimaryTarget } from "@/lib/marketing-report";
 import { ActivityCardList } from "./ActivityCardList";
-import { Card, CardHeader, PageHeader, Stat, Empty, Field, inputCls, SubmitButton, NoDbNote, RowButton, Badge } from "@/components/ui";
+import { Card, CardHeader, PageHeader, Stat, Empty, Field, inputCls, SubmitButton, NoDbNote, RowButton, Badge, stickyTopCls, filterBarCls, stickyStatsCls } from "@/components/ui";
 import { CampaignChannelPicker, ActivityMultiChannelFields } from "./CampaignForms";
 import { ResetForm } from "@/components/ResetForm";
+import { parseTimeFilter, leadInTimeFilter } from "@/components/TimeFilterFields";
+import { TimeFilterPanel } from "@/components/TimeFilterPanel";
+import { AutoSearchInput, AutoSelect } from "@/components/AutoFilter";
 
 const ACTIVITY_PLACEHOLDER: Record<string, string> = {
   WhatsApp: "Contoh: Broadcast promo ke customer lama",
@@ -71,7 +74,7 @@ const TABS = [
  * Marketing disembunyikan/dihapus sementara; Master Jenis Aktivitas
  * pindah ke Pengaturan paling bawah.
  */
-export default async function CampaignsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+export default async function CampaignsPage({ searchParams }: { searchParams: Promise<{ tab?: string; waktu?: string; periode?: string; q?: string; status?: string; kategori?: string }> }) {
   await connection();
   const params = await searchParams;
   const tab = TABS.some((t) => t.id === params.tab) ? params.tab! : "input";
@@ -81,6 +84,45 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
   ]);
   const isActive = (status: string) => !/dihentikan|selesai|nonaktif/i.test(status ?? "");
   const sortedCampaigns = [...campaigns].sort((a, b) => Number(isActive(b.status)) - Number(isActive(a.status)));
+  // Filter tampilan otomatis compact (gaya Amir, sama seperti pipeline):
+  // panel waktu Semua waktu / bulan-tahun + cari + dropdown langsung
+  // jalan tanpa tombol Filter. Dashboard menyaring tanggal mulai
+  // campaign, Aktivitas menyaring tanggal aktivitas dibuat; logic
+  // evaluasi tidak diubah, statistik mengikuti yang tampil.
+  const timeFilter = parseTimeFilter(params);
+  const q = (params.q ?? "").trim();
+  const qLower = q.toLowerCase();
+  const statusFilter = ["aktif", "dihentikan"].includes(params.status ?? "") ? params.status! : "semua";
+  const kategoriFilter = (ACTIVITY_CATEGORIES as readonly string[]).includes(params.kategori ?? "") ? params.kategori! : "semua";
+  const shownCampaigns = sortedCampaigns.filter((c) => {
+    if (!leadInTimeFilter(c.startDate, timeFilter)) return false;
+    if (qLower && !`${c.name} ${c.id}`.toLowerCase().includes(qLower)) return false;
+    if (statusFilter === "aktif" && !isActive(c.status)) return false;
+    if (statusFilter === "dihentikan" && isActive(c.status)) return false;
+    return true;
+  });
+  const shownCampaignIds = new Set(shownCampaigns.map((c) => c.id));
+  const shownActivities = activities.filter((a) => {
+    if (!leadInTimeFilter(a.createdAt, timeFilter)) return false;
+    if (qLower && !`${a.name} ${a.id}`.toLowerCase().includes(qLower)) return false;
+    if (kategoriFilter !== "semua" && a.category !== kategoriFilter) return false;
+    return true;
+  });
+  const activityReports = tab === "aktivitas"
+    ? [...shownActivities]
+        .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""))
+        .map((a) => activityHierarchicalReport(a, leads, awarenessRows, awarenessLogs))
+    : [];
+  const activityTotalViews = activityReports.reduce((sum, r) => sum + r.totalViews, 0);
+  const activityTotalLeads = activityReports.reduce((sum, r) => sum + r.totalLeads, 0);
+  const activityConvPct = activityTotalViews > 0 ? `${((activityTotalLeads / activityTotalViews) * 100).toFixed(2)}%` : "—";
+  const tabHref = (id: string) => {
+    const qs = new URLSearchParams();
+    qs.set("tab", id);
+    if (q) qs.set("q", q);
+    if (timeFilter.waktu === "periode") { qs.set("waktu", "periode"); qs.set("periode", timeFilter.periode); }
+    return `/marketing/campaigns?${qs.toString()}`;
+  };
   const historyOf = (campaignId: string) =>
     audit
       .filter((a) => a.entity === campaignId || a.action.includes(campaignId))
@@ -89,17 +131,16 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
 
   return (
     <div>
+      <div className={stickyTopCls}>
       <PageHeader title="Campaign & Promosi" />
-      {!hasDb && <NoDbNote />}
-
-      <div className="mb-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Sub-menu Campaign & Promosi">
+      <div className="mb-2 flex flex-wrap gap-1.5" role="tablist" aria-label="Sub-menu Campaign & Promosi">
         {TABS.map((t) => (
           <Link
             key={t.id}
-            href={`/marketing/campaigns?tab=${t.id}`}
+            href={tabHref(t.id)}
             role="tab"
             aria-selected={tab === t.id}
-            className={`rounded-lg px-3 py-1.5 text-sm font-bold ring-1 ring-inset ${
+            className={`rounded-lg px-2.5 py-1 text-xs font-bold ring-1 ring-inset sm:px-3 sm:py-1.5 sm:text-sm ${
               tab === t.id ? "bg-blue-700 text-white ring-blue-800" : "bg-white text-slate-700 ring-slate-300 hover:bg-slate-50"
             }`}
           >
@@ -107,7 +148,65 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
           </Link>
         ))}
       </div>
+      {tab === "dashboard" && (<>
+          <form method="get" className={filterBarCls}>
+            <input type="hidden" name="tab" value="dashboard" />
+            <Field label="Cari">
+              <AutoSearchInput name="q" defaultValue={q} className={inputCls} placeholder="Nama campaign" />
+            </Field>
+            <TimeFilterPanel filter={timeFilter} />
+            <Field label="Status">
+              <AutoSelect name="status" defaultValue={statusFilter} className={inputCls}>
+                <option value="semua">Semua status</option>
+                <option value="aktif">Aktif</option>
+                <option value="dihentikan">Dihentikan</option>
+              </AutoSelect>
+            </Field>
+            <div className="flex gap-2">
+              <a href="/marketing/campaigns?tab=dashboard" className="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-50">Reset</a>
+            </div>
+          </form>
+          <div className={`${stickyStatsCls} lg:grid-cols-5`}>
+            <Stat label="Campaign" value={String(shownCampaigns.length)} variant="orange" />
+            <Stat label="Aktif" value={String(shownCampaigns.filter((c) => isActive(c.status)).length)} variant="green" />
+            <Stat label="Dihentikan" value={String(shownCampaigns.filter((c) => !isActive(c.status)).length)} variant="red" />
+            <Stat label="Lead dari campaign" value={String(leads.filter((l) => l.campaignId && shownCampaignIds.has(l.campaignId) && l.verificationStatus !== "perlu_verifikasi").length)} variant="blue" />
+            <Stat label="Biaya terpakai" value={rp(activities.filter((a) => a.campaignId && shownCampaignIds.has(a.campaignId)).reduce((s, a) => s + a.cost, 0) + channels.filter((c) => shownCampaignIds.has(c.campaignId)).reduce((s, c) => s + c.spent, 0))} variant="purple" />
+          </div>
 
+      </>)}
+      {tab === "aktivitas" && (<>
+          <form method="get" className={filterBarCls}>
+            <input type="hidden" name="tab" value="aktivitas" />
+            <Field label="Cari">
+              <AutoSearchInput name="q" defaultValue={q} className={inputCls} placeholder="Nama aktivitas" />
+            </Field>
+            <TimeFilterPanel filter={timeFilter} />
+            <Field label="Kategori Tujuan">
+              <AutoSelect name="kategori" defaultValue={kategoriFilter} className={inputCls}>
+                <option value="semua">Semua kategori</option>
+                {ACTIVITY_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+              </AutoSelect>
+            </Field>
+            <div className="flex gap-2">
+              <a href="/marketing/campaigns?tab=aktivitas" className="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-50">Reset</a>
+            </div>
+          </form>
+          <div className={`${stickyStatsCls} lg:grid-cols-5`}>
+            <Stat label="Total aktivitas" value={String(shownActivities.length)} sub={`organik ${shownActivities.filter((a) => a.cost === 0).length} · berbayar ${shownActivities.filter((a) => a.cost > 0).length}`} variant="purple" />
+            <Stat label="Total ditonton / views" value={activityTotalViews.toLocaleString("id-ID")} sub="jalur awareness per sub-kegiatan" variant="cyan" />
+            <Stat label="Total biaya" value={String(activityReports.reduce((s, r) => s + r.totalCost, 0).toLocaleString("id-ID"))} variant="orange" />
+            <Stat
+              label="Lead dari aktivitas"
+              value={String(activityTotalLeads)}
+              sub={`New ${activityReports.reduce((s, r) => s + r.totalLeadsNew, 0)} · Eksisting ${activityReports.reduce((s, r) => s + r.totalLeadsExisting, 0)}`}
+              variant="blue"
+            />
+            <Stat label="Konversi views → lead" value={activityConvPct} sub="lead aktivitas ÷ views" variant="green" />
+          </div>
+      </>)}
+      </div>
+      {!hasDb && <NoDbNote />}
       {tab === "input" && (
         <>
           {canEdit ? (
@@ -162,16 +261,8 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
 
       {tab === "dashboard" && (
         <>
-          <div className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-5">
-            <Stat label="Campaign" value={String(campaigns.length)} variant="orange" />
-            <Stat label="Aktif" value={String(campaigns.filter((c) => isActive(c.status)).length)} variant="green" />
-            <Stat label="Dihentikan" value={String(campaigns.filter((c) => !isActive(c.status)).length)} variant="red" />
-            <Stat label="Lead dari campaign" value={String(leads.filter((l) => l.campaignId && l.verificationStatus !== "perlu_verifikasi").length)} variant="blue" />
-            <Stat label="Biaya terpakai" value={rp(activities.filter((a) => a.campaignId).reduce((s, a) => s + a.cost, 0) + channels.reduce((s, c) => s + c.spent, 0))} variant="purple" />
-          </div>
-
-          {sortedCampaigns.length === 0 && <Card><Empty text="Belum ada campaign." /></Card>}
-          {sortedCampaigns.map((campaign) => {
+          {shownCampaigns.length === 0 && <Card><Empty text={campaigns.length === 0 ? "Belum ada campaign." : "Tidak ada campaign pada filter ini."} /></Card>}
+          {shownCampaigns.map((campaign) => {
             const { rows, total } = campaignChannelReport(campaign, channels, leads, activities, awarenessRows);
             const active = isActive(campaign.status);
             const history = historyOf(campaign.id);
@@ -385,29 +476,10 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
         </>
       )}
 
-      {tab === "aktivitas" && (() => {
-        const reports = [...activities]
-          .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""))
-          .map((a) => activityHierarchicalReport(a, leads, awarenessRows, awarenessLogs));
-        const totalViews = reports.reduce((s, r) => s + r.totalViews, 0);
-        const totalLeads = reports.reduce((s, r) => s + r.totalLeads, 0);
-        const convPct = totalViews > 0 ? `${((totalLeads / totalViews) * 100).toFixed(2)}%` : "—";
-        return (
+      {tab === "aktivitas" && (
         <>
-          <div className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-5">
-            <Stat label="Total aktivitas" value={String(activities.length)} sub={`organik ${activities.filter((a) => a.cost === 0).length} · berbayar ${activities.filter((a) => a.cost > 0).length}`} variant="purple" />
-            <Stat label="Total ditonton / views" value={totalViews.toLocaleString("id-ID")} sub="jalur awareness per sub-kegiatan" variant="cyan" />
-            <Stat label="Total biaya" value={String(reports.reduce((s, r) => s + r.totalCost, 0).toLocaleString("id-ID"))} variant="orange" />
-            <Stat
-              label="Lead dari aktivitas"
-              value={String(totalLeads)}
-              sub={`New ${reports.reduce((s, r) => s + r.totalLeadsNew, 0)} · Eksisting ${reports.reduce((s, r) => s + r.totalLeadsExisting, 0)}`}
-              variant="blue"
-            />
-            <Stat label="Konversi views → lead" value={convPct} sub="lead aktivitas ÷ views" variant="green" />
-          </div>
           <ActivityCardList
-            reports={reports}
+            reports={activityReports}
             canEdit={canEdit}
             channels={CHANNELS}
             categories={ACTIVITY_CATEGORIES}
@@ -416,8 +488,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
             onUpdateActivity={updateMarketingActivity}
           />
         </>
-        );
-      })()}
+      )}
     </div>
   );
 }

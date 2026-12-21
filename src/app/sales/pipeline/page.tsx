@@ -12,9 +12,10 @@ import { NO_SALES_VALUE, loadSalesOptions, currentLoginSalesSelection, salesAssi
 import { ContactLinks } from "@/components/ContactLinks";
 import { parseTimeFilter, leadInTimeFilter } from "@/components/TimeFilterFields";
 import { TimeFilterPanel } from "@/components/TimeFilterPanel";
+import { AutoSearchInput, AutoSelect } from "@/components/AutoFilter";
 import StageSelect from "@/app/marketing/leads/StageSelect";
 import { ResetForm } from "@/components/ResetForm";
-import { Card, CardHeader, PageHeader, Stat, TableWrap, Th, Td, Money, Empty, Field, inputCls, SubmitButton, NoDbNote, RowButton } from "@/components/ui";
+import { Card, CardHeader, PageHeader, Stat, TableWrap, Th, Td, Money, Empty, Field, inputCls, SubmitButton, NoDbNote, RowButton, stickyTopCls, filterBarCls, stickyStatsCls } from "@/components/ui";
 
 async function changeStage(formData: FormData) {
   "use server";
@@ -66,14 +67,40 @@ export default async function SalesPipelinePage({ searchParams }: { searchParams
 
   return (
     <div>
+      <div className={stickyTopCls}>
       <PageHeader title="Pipeline & Follow-up" sub="Penggarapan lead oleh Sales — data yang sama dengan Lead & Pipeline di Marketing." />
-      {!hasDb && <NoDbNote />}
-      <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className={`${stickyStatsCls} mb-2 lg:grid-cols-4`}>
         <Stat label="Antrian serah terima" value={String(handover.length)} sub="tahap Tertarik dari Marketing" />
         <Stat label="Pipeline aktif" value={String(active.length)} sub={`New ${active.filter((l) => l.category !== "eksisting").length} · Eksisting ${active.filter((l) => l.category === "eksisting").length}`} />
         <Stat label="Follow-up jatuh tempo" value={String(dueFollowUp.length)} sub="jadwal hari ini / lewat" />
         <Stat label="Menang" value={String(filtered.filter((l) => l.stage === "menang").length)} sub="semua kategori terfilter" />
       </div>
+        <form method="get" className={filterBarCls}>
+          <Field label="Cari">
+            <AutoSearchInput name="q" defaultValue={q} className={inputCls} placeholder="Nama / telepon / username / email / alamat" />
+          </Field>
+          <TimeFilterPanel filter={timeFilter} />
+          <Field label="Kategori">
+            <AutoSelect name="kategori" defaultValue={kategori} className={inputCls}>
+              <option value="semua">Semua (All)</option>
+              <option value="new">Lead New</option>
+              <option value="eksisting">Lead Eksisting</option>
+            </AutoSelect>
+          </Field>
+          <Field label="Regu sales">
+            <AutoSelect name="regu" defaultValue={regu} className={inputCls}>
+              <option value="semua">Semua (All)</option>
+              <option value="online">Online</option>
+              <option value="offline">Offline</option>
+              <option value="tanpa_sales">Tanpa sales</option>
+            </AutoSelect>
+          </Field>
+          <div className="flex gap-2">
+            <a href="/sales/pipeline" className="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-50">Reset</a>
+          </div>
+        </form>
+      </div>
+      {!hasDb && <NoDbNote />}
 
       {canEdit && (
         <Card className="mb-3">
@@ -190,31 +217,6 @@ export default async function SalesPipelinePage({ searchParams }: { searchParams
 
       <Card>
         <CardHeader title="Pipeline Sales" sub="Prospek sampai Menang/Kalah; perubahan tahap tercermin di Marketing." />
-        <form method="get" className="flex flex-wrap items-end gap-3 border-b border-slate-100 px-3 py-2.5">
-          <Field label="Cari">
-            <input name="q" defaultValue={q} className={inputCls} placeholder="Nama / telepon / username / email / alamat" />
-          </Field>
-          <TimeFilterPanel filter={timeFilter} />
-          <Field label="Kategori">
-            <select name="kategori" defaultValue={kategori} className={inputCls}>
-              <option value="semua">Semua (All)</option>
-              <option value="new">Lead New</option>
-              <option value="eksisting">Lead Eksisting</option>
-            </select>
-          </Field>
-          <Field label="Regu sales">
-            <select name="regu" defaultValue={regu} className={inputCls}>
-              <option value="semua">Semua (All)</option>
-              <option value="online">Online</option>
-              <option value="offline">Offline</option>
-              <option value="tanpa_sales">Tanpa sales</option>
-            </select>
-          </Field>
-          <div className="flex gap-2">
-            <SubmitButton label="Filter" />
-            <a href="/sales/pipeline" className="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-50">Reset</a>
-          </div>
-        </form>
         <div className="flex flex-wrap gap-2 border-b border-slate-100 px-5 py-3">
           {salesStages.map((stage) => (
             <span key={stage} className="rounded-full bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">

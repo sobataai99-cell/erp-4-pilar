@@ -10,7 +10,9 @@ import { channelReport, realizationLines, streamReport, teamReport } from "@/lib
 import {
   saveIncomeStream, saveStreamTarget, saveTeamTarget, setEmployeeTeam, setProductStream,
 } from "@/app/actions-live";
-import { Card, CardHeader, Stat, TableWrap, Th, Td, Money, Empty, Field, inputCls, SubmitButton, NoDbNote, RowButton } from "@/components/ui";
+import { Card, CardHeader, Stat, TableWrap, Th, Td, Money, Empty, Field, inputCls, NoDbNote, RowButton } from "@/components/ui";
+import { AutoSelect } from "@/components/AutoFilter";
+import { MonthFilterPanel } from "@/components/TimeFilterPanel";
 
 async function streamTargetAction(formData: FormData) {
   "use server";
@@ -64,18 +66,15 @@ export default async function DistribusiTargetPanel({
       {!hasDb && <NoDbNote />}
       <form method="get" className="mb-3 flex flex-wrap items-end gap-3">
         <input type="hidden" name="tab" value="distribusi" />
-        <Field label={`Periode (${periodLabel(period)})`}>
-          <input name="periode" type="month" defaultValue={period} className={inputCls} />
-        </Field>
+        <MonthFilterPanel periode={period} label={`Periode (${periodLabel(period)})`} />
         <Field label="Customer">
-          <select name="customer" defaultValue={customerFilter} className={inputCls}>
+          <AutoSelect name="customer" defaultValue={customerFilter} className={inputCls}>
             <option value="semua">Semua (All)</option>
             <option value="eksisting">Eksisting</option>
             <option value="new">New</option>
             <option value="retail">Retail tanpa ID</option>
-          </select>
+          </AutoSelect>
         </Field>
-        <SubmitButton label="Tampilkan" />
       </form>
 
       <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">

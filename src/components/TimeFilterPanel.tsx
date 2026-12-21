@@ -92,3 +92,73 @@ export function TimeFilterPanel({ filter }: { filter: TimeFilter }) {
     </div>
   );
 }
+
+/**
+ * Panel bulan untuk Periode yang memang selalu bulan tertentu
+ * (Pajak, Distribusi Target Omzet): bentuk dan gaya tombol kecilnya
+ * persis panel waktu pipeline, tanpa pilihan Semua waktu karena
+ * periodenya wajib satu bulan. Klik bulan langsung jalan tanpa tombol
+ * Tampilkan; filter lain di form yang sama dan parameter aktif
+ * (tab, customer, dst) ikut terbawa.
+ */
+export function MonthFilterPanel({ periode, label = "Periode" }: { periode: string; label?: string }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const activeYear = Number(periode.slice(0, 4));
+  const activeMonth = Number(periode.slice(5, 7));
+  const [year, setYear] = useState(activeYear || currentYearJakarta());
+
+  function apply(nextPeriode: string, el: HTMLElement) {
+    const qs = new URLSearchParams(window.location.search);
+    qs.delete("page");
+    qs.delete("pesan");
+    qs.delete("detail");
+    const form = el.closest("form");
+    if (form) {
+      for (const [key, value] of new FormData(form).entries()) {
+        if (key === "periode" || key === "page") continue;
+        const v = String(value).trim();
+        if (v) qs.set(key, v);
+        else qs.delete(key);
+      }
+    }
+    qs.set("periode", nextPeriode);
+    router.push(`${pathname}?${qs.toString()}`, { scroll: false });
+  }
+
+  const chip = (on: boolean) =>
+    `rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${
+      on ? "bg-blue-700 text-white ring-blue-800" : "bg-white text-slate-700 ring-slate-300 hover:bg-slate-50"
+    }`;
+
+  return (
+    <div>
+      <span className="mb-0.5 block text-[11px] font-bold tracking-wide text-slate-600 uppercase">{label}</span>
+      <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/70 px-2 py-1.5" role="group" aria-label="Filter periode">
+        <button type="button" aria-label="Tahun sebelumnya" onClick={() => setYear((y) => y - 1)} className={chip(false)}>
+          ‹
+        </button>
+        <span className="min-w-10 text-center text-xs font-bold text-slate-900" aria-label={`Tahun ${year}`}>{year}</span>
+        <button type="button" aria-label="Tahun berikutnya" onClick={() => setYear((y) => y + 1)} className={chip(false)}>
+          ›
+        </button>
+        {MONTHS.map((monthLabel, i) => {
+          const nextPeriode = `${year}-${String(i + 1).padStart(2, "0")}`;
+          const on = activeYear === year && activeMonth === i + 1;
+          return (
+            <button
+              key={monthLabel}
+              type="button"
+              aria-pressed={on}
+              title={`Bulan ${monthLabel} ${year}`}
+              onClick={(e) => !on && apply(nextPeriode, e.currentTarget)}
+              className={chip(on)}
+            >
+              {monthLabel}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

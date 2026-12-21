@@ -13,12 +13,14 @@ import { getMemberData } from "@/app/actions-member";
 import { ContactLinks } from "@/components/ContactLinks";
 import { parseTimeFilter, leadInTimeFilter } from "@/components/TimeFilterFields";
 import { TimeFilterPanel } from "@/components/TimeFilterPanel";
+import { AutoSearchInput, AutoSelect } from "@/components/AutoFilter";
 import { MasterSearch } from "@/components/MasterSearch";
 import { verifyLead } from "@/app/actions-live";
 import StageSelect from "./StageSelect";
 import { LeadForm } from "./LeadForm";
 import PipelineView from "./PipelineView";
-import { Card, CardHeader, PageHeader, TableWrap, Th, Td, StatusBadge, Money, Empty, Field, inputCls, SubmitButton, NoDbNote, RowButton } from "@/components/ui";
+import { Card, CardHeader, PageHeader, Stat, TableWrap, Th, Td, StatusBadge, Money, Empty, Field, inputCls, NoDbNote, RowButton, stickyTopCls, filterBarCls, stickyStatsCls } from "@/components/ui";
+import { computePipeline } from "@/lib/pipeline";
 
 type SearchParams = { q?: string; waktu?: string; periode?: string; sumber?: string; tahap?: string; sales?: string; kategori?: string; verifikasi?: string; regu?: string; page?: string; perPage?: string; pesan?: string; detail?: string; view?: string; sort?: string; dir?: string };
 
@@ -218,24 +220,26 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
     return `/marketing/leads?${qs.toString()}`;
   };
 
+  // Ringkasan tab Pipeline untuk statistik di kepala sticky (hitungan
+  // yang sama dengan PipelineView, bukan ditulis ulang).
+  const pipelineLeads = allLeads.filter((l) => {
+    if (!leadInTimeFilter(l.createdAt, timeFilter)) return false;
+    if (q && !`${l.name} ${l.phone} ${l.contactHandle} ${l.email ?? ""} ${l.address ?? ""}`.toLowerCase().includes(q.toLowerCase())) return false;
+    return true;
+  });
+  const pipelineSummary = view === "pipeline" ? computePipeline(pipelineLeads, quotations, salesOrders).summary : null;
+
   return (
     <div>
+      <div className={stickyTopCls}>
       <PageHeader title="Lead & Pipeline" sub="Lead New dan Lead Eksisting dari semua channel. Sapaan tanpa permintaan bukan lead." />
-      {!hasDb && <NoDbNote />}
-      {params.pesan === "ok" && (
-        <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{params.detail ?? "Berhasil."}</div>
-      )}
-      {params.pesan === "gagal" && (
-        <div className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{params.detail ?? "Gagal."}</div>
-      )}
-
       {/* ── Tab Daftar / Pipeline ─────────────────────────────────────── */}
-      <div className="mb-3 flex gap-2" role="tablist" aria-label="Tampilan Lead & Pipeline">
+      <div className="mb-2 flex gap-2" role="tablist" aria-label="Tampilan Lead & Pipeline">
         <Link
           href={`/marketing/leads${(() => { const qs = new URLSearchParams(); if (q) qs.set("q", q); if (timeFilter.waktu === "periode") { qs.set("waktu", "periode"); qs.set("periode", timeFilter.periode); } const t = qs.toString(); return t ? `?${t}` : ""; })()}`}
           role="tab"
           aria-selected={view === "daftar"}
-          className={`rounded-xl px-4 py-2 text-sm font-semibold ring-1 ring-inset ${
+          className={`rounded-xl px-3 py-1.5 text-xs font-semibold ring-1 ring-inset sm:px-4 sm:py-2 sm:text-sm ${
             view === "daftar" ? "bg-blue-800 text-white ring-blue-800" : "bg-white text-slate-700 ring-slate-200 hover:bg-slate-50"
           }`}
         >
@@ -245,13 +249,113 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
           href={`/marketing/leads?view=pipeline${q ? `&q=${encodeURIComponent(q)}` : ""}${timeFilter.waktu === "periode" ? `&waktu=periode&periode=${timeFilter.periode}` : ""}`}
           role="tab"
           aria-selected={view === "pipeline"}
-          className={`rounded-xl px-4 py-2 text-sm font-semibold ring-1 ring-inset ${
+          className={`rounded-xl px-3 py-1.5 text-xs font-semibold ring-1 ring-inset sm:px-4 sm:py-2 sm:text-sm ${
             view === "pipeline" ? "bg-blue-800 text-white ring-blue-800" : "bg-white text-slate-700 ring-slate-200 hover:bg-slate-50"
           }`}
         >
           Pipeline
         </Link>
       </div>
+
+      {view === "daftar" && (<>
+        <form method="get" className={filterBarCls}>
+          <Field label="Cari">
+            <AutoSearchInput name="q" defaultValue={q} className={inputCls} placeholder="Nama / telepon / username / email / alamat" />
+          </Field>
+          <TimeFilterPanel filter={timeFilter} />
+          <Field label="Channel Asal">
+            <AutoSelect name="sumber" defaultValue={sumber} className={inputCls}>
+              <option value="semua">Semua channel asal</option>
+              {LEAD_SOURCES.map((s) => (
+                <option key={s} value={s}>{s}</option>
+              ))}
+            </AutoSelect>
+          </Field>
+          <Field label="Tahap">
+            <AutoSelect name="tahap" defaultValue={tahap} className={inputCls}>
+              <option value="semua">Semua tahap</option>
+              {LEAD_STAGES.map((s) => (
+                <option key={s} value={s}>{stageLabel(s)}</option>
+              ))}
+            </AutoSelect>
+          </Field>
+          <Field label="Sales">
+            <AutoSelect name="sales" defaultValue={salesFilter} className={inputCls}>
+              <option value="semua">Semua sales</option>
+              {salesOptions.map((o) => (
+                <option key={o.id} value={o.id}>{o.name}</option>
+              ))}
+              <option value={NO_SALES_VALUE}>Tanpa sales</option>
+              <option value="__belum__">Belum tercatat (data lama)</option>
+            </AutoSelect>
+          </Field>
+          <Field label="Kategori">
+            <AutoSelect name="kategori" defaultValue={kategori} className={inputCls}>
+              <option value="semua">Semua (All)</option>
+              <option value="new">Lead New</option>
+              <option value="eksisting">Lead Eksisting</option>
+            </AutoSelect>
+          </Field>
+          <Field label="Verifikasi">
+            <AutoSelect name="verifikasi" defaultValue={verifikasi} className={inputCls}>
+              <option value="semua">Semua (All)</option>
+              <option value="terverifikasi">Terverifikasi</option>
+              <option value="perlu_verifikasi">Perlu Verifikasi</option>
+            </AutoSelect>
+          </Field>
+          <Field label="Regu sales">
+            <AutoSelect name="regu" defaultValue={regu} className={inputCls}>
+              <option value="semua">Semua (All)</option>
+              <option value="online">Online</option>
+              <option value="offline">Offline</option>
+              <option value="tanpa_sales">Tanpa sales</option>
+            </AutoSelect>
+          </Field>
+          <Field label="Tampil per halaman">
+            <AutoSelect name="perPage" defaultValue={String(perPage)} className={inputCls}>
+              <option value="25">25 data</option>
+              <option value="50">50 data</option>
+              <option value="100">100 data</option>
+              <option value="500">500 data</option>
+              <option value="1000">1000 data</option>
+              <option value="all">Semua data</option>
+            </AutoSelect>
+          </Field>
+          <input type="hidden" name="sort" value={sort} />
+          <input type="hidden" name="dir" value={dir} />
+          <div className="flex gap-2">
+            <a href="/marketing/leads" className="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-50">Reset</a>
+          </div>
+        </form>
+      </>)}
+      {view === "pipeline" && pipelineSummary && (<>
+        <form method="get" className={filterBarCls}>
+          <input type="hidden" name="view" value="pipeline" />
+          {params.tahap && params.tahap !== "baru" && <input type="hidden" name="tahap" value={params.tahap} />}
+          <Field label="Cari">
+            <AutoSearchInput name="q" defaultValue={q} className={inputCls} placeholder="Nama / telepon / username / email / alamat" />
+          </Field>
+          <TimeFilterPanel filter={timeFilter} />
+          <div className="flex gap-2">
+            <a href="/marketing/leads?view=pipeline" className="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-50">Reset</a>
+          </div>
+        </form>
+        <div className={`${stickyStatsCls} lg:grid-cols-4`}>
+          <Stat label="Lead aktif" value={`${pipelineSummary.activeCount} lead`} sub="Belum kalah" variant="blue" />
+          <Stat label="Total nilai pipeline" value={rp(pipelineSummary.pipelineValue)} sub="Baru s.d. Negosiasi + Menang" />
+          <Stat label="Nilai sudah menang" value={rp(pipelineSummary.wonValue)} sub={`${pipelineSummary.wonCount} lead menang`} variant="green" />
+          <Stat label="Tingkat menang" value={pipelineSummary.winRate === null ? "-" : `${pipelineSummary.winRate}%`} sub={`${pipelineSummary.wonCount} menang · ${pipelineSummary.lostCount} kalah`} variant="purple" />
+        </div>
+      </>)}
+      </div>
+
+      {!hasDb && <NoDbNote />}
+      {params.pesan === "ok" && (
+        <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{params.detail ?? "Berhasil."}</div>
+      )}
+      {params.pesan === "gagal" && (
+        <div className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{params.detail ?? "Gagal."}</div>
+      )}
 
       {view === "daftar" ? (
         <>
@@ -312,76 +416,6 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
       )}
       <Card>
         <CardHeader title="Daftar lead" sub={`${filtered.length} lead cocok${allLeads.length !== filtered.length ? ` dari ${allLeads.length} lead tercatat` : " tercatat"} — menampilkan ${from}–${to}.`} />
-        <form method="get" className="flex flex-wrap items-end gap-3 border-b border-slate-100 px-3 py-2.5">
-          <Field label="Cari">
-            <input name="q" defaultValue={q} className={inputCls} placeholder="Nama / telepon / username / email / alamat" />
-          </Field>
-          <TimeFilterPanel filter={timeFilter} />
-          <Field label="Channel Asal">
-            <select name="sumber" defaultValue={sumber} className={inputCls}>
-              <option value="semua">Semua channel asal</option>
-              {LEAD_SOURCES.map((s) => (
-                <option key={s} value={s}>{s}</option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Tahap">
-            <select name="tahap" defaultValue={tahap} className={inputCls}>
-              <option value="semua">Semua tahap</option>
-              {LEAD_STAGES.map((s) => (
-                <option key={s} value={s}>{stageLabel(s)}</option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Sales">
-            <select name="sales" defaultValue={salesFilter} className={inputCls}>
-              <option value="semua">Semua sales</option>
-              {salesOptions.map((o) => (
-                <option key={o.id} value={o.id}>{o.name}</option>
-              ))}
-              <option value={NO_SALES_VALUE}>Tanpa sales</option>
-              <option value="__belum__">Belum tercatat (data lama)</option>
-            </select>
-          </Field>
-          <Field label="Kategori">
-            <select name="kategori" defaultValue={kategori} className={inputCls}>
-              <option value="semua">Semua (All)</option>
-              <option value="new">Lead New</option>
-              <option value="eksisting">Lead Eksisting</option>
-            </select>
-          </Field>
-          <Field label="Verifikasi">
-            <select name="verifikasi" defaultValue={verifikasi} className={inputCls}>
-              <option value="semua">Semua (All)</option>
-              <option value="terverifikasi">Terverifikasi</option>
-              <option value="perlu_verifikasi">Perlu Verifikasi</option>
-            </select>
-          </Field>
-          <Field label="Regu sales">
-            <select name="regu" defaultValue={regu} className={inputCls}>
-              <option value="semua">Semua (All)</option>
-              <option value="online">Online</option>
-              <option value="offline">Offline</option>
-              <option value="tanpa_sales">Tanpa sales</option>
-            </select>
-          </Field>
-          <Field label="Tampil per halaman">
-            <select name="perPage" defaultValue={String(perPage)} className={inputCls}>
-              <option value="25">25 data</option>
-              <option value="50">50 data</option>
-              <option value="100">100 data</option>
-              <option value="500">500 data</option>
-              <option value="1000">1000 data</option>
-              <option value="all">Semua data</option>
-            </select>
-          </Field>
-          <input type="hidden" name="sort" value={sort} />
-          <input type="hidden" name="dir" value={dir} />
-          <div className="flex gap-2">
-            <SubmitButton label="Filter" />
-            <a href="/marketing/leads" className="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-50">Reset</a>
-          </div>
-        </form>
         <TableWrap>
           <table className="w-full min-w-[980px] border-collapse">
             <thead>
@@ -515,14 +549,8 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
         </>
       ) : (
         <PipelineView
-          leads={allLeads.filter((l) => {
-            if (!leadInTimeFilter(l.createdAt, timeFilter)) return false;
-            if (q) {
-              const hay = `${l.name} ${l.phone} ${l.contactHandle} ${l.email ?? ""} ${l.address ?? ""}`.toLowerCase();
-              if (!hay.includes(q.toLowerCase())) return false;
-            }
-            return true;
-          })}
+          hideTop
+          leads={pipelineLeads}
           q={q}
           timeFilter={timeFilter}
           quotations={quotations}

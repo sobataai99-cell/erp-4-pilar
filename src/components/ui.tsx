@@ -59,6 +59,29 @@ export function PageHeader({ title, sub, action }: { title: string; sub?: string
   );
 }
 
+/**
+ * Kepala halaman menempel saat isi di-scroll (Amir 2026-12-21, seperti
+ * dashboard utama di dalam sub-menu): judul/tab/panel filter tetap di
+ * atas, statistik ikut bila muat (desktop). Gaya mencontoh bar atas HP
+ * yang sudah sticky (bg tembus + backdrop-blur); di HP menempel di
+ * bawah bar atas itu, di desktop di tepi atas. Latar mengikuti latar
+ * halaman (#e8eef7) supaya isi yang lewat di bawahnya tidak tembus.
+ */
+export const stickyTopCls =
+  "sticky top-[65px] z-30 -mx-4 bg-[#e8eef7]/95 px-4 pt-2 pb-2 shadow-[0_10px_16px_-12px_rgba(15,23,42,0.35)] backdrop-blur max-lg:[&_h1]:text-base max-lg:[&>div:first-child_p]:hidden sm:-mx-6 sm:px-6 lg:top-0";
+
+/** Bar filter compact: satu baris geser samping di HP, membungkus di desktop. */
+export const filterBarCls =
+  "mb-2 flex flex-nowrap items-end gap-2 overflow-x-auto rounded-xl border border-slate-200 bg-white px-2.5 py-2 lg:flex-wrap lg:gap-3 lg:px-3 lg:py-2.5 [&>*]:shrink-0";
+
+/**
+ * Statistik di kepala sticky: desktop persis seperti semula (grid),
+ * HP menyusut jadi satu baris geser samping — kartu kecil, keterangan
+ * bawah disembunyikan — supaya isi tetap lega.
+ */
+export const stickyStatsCls =
+  "flex gap-1.5 overflow-x-auto pb-0.5 lg:grid lg:gap-2 lg:overflow-visible lg:pb-0 [&>*]:min-w-[7.5rem] [&>*]:shrink-0 [&>*]:p-2.5 lg:[&>*]:min-w-0 lg:[&>*]:p-5 [&_p:nth-child(3)]:hidden lg:[&_p:nth-child(3)]:block";
+
 /** Gradien kartu statistik warna penuh tegas (bukan pastel). */
 const STAT_GRADIENTS = {
   blue: "bg-gradient-to-br from-[#2563eb] to-[#1e3a8a]",

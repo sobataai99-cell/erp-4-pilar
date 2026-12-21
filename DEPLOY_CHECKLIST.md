@@ -1062,3 +1062,49 @@ yang sama).
 - BELUM push — menunggu konfirmasi segar Amir pegang HP. Manifest
   snapshot ±215 file teks (214 + TimeFilterPanel.tsx), kecualikan
   sync record + 3 biner remote.
+
+## Filter otomatis semua menu + sticky kepala (2026-12-21, belum push)
+
+- Standar Amir: pelajari update dari real kode terbaru lengkap sebelum
+  eksekusi, jangan rubah flow/logic/desain yang tidak berhubungan,
+  contoh desain menu lain dicontoh persis. Cek kode terbaru: head
+  remote 33e09ce0 sama persis sync record 43 entri (215 path), tidak
+  ada perbaikan di luar Muse yang baru, tidak ada yang tertimpa.
+- Keputusan Amir: sekalian semua menu hasil audit filter otomatis —
+  pipeline (3 tampilan), Customer, Stok, Audit Log, Distribusi Target,
+  Pajak — ditambah Campaign & Aktivitas Marketing, plus kepala halaman
+  sticky (judul/tab/statistik/panel filter menempel saat scroll).
+  Retur tidak termasuk (Tampilkan item = langkah kerja).
+- Dibangun: komponen client baru src/components/AutoFilter.tsx
+  (AutoSelect langsung jalan begitu diganti; AutoSearchInput debounce
+  600ms/Enter, fokus kembali sesudah navigasi, parameter aktif seperti
+  waktu/periode/tab tetap terbawa, halaman reset ke 1). Panel bulan
+  Periode wajib (Pajak, Distribusi Target) = MonthFilterPanel di
+  TimeFilterPanel.tsx, gaya tombol kecil persis panel waktu pipeline,
+  klik bulan langsung jalan. Tombol Filter/Tampilkan dihapus di semua
+  menu sasaran, Reset tetap di tempat yang sudah ada. Customer: tabel
+  kini benar-benar menyaring kategori (sebelumnya memetakan semua
+  customer, hitungan tampil saja yang terfilter).
+- Campaign & Aktivitas: filter tampilan saja, logic evaluasi tidak
+  diubah. Dashboard Campaign: Cari + panel waktu (tanggal mulai
+  campaign) + Status; Aktivitas: Cari + panel waktu (tanggal aktivitas
+  dibuat) + Kategori Tujuan; statistik mengikuti yang tampil.
+- Sticky kepala (Campaign dashboard+aktivitas, Lead & Pipeline
+  Daftar+Pipeline, Pipeline Sales): satu wrapper stickyTopCls di
+  ui.tsx mencontoh bar atas HP yang sudah sticky (bg tembus +
+  backdrop-blur), HP menempel di bawah bar atas (top 65px), desktop
+  tepi atas. Desktop persis seperti sekarang; HP ringkas: judul
+  mengecil + sub disembunyikan, tab mengecil, bar filter satu baris
+  geser samping (panel bulan ikut geser), statistik menyusut satu
+  baris geser samping kartu kecil tanpa keterangan bawah
+  (stickyStatsCls), isi tetap lega, tidak overflow.
+- Uji: tsc + build bersih; baru test-filter-otomatis-http 19/19
+  (server uji 3105 dimatikan per-PID, cleanup campaign+aktivitas uji
+  bersih, target Desember utuh Rp35jt = New Rp5jt + Eksisting
+  Rp30jt); regresi test-filter-waktu-pipeline-http 13/13 +
+  test-penilaian-campaign-http 8/8. CSS sticky/geser-samping
+  terverifikasi ter-generate di build.
+- BELUM push — menunggu konfirmasi segar Amir pegang HP. Manifest
+  snapshot ±217 file teks (215 + AutoFilter.tsx +
+  test-filter-otomatis-http.ts), kecualikan sync record + 3 biner
+  remote.

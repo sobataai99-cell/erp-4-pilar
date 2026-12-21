@@ -2,9 +2,10 @@ import Link from "next/link";
 import { LEAD_STAGES, STAGE_LABELS } from "@/lib/catalog";
 import { computePipeline, type StageKey } from "@/lib/pipeline";
 import { rp, type Lead, type Quotation, type SalesOrder } from "@/lib/data";
-import { Card, CardHeader, TableWrap, Th, Td, Money, Empty, Stat, Field, inputCls, SubmitButton } from "@/components/ui";
+import { Card, CardHeader, TableWrap, Th, Td, Money, Empty, Stat, Field, inputCls } from "@/components/ui";
 import type { TimeFilter } from "@/components/TimeFilterFields";
 import { TimeFilterPanel } from "@/components/TimeFilterPanel";
+import { AutoSearchInput } from "@/components/AutoFilter";
 import { ContactLinks } from "@/components/ContactLinks";
 
 const STAGE_LABEL = STAGE_LABELS;
@@ -46,6 +47,7 @@ export default function PipelineView({
   pageRaw,
   q = "",
   timeFilter = { waktu: "semua", periode: "" },
+  hideTop = false,
 }: {
   leads: Lead[];
   quotations: Quotation[];
@@ -54,6 +56,8 @@ export default function PipelineView({
   pageRaw: string;
   q?: string;
   timeFilter?: TimeFilter;
+  /** Kepala (filter + statistik) dirender halaman di dalam sticky header. */
+  hideTop?: boolean;
 }) {
   const { summary, stages } = computePipeline(leads, quotations, salesOrders);
 
@@ -80,18 +84,19 @@ export default function PipelineView({
 
   return (
     <div>
+      {!hideTop && (<>
       <form method="get" className="mb-3 flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
         <input type="hidden" name="view" value="pipeline" />
         {tahap !== "baru" && <input type="hidden" name="tahap" value={tahap} />}
         <Field label="Cari">
-          <input name="q" defaultValue={q} className={inputCls} placeholder="Nama / telepon / username / email / alamat" />
+          <AutoSearchInput name="q" defaultValue={q} className={inputCls} placeholder="Nama / telepon / username / email / alamat" />
         </Field>
         <TimeFilterPanel filter={timeFilter} />
         <div className="flex gap-2">
-          <SubmitButton label="Filter" />
           <a href="/marketing/leads?view=pipeline" className="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-50">Reset</a>
         </div>
       </form>
+      </>)}
       <p className="mb-3 text-sm text-slate-500">Ringkasan per tahap — klik kartu untuk melihat detail lead-nya. Pindah tahap tetap dari tampilan Daftar.</p>
 
       {/* ── Baris ringkasan ─────────────────────────────────────────── */}

@@ -7,7 +7,8 @@ import { canManage } from "@/lib/rbac";
 import { taxSummary } from "@/lib/tax";
 import { isPkp } from "@/lib/settings";
 import { cancelTaxInvoice } from "@/app/actions-tax";
-import { Card, CardHeader, PageHeader, TableWrap, Th, Td, Money, Empty, Field, inputCls, SubmitButton, NoDbNote, Stat, StatusBadge, RowButton, Badge } from "@/components/ui";
+import { Card, CardHeader, PageHeader, TableWrap, Th, Td, Money, Empty, NoDbNote, Stat, StatusBadge, RowButton, Badge } from "@/components/ui";
+import { MonthFilterPanel } from "@/components/TimeFilterPanel";
 
 type SearchParams = { periode?: string; pesan?: string; detail?: string };
 
@@ -68,10 +69,7 @@ export default async function PajakPage({ searchParams }: { searchParams: Promis
       )}
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <form method="get" className="flex flex-wrap items-end gap-3">
-          <Field label="Periode">
-            <input name="periode" type="month" required defaultValue={periode} className={inputCls} />
-          </Field>
-          <SubmitButton label="Tampilkan" />
+          <MonthFilterPanel periode={periode} label="Periode" />
         </form>
         {pkp ? <Badge tone="emerald">PKP aktif — PPn 11% dipungut</Badge> : <Badge tone="amber">Bukan PKP — PPn tidak dipungut</Badge>}
       </div>

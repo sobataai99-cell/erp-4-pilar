@@ -9,6 +9,7 @@ import { createCustomer, updateCustomer } from "@/app/actions";
 import { getMemberData, createMemberForm } from "@/app/actions-member";
 import { Card, CardHeader, PageHeader, TableWrap, Th, Td, Money, Empty, Field, inputCls, SubmitButton, NoDbNote, Badge, RowButton } from "@/components/ui";
 import { ContactLinks } from "@/components/ContactLinks";
+import { AutoSelect } from "@/components/AutoFilter";
 
 export default async function CustomersPage({ searchParams }: { searchParams: Promise<{ pesan?: string; detail?: string; kategori?: string }> }) {
   await connection();
@@ -102,14 +103,13 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
         <CardHeader title="Semua pelanggan" sub={`${shownCustomers.length} pelanggan tampil dari ${customers.length} tercatat.`} />
         <form method="get" className="flex flex-wrap items-end gap-3 border-b border-slate-100 px-3 py-2.5">
           <Field label="Kategori customer">
-            <select name="kategori" defaultValue={kategoriCustomer} className={inputCls}>
+            <AutoSelect name="kategori" defaultValue={kategoriCustomer} className={inputCls}>
               <option value="semua">Semua (All)</option>
               <option value="eksisting">Eksisting</option>
               <option value="new">New</option>
               <option value="retail">Retail tanpa ID</option>
-            </select>
+            </AutoSelect>
           </Field>
-          <SubmitButton label="Filter" />
         </form>
         <TableWrap>
           <table className="w-full min-w-[1120px] border-collapse">
@@ -120,7 +120,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
               </tr>
             </thead>
             <tbody>
-              {customers.map((c) => {
+              {shownCustomers.map((c) => {
                 const m = memberByCustomer.get(c.id);
                 const originLeads = leadsByCustomer.get(c.id) ?? [];
                 const phoneLead = originLeads.length === 0 && normalizePhone(c.phone)
