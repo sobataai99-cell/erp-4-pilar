@@ -304,6 +304,24 @@ export async function updateLeadStage(leadId: string, stage: string): Promise<vo
     throw new Error(`Tahap tidak dikenal: ${stage}.`);
   }
   const [before] = await db.select().from(schema.leads).where(eq(schema.leads.id, leadId));
+  // Standar pembalikan: lead menang dibuka lagi/kalah BUKAN geser tahap
+  // diam-diam — lewat dokumen pembalik (counter/rapot berkurang satu
+  // kali; SO aktif harus dibatalkan dulu, kalau tidak tahap tidak berubah).
+  if (before?.stage === "menang" && stage !== "menang") {
+    const { requestReversal } = await import("@/lib/reversal");
+    const r = await requestReversal({
+      kind: "lead_dibuka",
+      refId: leadId,
+      reason: "Dibuka lagi dari pipeline (tahap diubah manual)",
+      actor: await currentActor(),
+      payload: { toStage: stage },
+    });
+    if (!r.ok) throw new Error(r.error ?? "Lead menang tidak bisa dibuka lagi.");
+    revalidatePath("/marketing/leads");
+    revalidatePath("/marketing/pipeline");
+    revalidatePath("/");
+    return;
+  }
   await db
     .update(schema.leads)
     .set({
@@ -636,6 +654,19 @@ export async function createSalesOrder(
 
 export async function setSalesOrderStatus(soId: string, status: string): Promise<void> {
   if (!db) return;
+  // Batal SO bukan sekadar status — lewat dokumen pembalik (tombol Batalkan).
+  if (status === "dibatalkan") {
+    const { requestReversal } = await import("@/lib/reversal");
+    const r = await requestReversal({
+      kind: "batal_so", refId: soId,
+      reason: "Dibatalkan dari daftar Sales Order",
+      actor: await currentActor(),
+    });
+    if (!r.ok) throw new Error(r.error ?? "SO tidak bisa dibatalkan.");
+    revalidatePath("/marketing/sales-orders");
+    revalidatePath("/");
+    return;
+  }
   await db
     .update(schema.salesOrders)
     .set({ status: status as "baru" | "diproses" | "dikirim" | "selesai" | "dibatalkan" })

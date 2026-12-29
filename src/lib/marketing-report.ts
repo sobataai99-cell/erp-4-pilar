@@ -1,6 +1,11 @@
 import type { Campaign, CampaignChannel, Lead, MarketingActivity } from "./data";
 import type { ActivityAwarenessLog, ActivityAwarenessRow } from "./awareness";
 
+/** Nilai menang bersih lead: value asal dikurangi retur selesai (satu kali). */
+export function wonValueNet(lead: Lead, returnByLead?: Map<string, number>): number {
+  return Math.max(0, lead.value - (returnByLead?.get(lead.id) ?? 0));
+}
+
 /** Lead yang dihitung rapot/KPI: terverifikasi saja. */
 export function countedLeads(leads: Lead[]): Lead[] {
   return leads.filter((l) => l.verificationStatus !== "perlu_verifikasi");
@@ -117,6 +122,7 @@ export function campaignChannelReport(
   leads: Lead[],
   activities: MarketingActivity[] = [],
   awarenessRows: ActivityAwarenessRow[] = [],
+  returnByLead?: Map<string, number>,
 ): { rows: ChannelReport[]; total: ChannelReport } {
   const mine = countedLeads(leads).filter((l) => l.campaignId === campaign.id);
   const recorded = channels.filter((c) => c.campaignId === campaign.id);
@@ -147,13 +153,13 @@ export function campaignChannelReport(
       leadsNew: inChannel.filter((l) => l.category !== "eksisting").length,
       leadsExisting: inChannel.filter((l) => l.category === "eksisting").length,
       won: wonLeads.length,
-      wonValue: wonLeads.reduce((sum, l) => sum + l.value, 0),
+      wonValue: wonLeads.reduce((sum, l) => sum + wonValueNet(l, returnByLead), 0),
       wonNew: wonNewLeads.length,
       wonExisting: wonExistingLeads.length,
-      wonValueExisting: wonExistingLeads.reduce((sum, l) => sum + l.value, 0),
+      wonValueExisting: wonExistingLeads.reduce((sum, l) => sum + wonValueNet(l, returnByLead), 0),
       referralLeads: referral.length,
       referralWon: referral.filter((l) => l.stage === "menang").length,
-      roas: spent > 0 ? Number((wonLeads.reduce((sum, l) => sum + l.value, 0) / spent).toFixed(2)) : null,
+      roas: spent > 0 ? Number((wonLeads.reduce((sum, l) => sum + wonValueNet(l, returnByLead), 0) / spent).toFixed(2)) : null,
     };
     const { rating, basis } = channelRating(campaign.campaignType ?? "", partial);
     return {
@@ -167,13 +173,13 @@ export function campaignChannelReport(
       leadsNew: inChannel.filter((l) => l.category !== "eksisting").length,
       leadsExisting: inChannel.filter((l) => l.category === "eksisting").length,
       won: wonLeads.length,
-      wonValue: wonLeads.reduce((sum, l) => sum + l.value, 0),
+      wonValue: wonLeads.reduce((sum, l) => sum + wonValueNet(l, returnByLead), 0),
       costPerLead: inChannel.length > 0 ? Math.round(spent / inChannel.length) : null,
       recorded: Boolean(rec),
       active: rec?.active ?? true,
       views: partial.views, reach: partial.reach, interactions: partial.interactions, clicks: partial.clicks,
       wonNew: partial.wonNew, wonExisting: partial.wonExisting,
-      wonValueNew: wonNewLeads.reduce((sum, l) => sum + l.value, 0),
+      wonValueNew: wonNewLeads.reduce((sum, l) => sum + wonValueNet(l, returnByLead), 0),
       wonValueExisting: partial.wonValueExisting,
       referralLeads: partial.referralLeads, referralWon: partial.referralWon,
       roas: partial.roas,
@@ -207,13 +213,13 @@ export function campaignChannelReport(
   return { rows, total };
 }
 
-export function activityResult(activity: MarketingActivity, leads: Lead[], touches: { activityId: string }[]) {
+export function activityResult(activity: MarketingActivity, leads: Lead[], touches: { activityId: string }[], returnByLead?: Map<string, number>) {
   const mine = countedLeads(leads).filter((l) => l.activityId === activity.id);
   return {
     leadsNew: mine.filter((l) => l.category !== "eksisting").length,
     leadsExisting: mine.filter((l) => l.category === "eksisting").length,
     won: mine.filter((l) => l.stage === "menang").length,
-    wonValue: mine.filter((l) => l.stage === "menang").reduce((s, l) => s + l.value, 0),
+    wonValue: mine.filter((l) => l.stage === "menang").reduce((s, l) => s + wonValueNet(l, returnByLead), 0),
     extraTouches: touches.filter((t) => t.activityId === activity.id).length,
     costPerLead: mine.length > 0 ? Math.round(activity.cost / mine.length) : null,
   };
@@ -287,6 +293,7 @@ export function activityHierarchicalReport(
   leads: Lead[],
   awarenessRows: ActivityAwarenessRow[],
   awarenessLogs: ActivityAwarenessLog[] = [],
+  returnByLead?: Map<string, number>,
 ): ActivityReportDetail {
   const mineLeads = countedLeads(leads).filter((l) => l.activityId === activity.id);
   const mineAwareness = awarenessRows.filter((a) => a.activityId === activity.id);
@@ -342,7 +349,7 @@ export function activityHierarchicalReport(
         leadsExisting,
         leadsTotal,
         won: wonLeads.length,
-        wonValue: wonLeads.reduce((s, l) => s + l.value, 0),
+        wonValue: wonLeads.reduce((s, l) => s + wonValueNet(l, returnByLead), 0),
         conversionPct: views > 0 ? Number(((leadsTotal / views) * 100).toFixed(2)) : null,
         costPerLead: leadsTotal > 0 ? Math.round(subCost / leadsTotal) : null,
         costPer1kViews: views > 0 ? Math.round((subCost / views) * 1000) : null,
@@ -375,7 +382,7 @@ export function activityHierarchicalReport(
       leadsTotal,
       unassignedLeads: Math.max(0, leadsTotal - assignedCount),
       won: wonLeads.length,
-      wonValue: wonLeads.reduce((s, l) => s + l.value, 0),
+      wonValue: wonLeads.reduce((s, l) => s + wonValueNet(l, returnByLead), 0),
       conversionPct: views > 0 ? Number(((leadsTotal / views) * 100).toFixed(2)) : null,
       costPerLead: leadsTotal > 0 ? Math.round(effectiveCost / leadsTotal) : null,
       costPer1kViews: views > 0 ? Math.round((effectiveCost / views) * 1000) : null,
@@ -392,7 +399,7 @@ export function activityHierarchicalReport(
   const totalLeadsExisting = mineLeads.filter((l) => l.category === "eksisting").length;
   const wonAll = mineLeads.filter((l) => l.stage === "menang");
   const totalWon = wonAll.length;
-  const totalWonValue = wonAll.reduce((s, l) => s + l.value, 0);
+  const totalWonValue = wonAll.reduce((s, l) => s + wonValueNet(l, returnByLead), 0);
   const totalCost = channels.reduce((s, c) => s + c.cost, 0);
 
   return {
@@ -415,7 +422,7 @@ export function activityHierarchicalReport(
 }
 
 /** KPI Marketing vs Sales terpisah; omzet dihitung satu kali di target perusahaan. */
-export function marketingSalesKpi(leads: Lead[], campaignChannels: CampaignChannel[], activities: MarketingActivity[]) {
+export function marketingSalesKpi(leads: Lead[], campaignChannels: CampaignChannel[], activities: MarketingActivity[], returnByLead?: Map<string, number>) {
   const counted = countedLeads(leads);
   const program = counted.filter((l) => l.opportunitySource === "program_marketing");
   const personal = counted.filter((l) => l.opportunitySource === "aktivitas_sales");
@@ -440,7 +447,7 @@ export function marketingSalesKpi(leads: Lead[], campaignChannels: CampaignChann
       personalExisting: personal.filter((l) => l.category === "eksisting").length,
       closingRate: closed.length ? Math.round((won.length / closed.length) * 100) : 0,
       won: won.length,
-      wonValue: won.reduce((s, l) => s + l.value, 0),
+      wonValue: won.reduce((s, l) => s + wonValueNet(l, returnByLead), 0),
       repeat: counted.filter((l) => l.opportunityType === "beli_lagi" && l.stage === "menang").length,
       upsell: counted.filter((l) => l.opportunityType === "beli_lebih_banyak" && l.stage === "menang").length,
       crossSell: counted.filter((l) => l.opportunityType === "produk_lain" && l.stage === "menang").length,

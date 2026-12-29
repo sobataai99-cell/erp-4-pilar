@@ -18,6 +18,8 @@ export const SETTING_DEFAULTS: Record<string, string> = {
   approval_po_amount_l2: "50000000",
   /** Ambang refund retur yang butuh approval level 2 (rupiah). */
   approval_retur_amount_l2: "5000000",
+  /** Ambang pembalikan transaksi (void/batal/koreksi) yang wajib approval (rupiah). */
+  approval_pembalikan_amount: "1000000",
   /** Awalan nomor faktur pajak, mis. 010.000 */
   tax_invoice_prefix: "010.000",
   /** 2 digit tahun untuk nomor faktur pajak, mis. 26 */

@@ -85,6 +85,9 @@ export default function PerusahaanClient({ settings }: { settings: Record<string
             <Field label="Retur di atas ini butuh approval level 2 (Rp)" hint="Nilai refund retur sebesar ini harus disetujui Direktur/Owner.">
               <input name="approval_retur_amount_l2" type="number" min="0" defaultValue={settings.approval_retur_amount_l2} required className={inputCls} />
             </Field>
+            <Field label="Pembalikan transaksi di atas ini butuh approval (Rp)" hint="Void/batal/koreksi sebesar ini menunggu persetujuan Manajer/Direktur sebelum dieksekusi. Di bawahnya langsung jalan.">
+              <input name="approval_pembalikan_amount" type="number" min="0" defaultValue={settings.approval_pembalikan_amount ?? "1000000"} required className={inputCls} />
+            </Field>
           </div>
         </Card>
 

@@ -4,6 +4,7 @@ import { hasDb } from "@/db";
 import { canManage } from "@/lib/rbac";
 import { createPayrollRun, setPayrollStatus, payPayrollRun } from "@/app/actions";
 import { Card, CardHeader, PageHeader, TableWrap, Th, Td, StatusBadge, Money, Empty, Field, inputCls, SubmitButton, NoDbNote, RowButton } from "@/components/ui";
+import { ReversalButton } from "@/components/ReversalButton";
 
 async function setStatus(formData: FormData) {
   "use server";
@@ -60,6 +61,9 @@ export default async function PayrollPage() {
                             <input type="hidden" name="runId" value={r.id} />
                             <RowButton label="Bayar gaji" tone="primary" />
                           </form>
+                        )}
+                        {r.status === "dibayar" && (
+                          <ReversalButton kind="batal_payroll" refId={r.id} label="Batalkan pembayaran" title={`Batal pembayaran payroll ${r.id}`} />
                         )}
                       </div>
                     </Td>

@@ -17,6 +17,7 @@ import { AutoSearchInput, AutoSelect } from "@/components/AutoFilter";
 import { MasterSearch } from "@/components/MasterSearch";
 import { verifyLead } from "@/app/actions-live";
 import StageSelect from "./StageSelect";
+import { ReversalButton } from "@/components/ReversalButton";
 import { LeadForm } from "./LeadForm";
 import PipelineView from "./PipelineView";
 import { Card, CardHeader, PageHeader, Stat, TableWrap, Th, Td, StatusBadge, Money, Empty, Field, inputCls, NoDbNote, RowButton, stickyTopCls, filterBarCls, stickyStatsCls, resetBtnCls } from "@/components/ui";
@@ -493,6 +494,16 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                   <Td>
                       <div className="flex flex-col items-start gap-1">
                         {canEdit ? <StageSelect leadId={l.id} stage={l.stage} stages={LEAD_STAGES} onChangeStage={changeStage} /> : <StatusBadge status={l.stage} />}
+                        {canEdit && l.stage === "menang" && (
+                          <ReversalButton
+                            kind="lead_dibuka"
+                            refId={l.id}
+                            label="Buka lagi"
+                            title={`Lead menang ${l.id} dibuka lagi`}
+                            extraField={{ name: "toStage", label: "Pindah ke tahap", type: "select", options: [{ value: "negosiasi", label: "Negosiasi" }, { value: "kalah", label: "Kalah" }] }}
+                            tone="neutral"
+                          />
+                        )}
                         {canEdit && !l.customerId && normalizePhone(l.phone) && customerByPhone.has(normalizePhone(l.phone)) && (
                           <form action={attachLead}>
                             <input type="hidden" name="leadId" value={l.id} />

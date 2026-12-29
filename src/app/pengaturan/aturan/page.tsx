@@ -61,6 +61,17 @@ const SECTIONS: { title: string; items: string[] }[] = [
     ],
   },
   {
+    title: "Pembalikan transaksi (batal/void/retur/refund/koreksi)",
+    items: [
+      "Batal bukan hapus: transaksi yang sudah berdampak angka dibalik lewat dokumen pembalik REV-xxx bertanggal hari ini (periode berjalan), terhubung dokumen asal, alasan wajib, pelaku tercatat di Audit Log. Dokumen asal tetap terbaca berlabel BATAL/RETUR/REFUND.",
+      "Satu tombol membalik semua rantai sekaligus: omzet, piutang/hutang, kas kembali ke akun asal, stok, HPP/persediaan, PPN + faktur pajak, poin/voucher, target omzet dan rapot campaign berkurang tepat satu kali. Gagal di tengah = semua batal, tidak ada yang setengah berbalik.",
+      "Retur sebagian boleh berulang sampai batas qty dokumen asal; melebihi asal ditolak. Harga dan HPP memakai nilai transaksi asal (snapshot), bukan master hari ini. Barang retur rusak tidak kembali ke stok/HPP.",
+      "Void tersedia untuk faktur penjualan/pembelian dan penjualan POS termasuk Pelanggan Retail; batal pembayaran piutang/hutang, batal pembayaran payroll, batal SO/PO membalik rantainya, koreksi beban dan biaya marketing lewat dokumen koreksi, lead menang dibuka lagi mengurangi counter/rapot satu kali (SO aktif dibatalkan dulu).",
+      "Pembalikan besar di atas ambang Pengaturan › Perusahaan (approval pembalikan) menunggu persetujuan Manajer, nilai lebih besar Direktur/Owner; retur selalu lewat approval. Penolakan mengubah status dokumen pembalik/retur jadi ditolak.",
+      "Transaksi bulan yang sudah ditutup tidak dibalik di bulan itu — dokumen pembaliknya bertanggal periode berjalan. Klik dobel tidak membuat dua dokumen pembalik.",
+    ],
+  },
+  {
     title: "Tampilan dan flow otomatis compact",
     items: [
       "Filter dan pilihan dibuat compact; begitu terpilih langsung jalan tanpa menekan tombol Filter/Terapkan.",

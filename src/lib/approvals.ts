@@ -14,7 +14,7 @@ import type { SessionUser } from "./auth";
  * hanya menjadi "izin" yang dicek alur asalnya.
  */
 
-export type ApprovalType = "diskon_quotation" | "po_besar" | "jual_dibawah_hpp" | "retur" | "penyesuaian_stok";
+export type ApprovalType = "diskon_quotation" | "po_besar" | "jual_dibawah_hpp" | "retur" | "penyesuaian_stok" | "pembalikan";
 
 export type ApprovalRow = {
   id: number;
@@ -39,7 +39,7 @@ export async function levelRequiredFor(type: ApprovalType, amount: number): Prom
     const l2 = Number((await getSetting("approval_po_amount_l2")) || "50000000");
     return amount >= l2 ? 2 : 1;
   }
-  if (type === "retur") {
+  if (type === "retur" || type === "pembalikan") {
     const l2 = Number((await getSetting("approval_retur_amount_l2")) || "5000000");
     return amount >= l2 ? 2 : 1;
   }

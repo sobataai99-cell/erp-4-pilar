@@ -16,8 +16,8 @@ export default async function FinansialPage() {
   ]);
   const pl = profitLoss(journals);
   const bs = balanceSheet(journals);
-  const piutang = ar.filter((r) => r.status !== "lunas").reduce((s, r) => s + (r.amount - r.paid), 0);
-  const hutang = ap.filter((p) => p.status !== "lunas").reduce((s, p) => s + (p.amount - p.paid), 0);
+  const piutang = ar.filter((r) => r.status === "belum_lunas").reduce((s, r) => s + Math.max(0, r.amount - r.paid - (r.returnedAmount ?? 0)), 0);
+  const hutang = ap.filter((p) => p.status === "belum_lunas").reduce((s, p) => s + Math.max(0, p.amount - p.paid - (p.returnedAmount ?? 0)), 0);
   const modules = catalogModules.filter((m) => m.pillar === "finansial" && m.enabled);
   const selisih = bs.aset - bs.kewajiban - bs.ekuitas;
 

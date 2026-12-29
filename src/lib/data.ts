@@ -65,7 +65,7 @@ export type DocItem = { productId: string; productName: string; qty: number; pri
 export type Quotation = { id: string; customerId: string; customerName: string; leadId: string; salesEmployeeId: string | null; salesNoSales: boolean; status: string; validUntil: string; total: number; notes: string; channel?: string; items: DocItem[] };
 export type SalesOrder = { id: string; customerId: string; customerName: string; quotationId: string; leadId: string; salesEmployeeId: string | null; salesNoSales: boolean; status: string; total: number; deliveryDate: string; channel?: string; createdAt: string; items: DocItem[] };
 /** Penjualan kasir (POS). customerId boleh kosong di baris lama — dihitung sebagai Pelanggan Retail. */
-export type PosSale = { id: string; customerId: string | null; memberId: string | null; total: number; createdAt: string; salesOrderId: string; invoiceId?: string; salesEmployeeId: string | null; salesNoSales: boolean; channel?: string; items?: DocItem[]; units: number };
+export type PosSale = { id: string; customerId: string | null; memberId: string | null; total: number; createdAt: string; salesOrderId: string; invoiceId?: string; salesEmployeeId: string | null; salesNoSales: boolean; channel?: string; items?: DocItem[]; units: number; /** selesai | dibatalkan (void POS — keluar dari realisasi) */ status?: string };
 
 /** Pelanggan generik penampung penjualan kasir tanpa nama pelanggan — ember, BUKAN orang. */
 export const RETAIL_CUSTOMER_ID = "CUST-RETAIL";
@@ -78,11 +78,13 @@ export type CoaRow = { id: number; code: string; name: string; groupCode: string
 export type JournalLineView = { accountCode: string; accountName: string; debit: number; kredit: number };
 export type JournalView = { id: string; date: string; sourceType: string; sourceId: string; description: string; status: string; lines: JournalLineView[] };
 export type CashAccount = { id: number; name: string; type: string; balance: number };
-export type CashTx = { accountName: string; type: "masuk" | "keluar"; amount: number; description: string; refType: string; refId: string };
-export type Receivable = { id: string; customerId: string; customerName: string; salesOrderId: string; amount: number; paid: number; dueDate: string; status: string; /** Tanggal faktur terbit (YYYY-MM-DD) — dasar realisasi target omzet. */ invoiceDate: string; /** Waktu baris dibuat (cadangan bila invoiceDate kosong). */ createdAt?: string };
+export type CashTx = { id?: number; accountName: string; type: "masuk" | "keluar"; amount: number; description: string; refType: string; refId: string; /** REV-xxx pembalik transaksi ini; kosong = masih berlaku */ reversedBy?: string };
+export type Receivable = { id: string; customerId: string; customerName: string; salesOrderId: string; amount: number; paid: number; dueDate: string; status: string; /** Tanggal faktur terbit (YYYY-MM-DD) — dasar realisasi target omzet. */ invoiceDate: string; /** Waktu baris dibuat (cadangan bila invoiceDate kosong). */ createdAt?: string; /** Total retur selesai; sisa = amount − paid − returnedAmount (amount snapshot asal, tidak diubah retur) */ returnedAmount?: number };
 /** Retur penjualan selesai — mengurangi realisasi bulan retur terjadi. */
-export type SalesReturnRow = { id: string; customerId: string; salesOrderId: string; invoiceId: string; refundTotal: number; status: string; createdAt: string };
-export type Payable = { id: string; supplierId: string; supplierName: string; purchaseOrderId: string; amount: number; paid: number; dueDate: string; status: string };
+export type SalesReturnRow = { id: string; customerId: string; salesOrderId: string; posSaleId?: string; invoiceId: string; refundTotal: number; status: string; createdAt: string };
+export type Payable = { id: string; supplierId: string; supplierName: string; purchaseOrderId: string; amount: number; paid: number; dueDate: string; status: string; returnedAmount?: number };
+/** Dokumen pembalik REV-xxx (Standar Pembalikan Transaksi). */
+export type ReversalRow = { id: string; kind: string; refType: string; refId: string; amount: number; reason: string; status: string; requestedBy: string; decidedBy: string; journalId: string; createdAt: string };
 export type BudgetRow = { period: string; accountCode: string; accountName: string; amount: number };
 export type FixedAsset = { id?: number; name: string; purchaseDate: string; cost: number; usefulLifeMonths: number; bookValue: number; code?: string; purchaseOrderId?: string; supplierId?: string; status?: string; accumulatedDepreciation?: number; location?: string; custodianEmployeeId?: string | null; lastDepreciationPeriod?: string };
 export type JobOpening = { id: string; title: string; department: string; status: string; applicantsCount: number };
@@ -469,6 +471,7 @@ export async function loadPosSales(): Promise<PosSale[]> {
           salesEmployeeId: s.salesEmployeeId ?? null,
           salesNoSales: s.salesNoSales ?? false,
           channel: s.channel ?? "Offline/Toko",
+          status: s.status ?? "selesai",
           items: items.filter((i) => i.posSaleId === s.id).map((i) => ({ productId: i.productId, productName: productName(i.productId), qty: i.qty, price: i.price, subtotal: i.subtotal })),
           units: unitsBySale.get(s.id) ?? 0,
         }));
@@ -661,7 +664,7 @@ export async function loadCashTx(): Promise<CashTx[]> {
       const rows = await db.select().from(schema.cashTransactions);
       const accounts = await db.select().from(schema.cashAccounts);
       if (rows.length > 0)
-        return rows.map((r) => ({ accountName: accounts.find((a) => a.id === r.accountId)?.name ?? "", type: r.type as "masuk" | "keluar", amount: r.amount, description: r.description, refType: r.refType, refId: r.refId }));
+        return rows.map((r) => ({ id: r.id, accountName: accounts.find((a) => a.id === r.accountId)?.name ?? "", type: r.type as "masuk" | "keluar", amount: r.amount, description: r.description, refType: r.refType, refId: r.refId, reversedBy: r.reversedBy ?? "" }));
     } catch { /* seed */ }
   }
   return S.cashTransactions as CashTx[];
@@ -670,8 +673,13 @@ export async function loadCashTx(): Promise<CashTx[]> {
 export async function loadReceivables(): Promise<Receivable[]> {
   if (db) {
     try {
-      const rows = await db.select().from(schema.receivables);
-      if (rows.length > 0) return rows.map((r) => ({ id: r.id, customerId: r.customerId, customerName: customerName(r.customerId), salesOrderId: r.salesOrderId, amount: r.amount, paid: r.paid, dueDate: r.dueDate, status: r.status, invoiceDate: r.invoiceDate || "", createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString().slice(0, 10) : String(r.createdAt ?? "").slice(0, 10) }));
+      const [rows, rets] = await Promise.all([db.select().from(schema.receivables), db.select().from(schema.salesReturns)]);
+      if (rows.length > 0) return rows.map((r) => ({
+        id: r.id, customerId: r.customerId, customerName: customerName(r.customerId), salesOrderId: r.salesOrderId,
+        amount: r.amount, paid: r.paid, dueDate: r.dueDate, status: r.status, invoiceDate: r.invoiceDate || "",
+        createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString().slice(0, 10) : String(r.createdAt ?? "").slice(0, 10),
+        returnedAmount: rets.filter((x) => x.status === "selesai" && (x.invoiceId === r.id || (r.salesOrderId && x.salesOrderId === r.salesOrderId && !x.posSaleId))).reduce((a, x) => a + x.refundTotal, 0),
+      }));
     } catch { /* seed */ }
   }
   // Seed: tanggal faktur = tanggal kirim nyata DO-nya (sama seperti backfill migrasi 0007).
@@ -688,6 +696,7 @@ export async function loadSalesReturns(): Promise<SalesReturnRow[]> {
         id: r.id,
         customerId: r.customerId,
         salesOrderId: r.salesOrderId,
+        posSaleId: r.posSaleId ?? "",
         invoiceId: r.invoiceId,
         refundTotal: r.refundTotal,
         status: r.status,
@@ -701,11 +710,47 @@ export async function loadSalesReturns(): Promise<SalesReturnRow[]> {
 export async function loadPayables(): Promise<Payable[]> {
   if (db) {
     try {
-      const rows = await db.select().from(schema.payables);
-      if (rows.length > 0) return rows.map((r) => ({ id: r.id, supplierId: r.supplierId, supplierName: supplierName(r.supplierId), purchaseOrderId: r.purchaseOrderId, amount: r.amount, paid: r.paid, dueDate: r.dueDate, status: r.status }));
+      const [rows, rets] = await Promise.all([db.select().from(schema.payables), db.select().from(schema.purchaseReturns)]);
+      if (rows.length > 0) return rows.map((r) => ({
+        id: r.id, supplierId: r.supplierId, supplierName: supplierName(r.supplierId), purchaseOrderId: r.purchaseOrderId,
+        amount: r.amount, paid: r.paid, dueDate: r.dueDate, status: r.status,
+        returnedAmount: rets.filter((x) => x.status === "selesai" && x.purchaseOrderId === r.purchaseOrderId).reduce((a, x) => a + x.total, 0),
+      }));
     } catch { /* seed */ }
   }
   return S.payables.map((p) => ({ ...p, supplierName: supplierName(p.supplierId) }));
+}
+
+/** Dokumen pembalik REV-xxx, terbaru dulu (history asal + pembalik). */
+export async function loadReversals(): Promise<ReversalRow[]> {
+  if (!db) return [];
+  try {
+    const rows = await db.select().from(schema.reversals);
+    return rows
+      .sort((a, b) => b.id.localeCompare(a.id))
+      .map((r) => ({
+        id: r.id, kind: r.kind, refType: r.refType, refId: r.refId, amount: r.amount,
+        reason: r.reason, status: r.status, requestedBy: r.requestedBy, decidedBy: r.decidedBy,
+        journalId: r.journalId,
+        createdAt: r.createdAt instanceof Date ? dateInJakarta(r.createdAt) : String(r.createdAt ?? "").slice(0, 10),
+      }));
+  } catch { return []; }
+}
+
+/** Nilai retur selesai per lead (lewat SO asal) — rapot campaign berkurang satu kali. */
+export async function loadReturnValueByLead(): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  if (!db) return out;
+  try {
+    const [rets, sos] = await Promise.all([db.select().from(schema.salesReturns), db.select().from(schema.salesOrders)]);
+    const leadBySo = new Map(sos.filter((x) => x.leadId).map((x) => [x.id, x.leadId as string]));
+    for (const r of rets) {
+      if (r.status !== "selesai" || !r.salesOrderId) continue;
+      const leadId = leadBySo.get(r.salesOrderId);
+      if (leadId) out.set(leadId, (out.get(leadId) ?? 0) + r.refundTotal);
+    }
+  } catch { /* kosong */ }
+  return out;
 }
 
 export async function loadBudgets(): Promise<BudgetRow[]> {

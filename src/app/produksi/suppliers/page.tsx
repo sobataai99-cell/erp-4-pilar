@@ -5,6 +5,7 @@ import { canManage } from "@/lib/rbac";
 import { createSupplier, createPurchaseOrder, receivePurchaseOrder } from "@/app/actions";
 import { Card, CardHeader, PageHeader, TableWrap, Th, Td, StatusBadge, Money, Empty, Field, inputCls, SubmitButton, NoDbNote, RowButton } from "@/components/ui";
 import { PhoneLink } from "@/components/ContactLinks";
+import { ReversalButton, ReversalLabel } from "@/components/ReversalButton";
 
 async function receive(formData: FormData) {
   "use server";
@@ -94,15 +95,20 @@ export default async function SuppliersPage() {
                   <Td className="font-semibold text-slate-900">{po.supplierName}</Td>
                   <Td className="text-xs">{po.items.map((i) => `${i.qty}× ${nameOf(i.productId)}`).join(", ")}</Td>
                   <Td><Money value={po.total} /></Td>
-                  <Td><StatusBadge status={po.status} /></Td>
+                  <Td><StatusBadge status={po.status} /><ReversalLabel status={po.status} /></Td>
                   {canEdit && (
                     <Td>
+                      <div className="flex flex-wrap gap-2">
                       {po.status === "draft" && (
                         <form action={receive}>
                           <input type="hidden" name="poId" value={po.id} />
                           <RowButton label="Terima barang" tone="primary" />
                         </form>
                       )}
+                      {po.status !== "dibatalkan" && (
+                        <ReversalButton kind="batal_po" refId={po.id} label="Batalkan" title={`Batalkan Purchase Order ${po.id}`} />
+                      )}
+                      </div>
                     </Td>
                   )}
                 </tr>

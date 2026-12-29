@@ -5,6 +5,7 @@ import { canManage } from "@/lib/rbac";
 import { createCashTransaction } from "@/app/actions";
 import { createOtherIncome } from "@/app/actions-live";
 import { Card, CardHeader, PageHeader, TableWrap, Th, Td, Money, Empty, Field, inputCls, SubmitButton, NoDbNote } from "@/components/ui";
+import { ReversalButton } from "@/components/ReversalButton";
 
 async function otherIncomeAction(formData: FormData) {
   "use server";
@@ -40,7 +41,7 @@ export default async function CashPage() {
           <table className="w-full min-w-[640px] border-collapse">
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50/60">
-                <Th>Referensi</Th><Th>Jenis</Th><Th>Jumlah</Th><Th>Keterangan</Th><Th>Rekening</Th>
+                <Th>Referensi</Th><Th>Jenis</Th><Th>Jumlah</Th><Th>Keterangan</Th><Th>Rekening</Th>{canEdit && <Th>Aksi</Th>}
               </tr>
             </thead>
             <tbody>
@@ -51,6 +52,14 @@ export default async function CashPage() {
                   <Td><Money value={t.amount} /></Td>
                   <Td className="text-xs">{t.description}</Td>
                   <Td className="text-xs">{t.accountName}</Td>
+                  {canEdit && (
+                    <Td>
+                      {t.type === "keluar" && t.refType === "manual" && t.id != null && !t.reversedBy && (
+                        <ReversalButton kind="koreksi_beban" refId={String(t.id)} label="Koreksi beban" title="Koreksi beban / kas keluar manual" tone="neutral" />
+                      )}
+                      {t.reversedBy && <span className="rounded bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">BATAL {t.reversedBy}</span>}
+                    </Td>
+                  )}
                 </tr>
               ))}
             </tbody>

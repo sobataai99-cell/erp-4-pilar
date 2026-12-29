@@ -583,6 +583,7 @@ export async function getPosSaleReceipt(posSaleId: string): Promise<
         changeAmount: number;
         pointsUsed: number;
         pointsEarned: number;
+        status: string;
       };
       items: { productName: string; qty: number; price: number; subtotal: number }[];
     }
@@ -615,6 +616,7 @@ export async function getPosSaleReceipt(posSaleId: string): Promise<
       changeAmount: s.changeAmount,
       pointsUsed: s.pointsUsed,
       pointsEarned: s.pointsEarned,
+      status: s.status ?? "selesai",
     },
     items: items.map((i) => ({
       productName: products.find((p) => p.id === i.productId)?.name ?? i.productId,

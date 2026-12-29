@@ -272,6 +272,7 @@ export function computeTujuhJurus(input: {
   const invsBySo = new Map<string, Receivable[]>();
   const invsNoSo: Receivable[] = [];
   for (const r of receivables) {
+    if (r.status === "dibatalkan") continue; // void faktur keluar realisasi
     if (r.salesOrderId && posLinkedSoIds.has(r.salesOrderId)) continue; // faktur POS: dihitung lewat struk
     if (r.salesOrderId) {
       const list = invsBySo.get(r.salesOrderId) ?? [];
@@ -308,6 +309,7 @@ export function computeTujuhJurus(input: {
     });
   }
   for (const p of posSales) {
+    if (p.status === "dibatalkan") continue; // void POS keluar realisasi
     txns.push({
       id: p.id,
       customerId: p.customerId || RETAIL_CUSTOMER_ID,

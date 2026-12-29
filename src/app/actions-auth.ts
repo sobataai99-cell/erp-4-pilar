@@ -22,6 +22,7 @@ import { setSetting } from "@/lib/settings";
 import { decideApproval } from "@/lib/approvals";
 import { adjustStock } from "@/lib/journal";
 import { executeSalesReturn, executePurchaseReturn } from "@/lib/returns";
+import { executeApprovedReversal, rejectReversal } from "@/lib/reversal";
 
 /**
  * Server Actions keamanan & approval (Tahap 2, Paket 1):
@@ -190,6 +191,7 @@ export async function saveCompanySettingsAction(formData: FormData): Promise<Act
   const poAmount = numField(formData.get("approval_po_amount"), 10000000);
   const poAmountL2 = numField(formData.get("approval_po_amount_l2"), 50000000);
   const returAmountL2 = numField(formData.get("approval_retur_amount_l2"), 5000000);
+  const pembalikanAmount = numField(formData.get("approval_pembalikan_amount"), 1000000);
   const taxPrefix = str(formData.get("tax_invoice_prefix")) || "010.000";
   const taxYear = str(formData.get("tax_invoice_year")) || "26";
   const cashAccount = str(formData.get("pos_cash_account")) || "Kas";
@@ -202,6 +204,7 @@ export async function saveCompanySettingsAction(formData: FormData): Promise<Act
   await setSetting("approval_po_amount", String(poAmount));
   await setSetting("approval_po_amount_l2", String(poAmountL2));
   await setSetting("approval_retur_amount_l2", String(returAmountL2));
+  await setSetting("approval_pembalikan_amount", String(pembalikanAmount));
   await setSetting("tax_invoice_prefix", taxPrefix);
   await setSetting("tax_invoice_year", taxYear);
   await setSetting("pos_cash_account", cashAccount);
@@ -215,7 +218,7 @@ export async function saveCompanySettingsAction(formData: FormData): Promise<Act
   await logAudit(
     `${user.name} (${user.role})`,
     "Pengaturan perusahaan diubah",
-    `PKP ${pkp === "true" ? "aktif" : "nonaktif"}; ambang diskon ${discountPct}%; PO L1 Rp${poAmount.toLocaleString("id-ID")}, L2 Rp${poAmountL2.toLocaleString("id-ID")}; retur L2 Rp${returAmountL2.toLocaleString("id-ID")}; awalan faktur ${taxPrefix}.${taxYear}.`,
+    `PKP ${pkp === "true" ? "aktif" : "nonaktif"}; ambang diskon ${discountPct}%; PO L1 Rp${poAmount.toLocaleString("id-ID")}, L2 Rp${poAmountL2.toLocaleString("id-ID")}; retur L2 Rp${returAmountL2.toLocaleString("id-ID")}; pembalikan approval Rp${pembalikanAmount.toLocaleString("id-ID")}; awalan faktur ${taxPrefix}.${taxYear}.`,
   );
   revalidatePath("/pengaturan/perusahaan");
   return { ok: true, message: "Pengaturan perusahaan disimpan." };
@@ -243,6 +246,21 @@ export async function decideApprovalAction(formData: FormData): Promise<ActionRe
   }
   const actor = `${user.name} (${user.role})`;
   if (decision === "ditolak") {
+    // Standar pembalikan: penolakan mengubah status dokumen pembalik/retur
+    // jadi ditolak, tidak nyangkut "menunggu".
+    if (db && result.type === "retur") {
+      const p = result.payload ?? {};
+      const returnId = typeof p.returnId === "string" ? p.returnId : result.refId;
+      if (p.kind === "purchase") {
+        await db.update(schema.purchaseReturns).set({ status: "ditolak" }).where(eq(schema.purchaseReturns.id, returnId));
+      } else {
+        await db.update(schema.salesReturns).set({ status: "ditolak" }).where(eq(schema.salesReturns.id, returnId));
+      }
+    }
+    if (result.type === "pembalikan") {
+      const p = result.payload ?? {};
+      await rejectReversal(typeof p.revId === "string" ? p.revId : result.refId, actor);
+    }
     await logAudit(actor, `Approval #${result.id} ditolak`, `${result.title} — ${result.detail}`);
     revalidatePath("/pengaturan/approval");
     return { ok: true, message: "Approval ditolak." };
@@ -271,6 +289,21 @@ export async function decideApprovalAction(formData: FormData): Promise<ActionRe
         ? `Approval #${result.id} disetujui; retur ${kind === "purchase" ? "pembelian" : "penjualan"} dijalankan.`
         : `Gagal: ${r.error ?? "tidak diketahui"} (approval #${result.id}).`,
     );
+  } else if (result.type === "pembalikan") {
+    const p = result.payload ?? {};
+    const revId = typeof p.revId === "string" ? p.revId : result.refId;
+    const r = await executeApprovedReversal(revId, actor);
+    await logAudit(
+      actor,
+      `Pembalikan ${revId} ${r.ok ? "dieksekusi" : "gagal dieksekusi"}`,
+      r.ok
+        ? `Approval #${result.id} disetujui; satu rantai dibalik atomik. ${(r.summary ?? []).join("; ")}`
+        : `Gagal: ${r.error ?? "tidak diketahui"} (approval #${result.id}). Dokumen pembalik tetap menunggu — perbaiki penyebabnya lalu setujui ulang lewat dokumen baru.`,
+    );
+    if (!r.ok) {
+      revalidatePath("/pengaturan/approval");
+      return { ok: false, error: `Approval disetujui tapi eksekusi pembalikan gagal: ${r.error ?? "tidak diketahui"}` };
+    }
   } else if (result.type === "penyesuaian_stok") {
     const p = result.payload ?? {};
     const productId = typeof p.productId === "string" ? p.productId : "";

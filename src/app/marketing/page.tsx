@@ -7,6 +7,7 @@ import {
   loadLeads,
   loadMarketingActivities,
   loadMarketingLeadTargets,
+  loadReturnValueByLead,
   rp,
 } from "@/lib/data";
 import { loadActivityAwareness } from "@/lib/awareness";
@@ -60,13 +61,14 @@ export default async function MarketingPage({
   const params = await searchParams;
   const currentMonth = jakartaMonthNow();
 
-  const [allLeads, campaigns, campaignChannels, activities, awarenessRows, leadTargets] = await Promise.all([
+  const [allLeads, campaigns, campaignChannels, activities, awarenessRows, leadTargets, returnByLead] = await Promise.all([
     loadLeads(),
     loadCampaigns(),
     loadCampaignChannels(),
     loadMarketingActivities(),
     loadActivityAwareness(),
     loadMarketingLeadTargets(),
+    loadReturnValueByLead(),
   ]);
 
   const monthSet = new Set<string>([currentMonth]);
@@ -101,7 +103,7 @@ export default async function MarketingPage({
   const filteredActivities = activities.filter((a) => matchPeriod(a.createdAt));
 
   // Laporan hierarkis aktivitas (sudah roll-up Sub-Kegiatan -> Channel -> Aktivitas)
-  const activityReports = filteredActivities.map((a) => activityHierarchicalReport(a, verifiedAll, awarenessRows));
+  const activityReports = filteredActivities.map((a) => activityHierarchicalReport(a, verifiedAll, awarenessRows, [], returnByLead));
 
   // Agregasi per channel (untuk filter & leaderboard)
   type ChannelAgg = {
@@ -450,7 +452,7 @@ export default async function MarketingPage({
         ) : (
           <div className="grid grid-cols-1 gap-2.5 p-3 md:grid-cols-2 lg:grid-cols-3">
             {activeCampaigns.map((c) => {
-              const { total } = campaignChannelReport(c, campaignChannels, allLeads, activities);
+              const { total } = campaignChannelReport(c, campaignChannels, allLeads, activities, [], returnByLead);
               return (
                 <div key={c.id} className="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 text-xs">
                   <div className="flex items-center justify-between gap-2">

@@ -1,6 +1,7 @@
 import {
   boolean,
   check,
+  index,
   integer,
   jsonb,
   pgTable,
@@ -506,7 +507,7 @@ export const deliveries = pgTable("deliveries", {
     .notNull()
     .references(() => salesOrders.id),
   status: text("status", {
-    enum: ["disiapkan", "dikirim", "diterima"],
+    enum: ["disiapkan", "dikirim", "diterima", "dibatalkan"],
   })
     .notNull()
     .default("disiapkan"),
@@ -584,6 +585,8 @@ export const cashTransactions = pgTable("cash_transactions", {
   description: text("description").notNull().default(""),
   refType: text("ref_type").notNull().default(""),
   refId: text("ref_id").notNull().default(""),
+  /** ID dokumen pembalik (REV-xxx) yang membatalkan transaksi kas ini; kosong = masih berlaku. */
+  reversedBy: text("reversed_by").notNull().default(""),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -599,7 +602,7 @@ export const receivables = pgTable("receivables", {
   amount: integer("amount").notNull(),
   paid: integer("paid").notNull().default(0),
   dueDate: text("due_date").notNull().default(""),
-  status: text("status", { enum: ["belum_lunas", "lunas"] })
+  status: text("status", { enum: ["belum_lunas", "lunas", "dibatalkan"] })
     .notNull()
     .default("belum_lunas"),
   /** DPP faktur sebelum PPn. */
@@ -628,7 +631,7 @@ export const payables = pgTable("payables", {
   amount: integer("amount").notNull(),
   paid: integer("paid").notNull().default(0),
   dueDate: text("due_date").notNull().default(""),
-  status: text("status", { enum: ["belum_lunas", "lunas"] })
+  status: text("status", { enum: ["belum_lunas", "lunas", "dibatalkan"] })
     .notNull()
     .default("belum_lunas"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -1100,6 +1103,8 @@ export const posSales = pgTable("pos_sales", {
   salesEmployeeId: text("sales_employee_id").references(() => employees.id),
   salesNoSales: boolean("sales_no_sales").notNull().default(false),
   channel: text("channel").notNull().default("Offline/Toko"),
+  /** selesai = berlaku; dibatalkan = void POS (dokumen pembalik REV-xxx). */
+  status: text("status", { enum: ["selesai", "dibatalkan"] }).notNull().default("selesai"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (t) => [check("pos_sales_sales_assignment_check", sql`${t.salesEmployeeId} IS NULL OR ${t.salesNoSales} = false`)]);
 
@@ -1124,6 +1129,8 @@ export const salesReturns = pgTable("sales_returns", {
     .notNull()
     .references(() => companies.id),
   salesOrderId: text("sales_order_id").notNull().default(""),
+  /** Struk POS asal retur (termasuk Pelanggan Retail tanpa SO/faktur). */
+  posSaleId: text("pos_sale_id").notNull().default(""),
   invoiceId: text("invoice_id").notNull().default(""),
   customerId: text("customer_id")
     .notNull()
@@ -1436,3 +1443,41 @@ export const moduleActivations = pgTable("module_activations", {
   moduleKey: text("module_key").notNull(),
   active: boolean("active").notNull().default(true),
 }, (t) => [unique("module_activations_company_key_unique").on(t.companyId, t.moduleKey)]);
+
+
+// ── Standar Pembalikan Transaksi (Amir, 2026-12-29) ─────────────────────
+// Batal/void/retur/refund/koreksi = dokumen pembalik bertanggal baru
+// terhubung dokumen asal, bukan hapus. Satu baris di sini per pembalikan;
+// jurnal pembaliknya source_type='pembalikan', source_id=id baris ini.
+export const reversals = pgTable(
+  "reversals",
+  {
+    id: text("id").primaryKey(), // REV-001
+    companyId: integer("company_id").notNull().references(() => companies.id),
+    /** void_faktur_jual | void_faktur_beli | void_pos | batal_bayar_piutang |
+     *  batal_bayar_hutang | batal_payroll | batal_so | batal_po |
+     *  koreksi_beban | koreksi_biaya_marketing | lead_dibuka | retur_jual | retur_beli */
+    kind: text("kind").notNull(),
+    refType: text("ref_type").notNull().default(""),
+    refId: text("ref_id").notNull().default(""),
+    amount: integer("amount").notNull().default(0),
+    reason: text("reason").notNull().default(""),
+    status: text("status", { enum: ["menunggu", "disetujui", "ditolak", "selesai"] })
+      .notNull()
+      .default("menunggu"),
+    requestedBy: text("requested_by").notNull().default(""),
+    decidedBy: text("decided_by").notNull().default(""),
+    journalId: text("journal_id").notNull().default(""),
+    /** Snapshot nilai asal + ringkasan rantai yang dibalik (JSON). */
+    payload: jsonb("payload").notNull().default({}),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    executedAt: timestamp("executed_at"),
+  },
+  (t) => [
+    index("reversals_ref_idx").on(t.refType, t.refId),
+    // Anti dobel: satu pembalikan penuh yang menunggu/selesai per dokumen asal.
+    index("reversals_full_unique").on(t.kind, t.refId).where(
+      sql`${t.status} IN ('menunggu','selesai') AND ${t.kind} IN ('void_faktur_jual','void_faktur_beli','void_pos','batal_payroll','batal_so','batal_po','koreksi_beban')`,
+    ),
+  ],
+);

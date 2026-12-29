@@ -4,6 +4,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { Card, CardHeader, Badge, Empty, Field, inputCls } from "@/components/ui";
 import type { ActivityChannelReport, ActivityReportDetail, SubActivityReport } from "@/lib/marketing-report";
 import type { MarketingActivity } from "@/lib/data";
+import { ReversalButton } from "@/components/ReversalButton";
 
 function fmtRp(n: number): string {
   return `Rp ${Math.round(n).toLocaleString("id-ID")}`;
@@ -387,6 +388,16 @@ export function ActivityCardList({
                       >
                         Edit
                       </button>
+                    )}
+                    {canEdit && activity.cost > 0 && (
+                      <ReversalButton
+                        kind="koreksi_biaya_marketing"
+                        refId={activity.id}
+                        label="Koreksi biaya"
+                        title={`Koreksi biaya aktivitas ${activity.id}`}
+                        extraField={{ name: "newCost", label: "Biaya yang benar (Rp) *", type: "number", placeholder: "0" }}
+                        tone="neutral"
+                      />
                     )}
                   </div>
                 }

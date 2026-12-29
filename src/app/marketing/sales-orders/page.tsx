@@ -6,6 +6,7 @@ import { hasDb } from "@/db";
 import { canManage } from "@/lib/rbac";
 import { createSalesOrder, setSalesOrderStatus } from "@/app/actions";
 import { Card, CardHeader, PageHeader, TableWrap, Th, Td, StatusBadge, Money, Empty, Field, inputCls, SubmitButton, NoDbNote, RowButton } from "@/components/ui";
+import { ReversalButton, ReversalLabel } from "@/components/ReversalButton";
 
 async function setStatus(formData: FormData) {
   "use server";
@@ -75,9 +76,10 @@ export default async function SalesOrdersPage() {
                   <Td className="text-xs">{so.quotationId ? `Quotation ${so.quotationId}` : "Tanpa quotation"}{so.leadId ? <><br />Lead {so.leadId}</> : null}</Td>
                   <Td>{so.deliveryDate || "—"}</Td>
                   <Td><Money value={so.total} /></Td>
-                  <Td><StatusBadge status={so.status} /></Td>
+                  <Td><StatusBadge status={so.status} /><ReversalLabel status={so.status} /></Td>
                   {canEdit && (
                     <Td>
+                      <div className="flex flex-wrap gap-2">
                       {so.status === "baru" && (
                         <form action={setStatus} className="flex gap-2">
                           <input type="hidden" name="salesOrderId" value={so.id} />
@@ -85,6 +87,10 @@ export default async function SalesOrdersPage() {
                           <RowButton label="Proses →" tone="primary" />
                         </form>
                       )}
+                      {so.status !== "dibatalkan" && (
+                        <ReversalButton kind="batal_so" refId={so.id} label="Batalkan" title={`Batalkan Sales Order ${so.id}`} />
+                      )}
+                      </div>
                     </Td>
                   )}
                 </tr>

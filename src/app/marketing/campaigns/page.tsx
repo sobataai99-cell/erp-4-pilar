@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import { connection } from "next/server";
 import {
   loadActivityTypes, loadAudit, loadCampaignChannels, loadCampaigns, loadLeadTouches, loadLeads,
-  loadMarketingActivities, fmtDate, rp,
+  loadMarketingActivities, loadReturnValueByLead, fmtDate, rp,
 } from "@/lib/data";
 import { hasDb } from "@/db";
 import { canManage } from "@/lib/rbac";
@@ -75,9 +75,9 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
   const params = await searchParams;
   const tab = params.tab === "aktivitas" || params.tab === "input" ? "aktivitas" : "dashboard";
   const autoOpenInput = params.tab === "input" || params.input === "1";
-  const [campaigns, channels, leads, activities, activityTypes, touches, awarenessRows, awarenessLogs, audit, canEdit] = await Promise.all([
+  const [campaigns, channels, leads, activities, activityTypes, touches, awarenessRows, awarenessLogs, audit, canEdit, returnByLead] = await Promise.all([
     loadCampaigns(), loadCampaignChannels(), loadLeads(), loadMarketingActivities(),
-    loadActivityTypes(), loadLeadTouches(), loadActivityAwareness(), loadActivityAwarenessLogs(), loadAudit(), canManage("Campaign & Promosi"),
+    loadActivityTypes(), loadLeadTouches(), loadActivityAwareness(), loadActivityAwarenessLogs(), loadAudit(), canManage("Campaign & Promosi"), loadReturnValueByLead(),
   ]);
   const isActive = (status: string) => !/dihentikan|selesai|nonaktif/i.test(status ?? "");
   const sortedCampaigns = [...campaigns].sort((a, b) => Number(isActive(b.status)) - Number(isActive(a.status)));
@@ -108,7 +108,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
   const activityReports = tab === "aktivitas"
     ? [...shownActivities]
         .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""))
-        .map((a) => activityHierarchicalReport(a, leads, awarenessRows, awarenessLogs))
+        .map((a) => activityHierarchicalReport(a, leads, awarenessRows, awarenessLogs, returnByLead))
     : [];
   const activityTotalViews = activityReports.reduce((sum, r) => sum + r.totalViews, 0);
   const activityTotalLeads = activityReports.reduce((sum, r) => sum + r.totalLeads, 0);
@@ -196,7 +196,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
         <>
           {shownCampaigns.length === 0 && <Card><Empty text={campaigns.length === 0 ? "Belum ada campaign." : "Tidak ada campaign pada filter ini."} /></Card>}
           {shownCampaigns.map((campaign) => {
-            const { rows, total } = campaignChannelReport(campaign, channels, leads, activities, awarenessRows);
+            const { rows, total } = campaignChannelReport(campaign, channels, leads, activities, awarenessRows, returnByLead);
             const active = isActive(campaign.status);
             const history = historyOf(campaign.id);
             return (
@@ -236,7 +236,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                       {rows.map((r) => {
                         const channelActs = activities
                           .filter((a) => a.campaignId === campaign.id)
-                          .map((a) => activityHierarchicalReport(a, leads, awarenessRows, awarenessLogs))
+                          .map((a) => activityHierarchicalReport(a, leads, awarenessRows, awarenessLogs, returnByLead))
                           .filter((rep) => rep.channels.some((c) => c.channel === r.channel));
 
                         return (

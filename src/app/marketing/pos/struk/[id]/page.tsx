@@ -5,6 +5,7 @@ import Link from "next/link";
 import { rp } from "@/lib/data";
 import { getPosSaleReceipt } from "@/app/actions-pos";
 import { PageHeader } from "@/components/ui";
+import { ReversalButton } from "@/components/ReversalButton";
 
 type Receipt = Awaited<ReturnType<typeof getPosSaleReceipt>>;
 
@@ -50,7 +51,7 @@ export default function StrukPage({ params }: { params: Promise<{ id: string }> 
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{data.error}</div>
       ) : (
         <>
-          <div className="no-print mb-3">
+          <div className="no-print mb-3 flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => window.print()}
@@ -58,6 +59,16 @@ export default function StrukPage({ params }: { params: Promise<{ id: string }> 
             >
               Cetak Struk
             </button>
+            {data.sale.status === "dibatalkan" ? (
+              <span className="rounded bg-rose-600 px-2 py-1 text-xs font-bold text-white">BATAL — penjualan ini sudah di-void</span>
+            ) : (
+              <>
+                <ReversalButton kind="void_pos" refId={data.sale.id} label="Void penjualan" title={`Void penjualan POS ${data.sale.id}`} />
+                <Link href={`/marketing/retur?pos=${data.sale.id}`} className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-700 hover:bg-amber-100">
+                  Retur sebagian
+                </Link>
+              </>
+            )}
           </div>
 
           <div id="struk" className="mx-auto w-full max-w-[340px] rounded-xl border border-slate-200 bg-white px-5 py-6 font-mono text-sm text-slate-900 shadow-[0_1px_3px_rgba(15,23,42,0.08)]">

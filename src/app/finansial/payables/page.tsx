@@ -4,6 +4,7 @@ import { hasDb } from "@/db";
 import { canManage } from "@/lib/rbac";
 import { recordPayablePayment } from "@/app/actions";
 import { Card, CardHeader, PageHeader, TableWrap, Th, Td, StatusBadge, Money, Empty, Field, inputCls, SubmitButton, NoDbNote } from "@/components/ui";
+import { ReversalButton, ReversalLabel } from "@/components/ReversalButton";
 
 export default async function PayablesPage() {
   await connection();
@@ -12,7 +13,8 @@ export default async function PayablesPage() {
     loadSuppliers(),
     canManage("Hutang Usaha (AP)"),
   ]);
-  const open = aps.filter((p) => p.status !== "lunas");
+  const open = aps.filter((p) => p.status === "belum_lunas");
+  const sisa = (p: (typeof aps)[number]) => Math.max(0, p.amount - p.paid - (p.returnedAmount ?? 0));
   return (
     <div>
       <PageHeader title="Hutang Usaha (AP)" sub="Kewajiban ke supplier yang belum dibayar. Hutang terbentuk otomatis saat barang PO diterima; pembayaran di sini membentuk jurnal Dr Hutang / Cr Kas." />
@@ -23,7 +25,7 @@ export default async function PayablesPage() {
           <table className="w-full min-w-[680px] border-collapse">
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50/60">
-                <Th>ID</Th><Th>Supplier</Th><Th>Jatuh tempo</Th><Th>Jumlah</Th><Th>Sudah dibayar</Th><Th>Sisa</Th><Th>Status</Th>
+                <Th>ID</Th><Th>Supplier</Th><Th>Jatuh tempo</Th><Th>Jumlah</Th><Th>Sudah dibayar</Th><Th>Sisa</Th><Th>Status</Th>{canEdit && <Th>Aksi</Th>}
               </tr>
             </thead>
             <tbody>
@@ -34,8 +36,18 @@ export default async function PayablesPage() {
                   <Td className="text-xs">{p.dueDate}</Td>
                   <Td><Money value={p.amount} /></Td>
                   <Td><Money value={p.paid} /></Td>
-                  <Td><Money value={p.amount - p.paid} className={p.amount - p.paid > 0 ? "font-bold text-amber-700" : ""} /></Td>
-                  <Td><StatusBadge status={p.status} /></Td>
+                  <Td><Money value={sisa(p)} className={sisa(p) > 0 ? "font-bold text-amber-700" : ""} /></Td>
+                  <Td><StatusBadge status={p.status} /><ReversalLabel status={p.status} returnedAmount={p.returnedAmount} /></Td>
+                  {canEdit && (
+                    <Td>
+                      {p.status !== "dibatalkan" && (
+                        <div className="flex flex-wrap gap-2">
+                          <ReversalButton kind="void_faktur_beli" refId={p.id} label="Void faktur" title={`Void faktur pembelian ${p.id}`} />
+                          {p.paid > 0 && <ReversalButton kind="batal_bayar_hutang" refId={p.id} label="Batal pembayaran" title={`Batal pembayaran hutang ${p.id}`} tone="neutral" />}
+                        </div>
+                      )}
+                    </Td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -50,7 +62,7 @@ export default async function PayablesPage() {
             <Field label="Hutang">
               <select name="payableId" required className={inputCls}>
                 {open.map((p) => (
-                  <option key={p.id} value={p.id}>{p.id} — {suppliers.find((s) => s.id === p.supplierId)?.name ?? p.supplierId} — sisa Rp{(p.amount - p.paid).toLocaleString("id-ID")}</option>
+                  <option key={p.id} value={p.id}>{p.id} — {suppliers.find((s) => s.id === p.supplierId)?.name ?? p.supplierId} — sisa Rp{sisa(p).toLocaleString("id-ID")}</option>
                 ))}
               </select>
             </Field>

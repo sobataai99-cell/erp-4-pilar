@@ -44,10 +44,10 @@ export default async function DashboardPage() {
   const prevNotClosed = closings.find((c) => c.period === prevPeriod)?.status !== "terkunci";
   const pl = profitLoss(journals);
 
-  const omzet = sos.reduce((s, so) => s + so.total, 0);
+  const omzet = sos.filter((so) => so.status !== "dibatalkan").reduce((s, so) => s + so.total, 0);
   const kas = cash.reduce((s, c) => s + c.balance, 0);
-  const piutang = ar.filter((r) => r.status !== "lunas").reduce((s, r) => s + (r.amount - r.paid), 0);
-  const hutang = ap.filter((p) => p.status !== "lunas").reduce((s, p) => s + (p.amount - p.paid), 0);
+  const piutang = ar.filter((r) => r.status === "belum_lunas").reduce((s, r) => s + Math.max(0, r.amount - r.paid - (r.returnedAmount ?? 0)), 0);
+  const hutang = ap.filter((p) => p.status === "belum_lunas").reduce((s, p) => s + Math.max(0, p.amount - p.paid - (p.returnedAmount ?? 0)), 0);
   const stokKritis = stock.filter((s) => s.qty <= s.minStock);
   const soBelum = sos.filter((so) => so.status === "baru" || so.status === "diproses" || so.status === "dikirim");
   const cutiMenunggu = leave.filter((l) => l.status === "menunggu");

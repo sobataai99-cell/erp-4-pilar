@@ -27,6 +27,7 @@ export function realizationLines(input: {
   const soById = new Map(input.salesOrders.map((s) => [s.id, s]));
   const lines: TxnLine[] = [];
   for (const inv of input.receivables) {
+    if (inv.status === "dibatalkan") continue;
     if (posSoIds.has(inv.salesOrderId)) continue;
     const so = soById.get(inv.salesOrderId);
     if (!so) continue;
@@ -48,6 +49,7 @@ export function realizationLines(input: {
     }
   }
   for (const sale of input.posSales) {
+    if (sale.status === "dibatalkan") continue;
     const items = sale.items ?? [];
     const itemTotal = items.reduce((s, i) => s + i.subtotal, 0);
     if (itemTotal <= 0) {

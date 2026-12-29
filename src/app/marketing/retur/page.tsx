@@ -2,12 +2,13 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { loadSalesOrders, loadCustomers, rp, fmtDate } from "@/lib/data";
 import { hasDb, db } from "@/db";
+import { eq } from "drizzle-orm";
 import * as schema from "@/db/schema";
 import { canManage } from "@/lib/rbac";
 import { createSalesReturn } from "@/app/actions-retur";
 import { Card, CardHeader, PageHeader, TableWrap, Th, Td, Money, Empty, Field, inputCls, SubmitButton, NoDbNote, StatusBadge, Badge } from "@/components/ui";
 
-type SearchParams = { so?: string; pesan?: string; detail?: string };
+type SearchParams = { so?: string; pos?: string; pesan?: string; detail?: string };
 
 async function loadReturns() {
   if (!db) return [];
@@ -42,7 +43,10 @@ async function submitSalesReturn(formData: FormData) {
   }
   const reason = String(formData.get("reason") ?? "").trim();
   const refundMethod = String(formData.get("refundMethod") ?? "kredit") === "tunai" ? "tunai" : "kredit";
-  const r = await createSalesReturn({ salesOrderId: soId, items, reason: reason || "Retur penjualan", refundMethod });
+  const posId = String(formData.get("posSaleId") ?? "");
+  const r = await createSalesReturn(posId
+    ? { posSaleId: posId, items, reason: reason || "Retur penjualan POS", refundMethod: "tunai" }
+    : { salesOrderId: soId, items, reason: reason || "Retur penjualan", refundMethod });
   if (r.ok) redirect(`/marketing/retur?pesan=ok&detail=${encodeURIComponent(`Retur ${r.id} dibuat — menunggu persetujuan Manajer/Direktur.`)}`);
   redirect(`/marketing/retur?pesan=gagal&detail=${encodeURIComponent(r.error ?? "Gagal membuat retur.")}`);
 }
@@ -52,6 +56,23 @@ export default async function ReturPenjualanPage({ searchParams }: { searchParam
   const params = await searchParams;
   const [orders, returns, canEdit] = await Promise.all([loadSalesOrders(), loadReturns(), canManage("Retur Penjualan")]);
   const selectedSo = orders.find((o) => o.id === params.so);
+  // Retur struk POS (termasuk Pelanggan Retail tanpa SO/faktur) via ?pos=POS-xxx.
+  let selectedPos: { id: string; total: number; customerId: string; items: { productId: string; productName: string; qty: number; price: number }[] } | null = null;
+  if (params.pos && db) {
+    try {
+      const [sale] = await db.select().from(schema.posSales).where(eq(schema.posSales.id, params.pos));
+      if (sale) {
+        const [posItems, products] = await Promise.all([
+          db.select().from(schema.posSaleItems).where(eq(schema.posSaleItems.posSaleId, sale.id)),
+          db.select().from(schema.products),
+        ]);
+        selectedPos = {
+          id: sale.id, total: sale.total, customerId: sale.customerId ?? "",
+          items: posItems.map((i) => ({ productId: i.productId, productName: products.find((x) => x.id === i.productId)?.name ?? i.productId, qty: i.qty, price: i.price })),
+        };
+      }
+    } catch { selectedPos = null; }
+  }
   const menunggu = returns.filter((r) => r.status === "menunggu").length;
   return (
     <div>
@@ -128,6 +149,46 @@ export default async function ReturPenjualanPage({ searchParams }: { searchParam
               <SubmitButton label="Kirim retur untuk persetujuan" />
             </form>
           )}
+          {selectedPos && (
+            <form action={submitSalesReturn} className="space-y-4 p-3">
+              <input type="hidden" name="posSaleId" value={selectedPos.id} />
+              <p className="text-sm text-slate-600">
+                Retur struk POS {selectedPos.id} — {selectedPos.customerId || "Pelanggan Retail"} — total {rp(selectedPos.total)}.
+                Refund kembali ke akun asal pembayaran kasir. Isi jumlah retur (kumulatif tidak boleh melebihi struk).
+              </p>
+              <TableWrap>
+                <table className="w-full min-w-[520px] border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-100 bg-slate-50/60">
+                      <Th>Produk</Th><Th>Harga</Th><Th>Jumlah di struk</Th><Th>Jumlah diretur</Th><Th>Kondisi</Th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {selectedPos.items.map((it, i) => (
+                      <tr key={it.productId} className="border-b border-slate-100 last:border-0">
+                        <Td className="font-semibold text-slate-900">{it.productName}</Td>
+                        <Td><Money value={it.price} /></Td>
+                        <Td className="font-mono">{it.qty}</Td>
+                        <Td>
+                          <input type="hidden" name={`item${i}_product`} value={it.productId} />
+                          <input type="hidden" name={`item${i}_price`} value={it.price} />
+                          <input name={`item${i}_qty`} type="number" min="0" max={it.qty} defaultValue={0} className={inputCls} />
+                        </Td>
+                        <Td>
+                          <select name={`item${i}_condition`} className={inputCls}>
+                            <option value="baik">Baik — kembali ke stok</option>
+                            <option value="rusak">Rusak — tidak kembali ke stok</option>
+                          </select>
+                        </Td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </TableWrap>
+              <Field label="Alasan retur"><input name="reason" required className={inputCls} placeholder="Mis. Barang cacat, salah ambil" /></Field>
+              <SubmitButton label="Kirim retur POS untuk persetujuan" />
+            </form>
+          )}
         </Card>
       )}
 
@@ -144,7 +205,7 @@ export default async function ReturPenjualanPage({ searchParams }: { searchParam
               {returns.map((r) => (
                 <tr key={r.id} className="border-b border-slate-100 last:border-0">
                   <Td className="font-mono text-xs">{r.id}<br /><span className="text-slate-400">{r.createdAt ? fmtDate(new Date(r.createdAt).toISOString().slice(0, 10)) : ""}</span></Td>
-                  <Td className="font-semibold text-slate-900">{r.salesOrderId}<br /><span className="font-normal text-xs text-slate-500">{r.customerName}</span><br /><span className="font-normal text-xs text-slate-400">{r.reason}</span></Td>
+                  <Td className="font-semibold text-slate-900">{r.posSaleId ? `POS ${r.posSaleId}` : r.salesOrderId}{r.status === "selesai" && <span className="ml-1 rounded bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold text-white">RETUR</span>}<br /><span className="font-normal text-xs text-slate-500">{r.customerName}</span><br /><span className="font-normal text-xs text-slate-400">{r.reason}</span></Td>
                   <Td>{r.itemCount} unit<br />{r.items.map((i) => <span key={i.id} className="block text-xs text-slate-500">{i.productId} × {i.qty} ({i.condition})</span>)}</Td>
                   <Td><Money value={r.refundTotal} /></Td>
                   <Td>{r.refundMethod === "tunai" ? "Tunai" : "Kredit"}</Td>

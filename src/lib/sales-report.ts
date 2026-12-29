@@ -84,6 +84,7 @@ export function computeSalesReport(input: {
 
   // Faktur SO (bukan faktur POS) berdasarkan sales di SO.
   for (const r of input.receivables) {
+    if (r.status === "dibatalkan") continue; // void faktur: keluar realisasi satu kali
     if (!r.salesOrderId || posLinkedSoIds.has(r.salesOrderId)) continue;
     const period = datePeriod(r.invoiceDate || r.createdAt || "");
     if (!period.startsWith(yearPrefix)) continue;
@@ -95,6 +96,7 @@ export function computeSalesReport(input: {
   }
   // Struk POS berdasarkan sales di pos_sales.
   for (const p of input.posSales) {
+    if (p.status === "dibatalkan") continue; // void POS
     const period = datePeriod(p.createdAt);
     if (!period.startsWith(yearPrefix)) continue;
     const row = ensure(groupKey(p), p);
@@ -106,7 +108,7 @@ export function computeSalesReport(input: {
     if (r.status !== "selesai" || r.refundTotal <= 0) continue;
     const period = datePeriod(r.createdAt);
     if (!period.startsWith(yearPrefix)) continue;
-    const pos = r.invoiceId ? posByInvoice.get(r.invoiceId) : undefined;
+    const pos = (r.invoiceId ? posByInvoice.get(r.invoiceId) : undefined) ?? (r.posSaleId ? input.posSales.find((x) => x.id === r.posSaleId) : undefined);
     const so = r.salesOrderId ? soById.get(r.salesOrderId) : undefined;
     const assignment: Partial<SalesAssignment> = pos ?? so ?? {};
     const row = ensure(groupKey(assignment), assignment);

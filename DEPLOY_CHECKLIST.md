@@ -1190,3 +1190,42 @@ yang sama).
   snapshot ±219 file teks (217 + InputPopup.tsx +
   test-submenu-campaign-http.ts), kecualikan sync record + 3 biner
   remote.
+
+## Standar Pembalikan Transaksi (2026-12-29)
+
+- Cek kode terbaru: head remote 12cae74 sama persis sync record 47 entri,
+  tidak ada perbaikan di luar Muse yang baru, tidak ada yang tertimpa.
+- Dibangun mesin pembalikan transaksional (lib/reversal.ts): batal/void/
+  retur/refund/koreksi = dokumen pembalik REV-xxx bertanggal periode
+  berjalan, terhubung asal, alasan wajib, audit log, label BATAL/RETUR,
+  anti dobel klik + indeks unik anti dobel dokumen, approval nilai besar
+  (ambang Pengaturan › Perusahaan, default Rp1jt; level 2 di atas ambang
+  retur L2), penolakan approval mengubah status dokumen jadi ditolak.
+  Semua tulisan satu db.batch atomik Neon — gagal tengah = semua batal.
+- Cacat retur diperbaiki: HPP/persediaan dibalik (barang baik), refund
+  gross snapshot DPP+PPN asal (bukan 11/111), faktur pajak disesuaikan/
+  dibatalkan, voucher/poin kembali, batas kumulatif qty termasuk retur
+  menunggu, target/rapot berkurang tepat satu kali (amount faktur
+  snapshot tetap; sisa = amount − paid − retur selesai), retur pembelian
+  PPN Masukan penuh, jurnal sama persis hutang berkurang, hutang lunas
+  kas kembali ke akun asal.
+- Baru: void faktur penjualan/pembelian, void POS termasuk Pelanggan
+  Retail + retur POS, batal pembayaran piutang/hutang, batal payroll,
+  batal SO/PO membalik rantai (faktur/POS/stok/HPP/kas/PPN/poin/voucher/
+  target; antrean DO/WO dibersihkan), koreksi beban kas manual, koreksi
+  biaya marketing (rapot berkurang; biaya aktivitas memang tidak
+  menjurnal beban di ERP ini), lead menang dibuka lagi (SO aktif wajib
+  dibatalkan dulu, counter/rapot satu kali). Komisi/borongan belum ada
+  di ERP — tidak ada yang dibalik untuk itu.
+- Tombol Batalkan/Void/Refund/Koreksi + pop-up konfirmasi gaya ERP
+  (portal tengah, kepala gradien biru, ringkasan rantai, alasan wajib)
+  di SO, PO, piutang, hutang, payroll, kas, lead menang, aktivitas
+  marketing, struk POS. Posisi/tampilan/flow lama tidak diubah.
+- Migrasi 0017_pembalikan-transaksi.sql (tabel reversals, pos_sales.status,
+  sales_returns.pos_sale_id, cash_transactions.reversed_by) diterapkan ke
+  Neon sebelum push kode. Data live tidak diutak-atik untuk uji.
+- Uji lokal PGlite (scripts/test-pembalikan.ts) 30/30: penjualan utuh →
+  retur sebagian → melebihi asal ditolak → retur penuh angka kembali
+  persis baseline, target satu kali, void POS Retail, batal pembayaran,
+  retur pembelian hutang lunas, batal payroll, approval besar, jurnal
+  debit=kredit, neraca selisih Rp0. Build + TypeScript bersih.
