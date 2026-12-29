@@ -20,7 +20,9 @@ import {
 } from "@/lib/auth";
 import { setSetting } from "@/lib/settings";
 import { decideApproval } from "@/lib/approvals";
-import { adjustStock } from "@/lib/journal";
+import { adjustStock, nextJournalId, postJournal } from "@/lib/journal";
+import { lockedPeriodError } from "@/lib/periods";
+import { todayStr } from "@/lib/data";
 import { executeSalesReturn, executePurchaseReturn } from "@/lib/returns";
 import { executeApprovedReversal, rejectReversal } from "@/lib/reversal";
 
@@ -311,14 +313,56 @@ export async function decideApprovalAction(formData: FormData): Promise<ActionRe
     const warehouse = typeof p.warehouse === "string" ? p.warehouse : undefined;
     const note = typeof p.note === "string" ? p.note : `Penyesuaian stok (approval #${result.id})`;
     if (productId && Number.isFinite(delta) && delta !== 0) {
-      const r = await adjustStock(productId, delta, "penyesuaian_stok", result.refId, note, { warehouse });
-      await logAudit(
-        actor,
-        `Penyesuaian stok ${productId} ${r.ok ? "dieksekusi" : "gagal"}`,
-        r.ok
-          ? `${delta > 0 ? "+" : ""}${delta} unit di ${warehouse ?? "Gudang Utama"} (approval #${result.id}).`
-          : `Gagal: ${r.error ?? "tidak diketahui"} (approval #${result.id}).`,
-      );
+      // Penyesuaian masuk dinilai rata-rata berjalan (rata-rata tidak
+      // berubah), keluar memakai rata-rata terbaru. Jurnal persediaannya
+      // dicek dulu (periode + COA) supaya stok tidak bergerak tanpa jurnal:
+      // masuk Dr Persediaan/Cr Pendapatan Lain-lain (selisih opname),
+      // keluar Dr Beban Kerugian Barang/Cr Persediaan.
+      const lockError = await lockedPeriodError(todayStr());
+      const coa = db ? await db.select().from(schema.chartOfAccounts) : [];
+      const prod = db ? (await db.select().from(schema.products).where(eq(schema.products.id, productId)))[0] : undefined;
+      const invCode = prod?.type === "bahan" ? "1301" : "1302";
+      const contraCode = delta > 0 ? "4301" : "6702";
+      const coaMissing = [invCode, contraCode].filter((code) => !coa.some((a) => a.code === code));
+      if (lockError || coaMissing.length > 0) {
+        await logAudit(
+          actor,
+          `Penyesuaian stok ${productId} gagal`,
+          `Gagal: ${lockError ?? `Akun ${coaMissing.join(", ")} tidak ditemukan di COA`} (approval #${result.id}).`,
+        );
+      } else {
+        const r = await adjustStock(productId, delta, "penyesuaian_stok", result.refId, note, { warehouse });
+        let journalId = "";
+        let journalError = "";
+        if (r.ok && (r.totalCost ?? 0) > 0) {
+          journalId = await nextJournalId();
+          const value = r.totalCost ?? 0;
+          const j = await postJournal({
+            id: journalId,
+            date: todayStr(),
+            sourceType: "penyesuaian_stok",
+            sourceId: result.refId,
+            description: `Penyesuaian stok ${productId} (${delta > 0 ? "+" : ""}${delta} unit)`,
+            lines: delta > 0
+              ? [
+                  { accountCode: invCode, debit: value },
+                  { accountCode: contraCode, kredit: value },
+                ]
+              : [
+                  { accountCode: contraCode, debit: value },
+                  { accountCode: invCode, kredit: value },
+                ],
+          });
+          if (!j.ok) journalError = j.error ?? "jurnal gagal";
+        }
+        await logAudit(
+          actor,
+          `Penyesuaian stok ${productId} ${r.ok ? "dieksekusi" : "gagal"}`,
+          r.ok
+            ? `${delta > 0 ? "+" : ""}${delta} unit di ${warehouse ?? "Gudang Utama"} senilai Rp${(r.totalCost ?? 0).toLocaleString("id-ID")} (rata-rata Rp${(r.avgCostPrice ?? 0).toLocaleString("id-ID", { maximumFractionDigits: 2 })}; approval #${result.id}${journalId && !journalError ? `; jurnal ${journalId}` : ""}${journalError ? `; PERINGATAN jurnal gagal: ${journalError}` : ""}).`
+            : `Gagal: ${r.error ?? "tidak diketahui"} (approval #${result.id}).`,
+        );
+      }
     } else {
       await logAudit(actor, `Penyesuaian stok belum dieksekusi`, `Payload approval #${result.id} tidak lengkap (productId/delta).`);
     }

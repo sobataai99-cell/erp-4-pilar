@@ -25,6 +25,7 @@ import { COA_GROUPS } from "@/lib/coa";
 import { CAMPAIGN_TYPES, CHANNELS, LEAD_SOURCES, LEAD_STAGES, OPPORTUNITY_SOURCES, OPPORTUNITY_TYPES, stageLabel } from "@/lib/catalog";
 import { todayStr } from "@/lib/data";
 import { lockedPeriodError } from "@/lib/periods";
+import { avgToDb, effectiveAvg } from "@/lib/average-cost";
 
 
 function num(v: FormDataEntryValue | null, fallback = 0): number {
@@ -625,12 +626,12 @@ export async function createSalesOrder(
   for (const it of items) {
     await db.insert(schema.salesOrderItems).values({ salesOrderId: id, productId: it.productId, qty: it.qty, price: it.price, subtotal: it.subtotal });
   }
-  // Jual di bawah HPP: tidak diblokir, tapi dicatat untuk ditinjau.
+  // Jual di bawah HPP rata-rata berjalan: tidak diblokir, tapi dicatat untuk ditinjau.
   const products = await db.select().from(schema.products);
   let belowHpp = 0;
   for (const it of items) {
-    const cost = products.find((p) => p.id === it.productId)?.costPrice ?? 0;
-    if (it.price < cost) belowHpp += (cost - it.price) * it.qty;
+    const cost = effectiveAvg(products.find((p) => p.id === it.productId));
+    if (it.price < cost) belowHpp += Math.round((cost - it.price) * it.qty);
   }
   if (belowHpp > 0) {
     await requestApproval({
@@ -712,6 +713,11 @@ export async function createProduct(formData: FormData): Promise<void> {
     unit: str(formData.get("unit")) || "pcs",
     salePrice: num(formData.get("salePrice")),
     costPrice: num(formData.get("costPrice")),
+    // Rata-rata awal = HPP master; pemasukan pertama (beli/produksi)
+    // menetapkan rata-rata sebenarnya dari nilai masuk.
+    avgCostPrice: avgToDb(num(formData.get("costPrice"))),
+    inventoryValue: 0,
+    avgCostInitialized: false,
     minStock: num(formData.get("minStock")),
     notes: str(formData.get("notes")),
     incomeStreamId: str(formData.get("incomeStreamId")) || null,
@@ -747,7 +753,8 @@ export async function createPurchaseOrder(formData: FormData): Promise<void> {
   if (items.length === 0) return;
   const products = await db.select().from(schema.products);
   for (const it of items) {
-    if (it.price <= 0) it.price = products.find((pr) => pr.id === it.productId)?.costPrice ?? 0;
+    // Harga beli bawaan: rata-rata berjalan (atau master bila belum ada).
+    if (it.price <= 0) it.price = Math.round(effectiveAvg(products.find((pr) => pr.id === it.productId)));
   }
   const rows = await db.select({ id: schema.purchaseOrders.id }).from(schema.purchaseOrders);
   const id = await nextDocId("PO", rows.map((r) => r.id));
@@ -803,7 +810,12 @@ export async function receivePurchaseOrder(poId: string): Promise<void> {
   }
   const items = await db.select().from(schema.purchaseOrderItems).where(eq(schema.purchaseOrderItems.purchaseOrderId, poId));
   for (const it of items) {
-    const r = await adjustStock(it.productId, it.qty, "PO", poId, `Penerimaan ${poId}`);
+    // Masuk sebesar harga beli PO: rata-rata dihitung ulang dari nilai ini,
+    // sama dengan debit Persediaan di jurnal di bawah.
+    const r = await adjustStock(it.productId, it.qty, "PO", poId, `Penerimaan ${poId}`, {
+      costPrice: it.price,
+      totalCost: it.price * it.qty,
+    });
     if (!r.ok) return;
   }
   // PPn Masukan 11% dari nilai barang kena pajak (harga PO belum termasuk PPn).
@@ -926,8 +938,6 @@ export async function finishWorkOrder(woId: string, qtyDone: number): Promise<vo
   if (wo.status === "selesai") return;
   if (qtyDone <= 0 || qtyDone > wo.qtyTarget) return;
   const bom = await db.select().from(schema.billOfMaterials).where(eq(schema.billOfMaterials.productId, wo.productId));
-  const products = await db.select().from(schema.products);
-  const costOf = (pid: string) => products.find((p) => p.id === pid)?.costPrice ?? 0;
   // Cek stok bahan dulu sebelum mengubah apa pun.
   for (const b of bom) {
     const stock = await db.select().from(schema.stockItems);
@@ -939,28 +949,36 @@ export async function finishWorkOrder(woId: string, qtyDone: number): Promise<vo
   let materialCost = 0;
   for (const b of bom) {
     const need = b.qty * qtyDone;
+    // Bahan keluar memakai harga rata-rata terbaru bahan itu.
     const r = await adjustStock(b.materialId, -need, "WO", woId, `Pemakaian ${woId} (${qtyDone} unit)`);
     if (!r.ok) return;
-    materialCost += need * costOf(b.materialId);
+    materialCost += r.totalCost ?? 0;
   }
-  const finishedValue = qtyDone * costOf(wo.productId);
-  const r = await adjustStock(wo.productId, qtyDone, "WO", woId, `Hasil produksi ${woId}`);
+  // Barang jadi masuk senilai total bahan terpakai (bukan HPP master),
+  // lalu rata-ratanya dihitung ulang; jurnal debit = kredit persis nilai
+  // yang sama. Tanpa BOM/nilai bahan, hasil masuk Rp0 (tidak mengarang
+  // nilai) dan tidak ada jurnal.
+  const finishedValue = materialCost;
+  const r = await adjustStock(wo.productId, qtyDone, "WO", woId, `Hasil produksi ${woId}`, { totalCost: finishedValue });
   if (!r.ok) return;
-  const jeId = await nextJournalId();
-  const j = await postJournal({
-    id: jeId,
-    date: todayStr(),
-    sourceType: "WO",
-    sourceId: woId,
-    description: `Hasil produksi ${woId} (${qtyDone} unit)`,
-    lines: [
-      { accountCode: "1302", debit: finishedValue },
-      { accountCode: "1301", kredit: materialCost },
-    ],
-  });
-  if (!j.ok) return;
+  let jeId = "";
+  if (finishedValue > 0) {
+    jeId = await nextJournalId();
+    const j = await postJournal({
+      id: jeId,
+      date: todayStr(),
+      sourceType: "WO",
+      sourceId: woId,
+      description: `Hasil produksi ${woId} (${qtyDone} unit)`,
+      lines: [
+        { accountCode: "1302", debit: finishedValue },
+        { accountCode: "1301", kredit: finishedValue },
+      ],
+    });
+    if (!j.ok) return;
+  }
   await db.update(schema.workOrders).set({ qtyDone, status: "selesai" }).where(eq(schema.workOrders.id, woId));
-  await logAudit(await currentActor(), `WO ${woId} selesai`, `${qtyDone} unit jadi; jurnal ${jeId}.`);
+  await logAudit(await currentActor(), `WO ${woId} selesai`, `${qtyDone} unit jadi senilai bahan Rp${finishedValue.toLocaleString("id-ID")}${jeId ? `; jurnal ${jeId}` : " (tanpa BOM/nilai bahan, tanpa jurnal)"}.`);
   revalidatePath("/produksi/work-orders");
   revalidatePath("/produksi/stock");
   revalidatePath("/finansial/journals");
@@ -989,40 +1007,47 @@ export async function recordQc(formData: FormData): Promise<void> {
     qtyReject,
     notes: str(formData.get("notes")),
   });
-  const unitCost = (await db.select().from(schema.products).where(eq(schema.products.id, wo.productId)))[0]?.costPrice ?? 0;
+  // Rework/reject keluar memakai harga rata-rata terbaru barang jadi;
+  // jurnal memakai nilai snapshot mutasi yang sama.
   if (qtyRework > 0) {
     const r = await adjustStock(wo.productId, -qtyRework, "QC", woId, `QC rework ${woId}`);
     if (!r.ok) return;
-    const jeId = await nextJournalId();
-    const j = await postJournal({
-      id: jeId,
-      date: todayStr(),
-      sourceType: "QC",
-      sourceId: woId,
-      description: `QC ${woId}: ${qtyRework} unit rework`,
-      lines: [
-        { accountCode: "1303", debit: qtyRework * unitCost },
-        { accountCode: "1302", kredit: qtyRework * unitCost },
-      ],
-    });
-    if (!j.ok) return;
+    const value = r.totalCost ?? 0;
+    if (value > 0) {
+      const jeId = await nextJournalId();
+      const j = await postJournal({
+        id: jeId,
+        date: todayStr(),
+        sourceType: "QC",
+        sourceId: woId,
+        description: `QC ${woId}: ${qtyRework} unit rework`,
+        lines: [
+          { accountCode: "1303", debit: value },
+          { accountCode: "1302", kredit: value },
+        ],
+      });
+      if (!j.ok) return;
+    }
   }
   if (qtyReject > 0) {
     const r = await adjustStock(wo.productId, -qtyReject, "QC", woId, `QC reject ${woId}`);
     if (!r.ok) return;
-    const jeId = await nextJournalId();
-    const j = await postJournal({
-      id: jeId,
-      date: todayStr(),
-      sourceType: "QC",
-      sourceId: woId,
-      description: `QC ${woId}: ${qtyReject} unit reject`,
-      lines: [
-        { accountCode: "6701", debit: qtyReject * unitCost },
-        { accountCode: "1302", kredit: qtyReject * unitCost },
-      ],
-    });
-    if (!j.ok) return;
+    const value = r.totalCost ?? 0;
+    if (value > 0) {
+      const jeId = await nextJournalId();
+      const j = await postJournal({
+        id: jeId,
+        date: todayStr(),
+        sourceType: "QC",
+        sourceId: woId,
+        description: `QC ${woId}: ${qtyReject} unit reject`,
+        lines: [
+          { accountCode: "6701", debit: value },
+          { accountCode: "1302", kredit: value },
+        ],
+      });
+      if (!j.ok) return;
+    }
   }
   await logAudit(await currentActor(), `QC ${woId} dicatat`, `Lolos ${qtyPass}, rework ${qtyRework}, reject ${qtyReject}.`);
   revalidatePath("/produksi/qc");
@@ -1067,13 +1092,18 @@ export async function confirmDelivery(doId: string): Promise<{ ok: boolean; mess
   if (sos.length === 0) return { ok: false, message: `Sales Order ${d.salesOrderId} tidak ditemukan.` };
   const so = sos[0];
   const items = await db.select().from(schema.salesOrderItems).where(eq(schema.salesOrderItems.salesOrderId, so.id));
-  const products = await db.select().from(schema.products);
-  const costOf = (pid: string) => products.find((p) => p.id === pid)?.costPrice ?? 0;
   let hpp = 0;
   for (const it of items) {
+    // HPP pengiriman memakai harga rata-rata terbaru; snapshotnya disimpan
+    // per baris SO agar retur/void membalik nilai persis ini.
     const r = await adjustStock(it.productId, -it.qty, "DO", doId, `Pengiriman ${doId}`);
     if (!r.ok) return { ok: false, message: r.error ?? "Stok tidak cukup untuk pengiriman ini." };
-    hpp += it.qty * costOf(it.productId);
+    const lineCost = r.totalCost ?? 0;
+    hpp += lineCost;
+    await db
+      .update(schema.salesOrderItems)
+      .set({ costPrice: avgToDb(r.unitCost ?? 0), costTotal: lineCost, costSnapshot: true })
+      .where(eq(schema.salesOrderItems.id, it.id));
   }
   // DPP + PPn disalin dari SO (data lama sebelum Tahap 2: dpp = total, ppn = 0).
   const dpp = so.dpp > 0 ? so.dpp : so.total;
@@ -1090,8 +1120,12 @@ export async function confirmDelivery(doId: string): Promise<{ ok: boolean; mess
       { accountCode: "1201", debit: invoiceTotal },
       { accountCode: "4101", kredit: dpp },
       ...(ppn > 0 ? [{ accountCode: "2102", kredit: ppn }] : []),
-      { accountCode: "5101", debit: hpp },
-      { accountCode: "1302", kredit: hpp },
+      ...(hpp > 0
+        ? [
+            { accountCode: "5101", debit: hpp },
+            { accountCode: "1302", kredit: hpp },
+          ]
+        : []),
     ],
   });
   if (!j.ok) return { ok: false, message: j.error ?? "Jurnal faktur gagal dibuat." };

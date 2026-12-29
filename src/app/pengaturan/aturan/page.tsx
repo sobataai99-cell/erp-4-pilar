@@ -72,6 +72,16 @@ const SECTIONS: { title: string; items: string[] }[] = [
     ],
   },
   {
+    title: "Persediaan & HPP rata-rata tertimbang",
+    items: [
+      "Tiap produk punya satu harga rata-rata berjalan (semua gudang digabung), tampil di Master Produk & BOM dan Inventory & Gudang. Batch/gudang hanya mengatur urutan keluar FEFO (kadaluarsa terdekat dulu), bukan harga.",
+      "Barang masuk (pembelian, hasil produksi, retur penjualan, penyesuaian masuk) menghitung ulang rata-rata: (stok lama × rata-rata lama + nilai masuk) ÷ stok total. Contoh: beli 10 @Rp100 lalu 10 @Rp120, rata-rata menjadi Rp110.",
+      "Barang keluar (POS, pengiriman, pemakaian bahan produksi, QC reject/rework, penyesuaian keluar, sparepart) memakai rata-rata terbaru sebagai HPP; snapshot HPP per baris/mutasi tersimpan supaya retur/void membalik nilai asal persis, bukan rata-rata hari ini.",
+      "Retur/void pembelian keluar sebesar harga beli asal, lalu rata-rata sisa dihitung ulang dari nilai sisa ÷ qty sisa. Transfer antar gudang tidak mengubah nilai/rata-rata.",
+      "Hasil produksi masuk senilai total bahan terpakai pada harga rata-rata bahan; jurnal persediaan/HPP selalu seimbang debit = kredit dari nilai yang sama.",
+    ],
+  },
+  {
     title: "Tampilan dan flow otomatis compact",
     items: [
       "Filter dan pilihan dibuat compact; begitu terpilih langsung jalan tanpa menekan tombol Filter/Terapkan.",

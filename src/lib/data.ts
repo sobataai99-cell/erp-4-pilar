@@ -6,6 +6,7 @@ import { CATALOG_MODULES, CATALOG_ROLES, defaultLevel, type Level, type PillarId
 import { moduleMenuIndex } from "./menu";
 import { COA_SEED } from "./coa";
 import { ensureAwarenessSchema } from "./awareness";
+import { effectiveAvg } from "./average-cost";
 
 /**
  * Lapisan data ERP 4 Pilar.
@@ -49,9 +50,9 @@ export type RoleRow = { id: number; name: string; description: string; isStandar
 export type PermissionRow = { roleName: string; moduleName: string; level: Level };
 export type Customer = { id: string; name: string; contact: string; phone: string; contactHandle: string; email: string; address: string; source: string; referredByCustomerId: string | null; notes: string; createdAt?: string };
 export type Supplier = { id: string; name: string; contact: string; phone: string; email: string; address: string; leadTimeDays: number; notes: string };
-export type Product = { id: string; name: string; type: "barang_jadi" | "bahan" | "jasa"; unit: string; salePrice: number; costPrice: number; minStock: number; notes: string; incomeStreamId?: string | null };
+export type Product = { id: string; name: string; type: "barang_jadi" | "bahan" | "jasa"; unit: string; salePrice: number; costPrice: number; avgCostPrice?: number; inventoryValue?: number; minStock: number; notes: string; incomeStreamId?: string | null };
 export type BomRow = { productId: string; materialId: string; qty: number };
-export type StockRow = { productId: string; productName: string; type: string; unit: string; qty: number; minStock: number; costPrice: number; warehouse: string };
+export type StockRow = { productId: string; productName: string; type: string; unit: string; qty: number; minStock: number; costPrice: number; avgCostPrice: number; warehouse: string };
 export type StockMove = { productId: string; type: "masuk" | "keluar"; qty: number; refType: string; refId: string; note: string };
 export type Employee = { id: string; name: string; position: string; department: string; roleName: string; isSales: boolean; salesTeam?: string; joinDate: string; status: string; phone: string; email: string; salary: number; leaveBalance: number };
 export type Lead = { id: string; name: string; source: string; phone: string; contactHandle: string; email: string; address: string; notes: string; stage: string; value: number; campaignId: string; customerId: string; salesEmployeeId: string | null; salesNoSales: boolean; referredByCustomerId: string | null; createdAt: string; category: string; opportunitySource: string; opportunityType: string; activityId: string; activitySubType?: string; productId: string; verificationStatus: string; touchType: string; followUpDate: string; lostReason: string; touchCount?: number };
@@ -114,7 +115,8 @@ type SeedJson = typeof seed;
 const S = seed as SeedJson;
 
 function seedProducts(): Product[] {
-  return S.products.map((p) => ({ ...p, type: p.type as Product["type"] }));
+  // Mode seed: rata-rata awal = HPP master.
+  return S.products.map((p) => ({ ...p, avgCostPrice: p.costPrice, type: p.type as Product["type"] }));
 }
 function productName(id: string): string {
   return S.products.find((p) => p.id === id)?.name ?? id;
@@ -269,7 +271,13 @@ export async function loadProducts(): Promise<Product[]> {
   if (db) {
     try {
       const rows = await db.select().from(schema.products);
-      if (rows.length > 0) return rows.map((r) => ({ ...r, type: r.type as Product["type"] }));
+      if (rows.length > 0)
+        return rows.map((r) => ({
+          ...r,
+          avgCostPrice: effectiveAvg(r),
+          inventoryValue: r.inventoryValue ?? 0,
+          type: r.type as Product["type"],
+        }));
     } catch { /* seed */ }
   }
   return seedProducts();
@@ -294,13 +302,13 @@ export async function loadStock(): Promise<StockRow[]> {
       if (rows.length > 0)
         return rows.map((r) => {
           const p = byId.get(r.productId);
-          return { productId: r.productId, productName: p?.name ?? r.productId, type: p?.type ?? "", unit: p?.unit ?? "pcs", qty: r.qty, minStock: p?.minStock ?? 0, costPrice: p?.costPrice ?? 0, warehouse: r.warehouse };
+          return { productId: r.productId, productName: p?.name ?? r.productId, type: p?.type ?? "", unit: p?.unit ?? "pcs", qty: r.qty, minStock: p?.minStock ?? 0, costPrice: p?.costPrice ?? 0, avgCostPrice: p?.avgCostPrice ?? 0, warehouse: r.warehouse };
         });
     } catch { /* seed */ }
   }
   return S.stock.map((s) => {
     const p = byId.get(s.productId);
-    return { productId: s.productId, productName: p?.name ?? s.productId, type: p?.type ?? "", unit: p?.unit ?? "pcs", qty: s.qty, minStock: p?.minStock ?? 0, costPrice: p?.costPrice ?? 0, warehouse: s.warehouse };
+    return { productId: s.productId, productName: p?.name ?? s.productId, type: p?.type ?? "", unit: p?.unit ?? "pcs", qty: s.qty, minStock: p?.minStock ?? 0, costPrice: p?.costPrice ?? 0, avgCostPrice: p?.avgCostPrice ?? 0, warehouse: s.warehouse };
   });
 }
 

@@ -157,6 +157,9 @@ async function main() {
         unit: p.unit,
         salePrice: p.salePrice,
         costPrice: p.costPrice,
+        avgCostPrice: String(p.costPrice),
+        inventoryValue: 0,
+        avgCostInitialized: false,
         minStock: p.minStock,
         notes: p.notes,
       })

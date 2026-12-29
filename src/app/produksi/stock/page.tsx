@@ -131,7 +131,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
                 const batches = batchesByKey.get(`${s.productId}|${s.warehouse}`) ?? [];
                 return [
                   <tr key={`${s.productId}-${s.warehouse}`} className="border-b border-slate-100">
-                    <Td className="font-semibold text-slate-900">{s.productName}<br /><span className="font-normal text-xs text-slate-500">{s.unit}</span></Td>
+                    <Td className="font-semibold text-slate-900">{s.productName}<br /><span className="font-normal text-xs text-slate-500">{s.unit} · rata-rata Rp{Math.round(s.avgCostPrice).toLocaleString("id-ID")}/unit</span></Td>
                     <Td>{s.warehouse}</Td>
                     <Td className="font-mono font-semibold">{s.qty}</Td>
                     <Td className="font-mono text-slate-500">{s.minStock}</Td>

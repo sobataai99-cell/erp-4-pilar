@@ -88,8 +88,10 @@ export async function nextDocId(
  * Ubah stok + catat kartu stok (stock_moves) dalam satu langkah.
  * Tahap 2: stok berbasis batch + FEFO — stok keluar mengambil batch yang
  * paling dekat kadaluarsanya; stok masuk menambah batch (baru atau yang
- * sama nomor & kadaluarsanya). Tanda tangan lama tetap jalan:
- * adjustStock(productId, delta, refType, refId, note).
+ * sama nomor & kadaluarsanya). Penilaian rata-rata tertimbang (2026-12-30):
+ * masuk menghitung ulang rata-rata, keluar memakai rata-rata terbaru;
+ * nilai snapshot mutasi dikembalikan agar jurnal memakai angka yang sama.
+ * Tanda tangan lama tetap jalan: adjustStock(productId, delta, refType, refId, note).
  */
 export async function adjustStock(
   productId: string,
@@ -97,8 +99,26 @@ export async function adjustStock(
   refType: string,
   refId: string,
   note: string,
-  opts?: { warehouse?: string; batchNo?: string; expiryDate?: string; costPrice?: number },
-): Promise<{ ok: boolean; error?: string }> {
+  opts?: {
+    warehouse?: string;
+    batchNo?: string;
+    expiryDate?: string;
+    /** Harga masuk per unit (pembelian) / snapshot keluar per unit. */
+    costPrice?: number;
+    /** Nilai masuk total (hasil produksi/retur) / snapshot keluar total. */
+    totalCost?: number;
+    /** Keluar: "rata-rata" (bawaan, HPP) atau "snapshot" (retur pembelian). */
+    valuation?: "rata-rata" | "snapshot";
+  },
+): Promise<{
+  ok: boolean;
+  error?: string;
+  unitCost?: number;
+  totalCost?: number;
+  avgCostPrice?: number;
+  inventoryValue?: number;
+  difference?: number;
+}> {
   if (!db) return { ok: false, error: "Database belum terhubung" };
   const { receiveStock, issueStockFEFO } = await import("./inventory");
   const warehouse = opts?.warehouse ?? "Gudang Utama";
@@ -110,15 +130,30 @@ export async function adjustStock(
       batchNo: opts?.batchNo,
       expiryDate: opts?.expiryDate,
       costPrice: opts?.costPrice,
+      totalCost: opts?.totalCost,
       refType,
       refId,
       note,
     });
-    return r.ok ? { ok: true } : { ok: false, error: r.error };
+    return r.ok
+      ? { ok: true, unitCost: r.unitCost, totalCost: r.totalCost, avgCostPrice: r.avgCostPrice, inventoryValue: r.inventoryValue }
+      : { ok: false, error: r.error };
   }
   if (delta < 0) {
-    const r = await issueStockFEFO({ productId, qty: -delta, warehouse, refType, refId, note });
-    return r.ok ? { ok: true } : { ok: false, error: r.error };
+    const r = await issueStockFEFO({
+      productId,
+      qty: -delta,
+      warehouse,
+      valuation: opts?.valuation,
+      totalCost: opts?.totalCost,
+      unitCost: opts?.costPrice,
+      refType,
+      refId,
+      note,
+    });
+    return r.ok
+      ? { ok: true, unitCost: r.unitCost, totalCost: r.totalCost, avgCostPrice: r.avgCostPrice, inventoryValue: r.inventoryValue, difference: r.difference }
+      : { ok: false, error: r.error };
   }
-  return { ok: true };
+  return { ok: true, unitCost: 0, totalCost: 0 };
 }

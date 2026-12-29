@@ -24,6 +24,7 @@ import { currentActor } from "@/lib/auth";
 import { todayStr, RETAIL_CUSTOMER_ID } from "@/lib/data";
 import { lockedPeriodError } from "@/lib/periods";
 import { parseSalesSelection, loadSalesOptions, currentLoginSalesSelection, salesAssignmentLabel, type SalesOption } from "@/lib/sales";
+import { avgToDb, effectiveAvg } from "@/lib/average-cost";
 
 // ── Server Actions POS (Tahap 2, Paket 2 + Paket 4) ─────────────────────
 // Kasir toko: buka/tutup shift, jual (member + voucher + poin + PPn),
@@ -278,7 +279,8 @@ async function computeSale(input: PosSaleInput): Promise<ComputedSale | { error:
       productName: p.name,
       qty: it.qty,
       unitPrice: price.unitPrice,
-      costPrice: p.costPrice,
+      // HPP kasir memakai harga rata-rata berjalan, bukan master tetap.
+      costPrice: effectiveAvg(p),
       taxClass: p.taxClass as ComputedSale["lines"][number]["taxClass"],
       source: price.source,
       subtotal: price.unitPrice * it.qty,
@@ -399,7 +401,9 @@ export async function createPosSale(input: PosSaleInput): Promise<PosSaleResult>
     pointsValue = await redeemPoints(c.member.id, c.pointsUsed, "POS", posId, `Tukar poin di kasir (${posId})`);
   }
 
-  // 7) Kurangi stok (FEFO).
+  // 7) Kurangi stok (FEFO) memakai harga rata-rata terbaru; snapshot HPP
+  // per baris ditangkap dari mutasinya agar jurnal + retur/void persis.
+  const lineCosts: { unitCost: number; totalCost: number }[] = [];
   for (const l of c.lines) {
     const r = await issueStockFEFO({ productId: l.productId, qty: l.qty, refType: "POS", refId: posId, note: `Penjualan kasir ${posId}` });
     if (!r.ok) {
@@ -408,10 +412,11 @@ export async function createPosSale(input: PosSaleInput): Promise<PosSaleResult>
       }
       return { ok: false, error: r.error ?? "Stok gagal dikurangi" };
     }
+    lineCosts.push({ unitCost: r.unitCost ?? l.costPrice, totalCost: r.totalCost ?? 0 });
   }
 
   // 8) Jurnal otomatis (tunai → Kas, non-tunai → Bank; HPP + PPn Keluaran bila ada).
-  const hpp = c.lines.reduce((s, l) => s + l.qty * l.costPrice, 0);
+  const hpp = lineCosts.reduce((s, l) => s + l.totalCost, 0);
   const journalLines: { accountCode: string; debit?: number; kredit?: number }[] = [];
   if (c.total > 0) journalLines.push({ accountCode: cashCode, debit: c.total });
   if (c.dpp > 0) journalLines.push({ accountCode: "4101", kredit: c.dpp });
@@ -458,8 +463,11 @@ export async function createPosSale(input: PosSaleInput): Promise<PosSaleResult>
       ppn: c.ppn,
       channel: input.channel || "Offline/Toko",
     });
-    for (const l of c.lines) {
-      await db.insert(schema.salesOrderItems).values({ salesOrderId: soId, productId: l.productId, qty: l.qty, price: l.unitPrice, subtotal: l.subtotal });
+    for (const [i, l] of c.lines.entries()) {
+      await db.insert(schema.salesOrderItems).values({
+        salesOrderId: soId, productId: l.productId, qty: l.qty, price: l.unitPrice, subtotal: l.subtotal,
+        costPrice: avgToDb(lineCosts[i].unitCost), costTotal: lineCosts[i].totalCost, costSnapshot: true,
+      });
     }
     await db.insert(schema.receivables).values({
       id: invId,
@@ -502,8 +510,11 @@ export async function createPosSale(input: PosSaleInput): Promise<PosSaleResult>
     salesNoSales: sales.assignment.salesNoSales,
     channel: input.channel || "Offline/Toko",
   });
-  for (const l of c.lines) {
-    await db.insert(schema.posSaleItems).values({ posSaleId: posId, productId: l.productId, qty: l.qty, price: l.unitPrice, subtotal: l.subtotal });
+  for (const [i, l] of c.lines.entries()) {
+    await db.insert(schema.posSaleItems).values({
+      posSaleId: posId, productId: l.productId, qty: l.qty, price: l.unitPrice, subtotal: l.subtotal,
+      costPrice: avgToDb(lineCosts[i].unitCost), costTotal: lineCosts[i].totalCost, costSnapshot: true,
+    });
   }
 
   // 11) Voucher terpakai.
@@ -539,7 +550,7 @@ export async function createPosSale(input: PosSaleInput): Promise<PosSaleResult>
 
   // 15) Jual di bawah HPP: tidak diblokir, hanya dicatat untuk review.
   if (c.belowHpp.length > 0) {
-    const detail = c.belowHpp.map((b) => `${b.productName}: jual ${b.unitPrice.toLocaleString("id-ID")} < HPP ${b.costPrice.toLocaleString("id-ID")}`).join("; ");
+    const detail = c.belowHpp.map((b) => `${b.productName}: jual ${b.unitPrice.toLocaleString("id-ID")} < HPP rata-rata ${b.costPrice.toLocaleString("id-ID", { maximumFractionDigits: 2 })}`).join("; ");
     await requestApproval({
       type: "jual_dibawah_hpp",
       refType: "POS",

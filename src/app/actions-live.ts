@@ -501,9 +501,11 @@ export async function createAssetMaintenance(formData: FormData): Promise<{ ok: 
   if (partProductId && partQty > 0) {
     const [part] = await db.select().from(schema.products).where(eq(schema.products.id, partProductId));
     if (!part) return { ok: false, message: "Sparepart tidak ditemukan." };
-    partCost = part.costPrice * partQty;
+    // Sparepart keluar memakai harga rata-rata terbaru; jurnal kredit
+    // Persediaan memakai nilai snapshot mutasi yang sama.
     const issued = await adjustStock(partProductId, -partQty, "maintenance", asset.code || String(assetId), `Sparepart perawatan ${asset.name}`);
     if (!issued.ok) return { ok: false, message: issued.error ?? "Stok sparepart tidak cukup." };
+    partCost = issued.totalCost ?? 0;
   }
   const serviceCost = Math.max(0, num(formData.get("cost")));
   const totalCost = serviceCost + partCost;

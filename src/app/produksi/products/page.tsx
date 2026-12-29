@@ -51,7 +51,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
           <table className="w-full min-w-[760px] border-collapse">
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50/60">
-                <Th>Kode</Th><Th>Nama</Th><Th>Jenis</Th><Th>Harga jual</Th><Th>HPP</Th><Th>Barcode</Th><Th>Klasifikasi pajak</Th><Th>Serialized</Th><Th>Resep (BOM)</Th>
+                <Th>Kode</Th><Th>Nama</Th><Th>Jenis</Th><Th>Harga jual</Th><Th>HPP rata-rata</Th><Th>Barcode</Th><Th>Klasifikasi pajak</Th><Th>Serialized</Th><Th>Resep (BOM)</Th>
               </tr>
             </thead>
             <tbody>
@@ -61,7 +61,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                   <Td className="font-semibold text-slate-900">{p.name}<br /><span className="font-normal text-xs text-slate-500">{p.unit}</span></Td>
                   <Td>{p.type === "barang_jadi" ? "Barang jadi" : p.type === "bahan" ? "Bahan baku" : "Jasa"}</Td>
                   <Td><Money value={p.salePrice} /></Td>
-                  <Td><Money value={p.costPrice} /></Td>
+                  <Td><Money value={Math.round(p.avgCostPrice ?? p.costPrice)} /><br /><span className="text-xs text-slate-500">master Rp{p.costPrice.toLocaleString("id-ID")}</span></Td>
                   <Td className="font-mono text-xs">{p.barcode || "—"}</Td>
                   <Td>{TAX_LABEL[p.taxClass] ?? "Kena PPn"}</Td>
                   <Td>{p.isSerialized ? <Badge tone="sky">Ya — bernomor seri</Badge> : <span className="text-slate-400">Tidak</span>}</Td>
@@ -129,7 +129,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                 {streams.filter((x) => x.active && x.kind !== "residual").map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
               </select>
             </Field>
-            <Field label="HPP / harga pokok (Rp)"><input name="costPrice" type="number" min="0" className={inputCls} placeholder="0" /></Field>
+            <Field label="HPP awal / master (Rp)" hint="Rata-rata berjalan dihitung otomatis dari pembelian/produksi."><input name="costPrice" type="number" min="0" className={inputCls} placeholder="0" /></Field>
             <div className="sm:col-span-2 lg:col-span-3"><SubmitButton label="Simpan produk" /></div>
           </form>
         </Card>

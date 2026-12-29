@@ -4,6 +4,7 @@ import {
   index,
   integer,
   jsonb,
+  numeric,
   pgTable,
   serial,
   text,
@@ -145,7 +146,16 @@ export const products = pgTable("products", {
   type: text("type", { enum: ["barang_jadi", "bahan", "jasa"] }).notNull(),
   unit: text("unit").notNull().default("pcs"),
   salePrice: integer("sale_price").notNull().default(0), // rupiah
-  costPrice: integer("cost_price").notNull().default(0), // rupiah (HPP standar / harga beli)
+  costPrice: integer("cost_price").notNull().default(0), // rupiah (HPP master/awal; acuan saldo awal & harga beli bawaan)
+  /** Harga rata-rata tertimbang berjalan per unit (standar 2026-12-30).
+   *  Dihitung ulang tiap pemasukan; HPP keluar memakai angka ini. */
+  avgCostPrice: numeric("avg_cost_price", { precision: 18, scale: 4 }).notNull().default("0"),
+  /** Nilai persediaan total produk ini (semua gudang), integer rupiah.
+   *  Angka otoritas: avg_cost_price = inventory_value ÷ qty total. */
+  inventoryValue: integer("inventory_value").notNull().default(0),
+  /** Saldo awal rata-rata sudah ditetapkan (migrasi 0018 / gerakan pertama).
+   *  Membedakan rata-rata sah Rp0 dari yang belum diinisialisasi. */
+  avgCostInitialized: boolean("avg_cost_initialized").notNull().default(false),
   minStock: integer("min_stock").notNull().default(0),
   notes: text("notes").notNull().default(""),
   /** Kode barcode untuk pencarian cepat di kasir (POS). */
@@ -210,6 +220,11 @@ export const stockMoves = pgTable("stock_moves", {
   batchId: integer("batch_id"),
   /** Gudang tempat mutasi terjadi. */
   warehouse: text("warehouse").notNull().default("Gudang Utama"),
+  /** Snapshot harga pokok per unit mutasi ini (rata-rata saat keluar /
+   *  harga masuk saat masuk). Dasar pembalikan persis nilai asal. */
+  unitCost: numeric("unit_cost", { precision: 18, scale: 4 }).notNull().default("0"),
+  /** Snapshot nilai pokok total mutasi ini (integer rupiah). */
+  totalCost: integer("total_cost").notNull().default(0),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -412,6 +427,13 @@ export const salesOrderItems = pgTable("sales_order_items", {
   qty: integer("qty").notNull(),
   price: integer("price").notNull(),
   subtotal: integer("subtotal").notNull(),
+  /** Snapshot HPP per unit saat barang benar-benar keluar (DO/POS),
+   *  memakai harga rata-rata saat itu. Retur/void membalik angka ini. */
+  costPrice: numeric("cost_price", { precision: 18, scale: 4 }).notNull().default("0"),
+  /** Snapshot HPP total baris ini (integer rupiah). */
+  costTotal: integer("cost_total").notNull().default(0),
+  /** Snapshot HPP sudah ditetapkan (membedakan HPP sah Rp0 dari belum kirim). */
+  costSnapshot: boolean("cost_snapshot").notNull().default(false),
 });
 
 // ── Produksi ────────────────────────────────────────────────────────────
@@ -1119,6 +1141,12 @@ export const posSaleItems = pgTable("pos_sale_items", {
   qty: integer("qty").notNull(),
   price: integer("price").notNull(),
   subtotal: integer("subtotal").notNull(),
+  /** Snapshot HPP per unit saat penjualan (harga rata-rata saat itu). */
+  costPrice: numeric("cost_price", { precision: 18, scale: 4 }).notNull().default("0"),
+  /** Snapshot HPP total baris ini (integer rupiah). */
+  costTotal: integer("cost_total").notNull().default(0),
+  /** Snapshot HPP sudah ditetapkan (membedakan HPP sah Rp0 dari data lama). */
+  costSnapshot: boolean("cost_snapshot").notNull().default(false),
 });
 
 // ── Tahap 2: Retur ──────────────────────────────────────────────────────

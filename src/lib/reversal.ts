@@ -3,6 +3,17 @@ import { db as realDb } from "@/db";
 import * as schema from "@/db/schema";
 import { calcTier, pointsFor, type MemberTier } from "./pricing";
 import { dateInJakarta } from "./data";
+import {
+  applyStockIn,
+  applyStockOutAverage,
+  applyStockOutSnapshot,
+  avgToDb,
+  cumulativeSnapshotCost,
+  effectiveAvg,
+  parseAvg,
+  stateFromProduct,
+  type AvgState,
+} from "./average-cost";
 
 /**
  * Mesin Pembalikan Transaksi (Standar Amir, 2026-12-29).
@@ -24,6 +35,13 @@ import { dateInJakarta } from "./data";
  *
  * Snapshot: harga/HPP/tarif memakai nilai transaksi asal (item dokumen,
  * batch stok asal, baris payroll), bukan master hari ini.
+ *
+ * Persediaan rata-rata tertimbang (2026-12-30): stok masuk kembali
+ * (void/retur penjualan) dinilai snapshot HPP asal lalu rata-rata
+ * dihitung ulang; stok keluar ke supplier (retur/void pembelian) dinilai
+ * harga beli asal lalu rata-rata sisa = nilai sisa ÷ qty sisa. Nilai
+ * persediaan + rata-rata produk ikut diperbarui dalam batch atomik yang
+ * sama dengan jurnal pembaliknya.
  */
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -83,7 +101,7 @@ async function loadSnap(db: Db) {
     members, pointLedger, vouchers, voucherUses, taxInvoices, taxInputs,
     payrollRuns, payrollLines, leads, deliveries, workOrders,
     marketingActivities, marketingActivityChannels, journalEntries, reversals,
-    companySettings, periodClosings, serialNumbers,
+    companySettings, periodClosings, serialNumbers, stockMoves,
   ] = await Promise.all([
     db.select().from(schema.products), db.select().from(schema.batches),
     db.select().from(schema.stockItems), db.select().from(schema.chartOfAccounts),
@@ -103,6 +121,7 @@ async function loadSnap(db: Db) {
     db.select().from(schema.marketingActivityChannels), db.select().from(schema.journalEntries),
     db.select().from(schema.reversals), db.select().from(schema.companySettings),
     db.select().from(schema.periodClosings), db.select().from(schema.serialNumbers),
+    db.select().from(schema.stockMoves),
   ]);
   return {
     products, batches, stockItems, coa, cashAccounts, cashTransactions,
@@ -111,7 +130,7 @@ async function loadSnap(db: Db) {
     members, pointLedger, vouchers, voucherUses, taxInvoices, taxInputs,
     payrollRuns, payrollLines, leads, deliveries, workOrders,
     marketingActivities, marketingActivityChannels, journalEntries, reversals,
-    companySettings, periodClosings, serialNumbers,
+    companySettings, periodClosings, serialNumbers, stockMoves,
   };
 }
 
@@ -127,7 +146,9 @@ class Plan {
   journalId = "";
   private jeCount = 0;
   private batchDelta = new Map<number, number>(); // batchId -> delta qty
-  private newBatches = new Map<string, { productId: string; warehouse: string; batchNo: string; qty: number; costPrice: number }>();
+  private batchInValue = new Map<number, { qty: number; value: number }>(); // batch lama -> nilai masuk (harga batch gabungan)
+  private newBatches = new Map<string, { productId: string; warehouse: string; batchNo: string; qty: number; costPrice: number; totalCost: number }>();
+  private avgStates = new Map<string, AvgState>(); // productId -> keadaan rata-rata sesudah rencana
   private stockFinal = new Map<string, number>(); // product|warehouse -> qty akhir
   private cashDelta = new Map<number, number>();
   private memberPatch = new Map<string, { totalSpent?: number; pointsBalance?: number }>();
@@ -180,9 +201,31 @@ class Plan {
     return k;
   }
 
-  /** Stok masuk kembali (batch dokumen pembalik/retur). */
-  stockIn(productId: string, qty: number, costPrice: number, refType: string, refId: string, note: string, warehouse = "Gudang Utama") {
-    if (qty <= 0) return;
+  /** Keadaan rata-rata produk (diinisialisasi sekali dari snapshot data). */
+  private avgState(productId: string): AvgState {
+    let state = this.avgStates.get(productId);
+    if (!state) {
+      const product = this.s.products.find((p: { id: string }) => p.id === productId);
+      const batches = this.s.batches.filter((b: { productId: string; qty: number }) => b.productId === productId && b.qty > 0);
+      const stockQty = this.s.stockItems
+        .filter((i: { productId: string }) => i.productId === productId)
+        .reduce((a: number, i: { qty: number }) => a + i.qty, 0);
+      state = stateFromProduct(product, batches, stockQty);
+      this.avgStates.set(productId, state);
+    }
+    return state;
+  }
+
+  /**
+   * Stok masuk kembali (batch dokumen pembalik/retur) senilai snapshot
+   * asal; rata-rata produk dihitung ulang dari nilai masuk itu.
+   */
+  stockIn(productId: string, qty: number, costPrice: number, refType: string, refId: string, note: string, warehouse = "Gudang Utama", opts?: { totalCost?: number }) {
+    if (qty <= 0) return { unitCost: costPrice, totalCost: 0, avgCostPrice: this.avgState(productId).avg };
+    const totalCost = opts?.totalCost !== undefined ? Math.round(opts.totalCost) : Math.round(costPrice * qty);
+    const unitCost = totalCost / qty;
+    const applied = applyStockIn(this.avgState(productId), qty, totalCost);
+    this.avgStates.set(productId, applied.state);
     const k = this.initStock(productId, warehouse);
     this.stockFinal.set(k, (this.stockFinal.get(k) ?? 0) + qty);
     const batchNo = refId;
@@ -190,14 +233,19 @@ class Plan {
       b.productId === productId && b.warehouse === warehouse && b.batchNo === batchNo && b.expiryDate === "");
     if (existing) {
       this.batchDelta.set(existing.id, (this.batchDelta.get(existing.id) ?? 0) + qty);
+      const cur = this.batchInValue.get(existing.id) ?? { qty: 0, value: 0 };
+      cur.qty += qty;
+      cur.value += totalCost;
+      this.batchInValue.set(existing.id, cur);
     } else {
       const key = `${productId}|${warehouse}|${batchNo}`;
       const cur = this.newBatches.get(key);
-      if (cur) cur.qty += qty;
-      else this.newBatches.set(key, { productId, warehouse, batchNo, qty, costPrice });
+      if (cur) { cur.qty += qty; cur.totalCost += totalCost; }
+      else this.newBatches.set(key, { productId, warehouse, batchNo, qty, costPrice: Math.round(unitCost), totalCost });
     }
     this.add(this.db.insert(schema.stockMoves).values({
       companyId: 1, productId, type: "masuk", qty, refType, refId, note, batchId: existing?.id ?? null, warehouse,
+      unitCost: avgToDb(unitCost), totalCost,
     }));
     // Nomor seri yang terjual lewat dokumen asal kembali tersedia.
     const prod = this.s.products.find((p: { id: string }) => p.id === productId);
@@ -209,11 +257,28 @@ class Plan {
         this.add(this.db.update(schema.serialNumbers).set({ status: "tersedia", refType, refId }).where(eq(schema.serialNumbers.id, sn.id)));
       }
     }
+    return { unitCost, totalCost, avgCostPrice: applied.state.avg };
   }
 
-  /** Stok keluar FEFO; gagal (throw) bila tidak cukup — sebelum ada tulisan. */
-  stockOut(productId: string, qty: number, refType: string, refId: string, note: string, warehouse = "Gudang Utama"): number {
-    if (qty <= 0) return 0;
+  /**
+   * Stok keluar FEFO; gagal (throw) bila tidak cukup — sebelum ada tulisan.
+   * Penilaian "snapshot" (retur/void pembelian): keluar sebesar harga beli
+   * asal, rata-rata sisa = nilai sisa ÷ qty sisa; selisih di atas nilai
+   * persediaan tercatat dikembalikan sebagai difference (dijurnal
+   * pendapatan lain-lain, rata-rata tidak negatif). "rata-rata": HPP
+   * memakai rata-rata terbaru.
+   */
+  stockOut(
+    productId: string,
+    qty: number,
+    refType: string,
+    refId: string,
+    note: string,
+    warehouse = "Gudang Utama",
+    opts?: { valuation?: "rata-rata" | "snapshot"; totalCost?: number },
+  ): { unitCost: number; totalCost: number; snapshotTotal: number; difference: number; avgCostPrice: number } {
+    const state = this.avgState(productId);
+    if (qty <= 0) return { unitCost: state.avg, totalCost: 0, snapshotTotal: 0, difference: 0, avgCostPrice: state.avg };
     const k = this.initStock(productId, warehouse);
     const batches = this.s.batches
       .filter((b: { productId: string; warehouse: string }) => b.productId === productId && b.warehouse === warehouse)
@@ -227,21 +292,42 @@ class Plan {
     if (available < qty) {
       throw new Error(`Stok ${productId} di ${warehouse} tidak cukup untuk dibalik (tersedia ${available}, perlu ${qty}) — barang mungkin sudah terpakai/terjual, selesaikan lewat koreksi pemakaian`);
     }
+    let totalCost: number;
+    let snapshotTotal: number;
+    let difference = 0;
+    let unitCost: number;
+    if (opts?.valuation === "snapshot") {
+      snapshotTotal = Math.round(opts.totalCost ?? state.avg * qty);
+      const r = applyStockOutSnapshot(state, qty, snapshotTotal);
+      this.avgStates.set(productId, r.state);
+      totalCost = r.totalCost;
+      difference = r.difference;
+      unitCost = r.unitCost;
+    } else {
+      const r = applyStockOutAverage(state, qty);
+      this.avgStates.set(productId, r.state);
+      totalCost = r.totalCost;
+      snapshotTotal = r.totalCost;
+      unitCost = r.unitCost;
+    }
     let remaining = qty;
-    let cost = 0;
+    let allocated = 0;
     for (const b of batches) {
       if (remaining <= 0) break;
       const take = Math.min(b.qty, remaining);
       this.batchDelta.set(b.id, (this.batchDelta.get(b.id) ?? 0) - take);
-      cost += take * (b.costPrice ?? 0);
+      const upTo = Math.round((totalCost * (qty - remaining + take)) / qty);
+      const takeCost = upTo - allocated;
+      allocated = upTo;
       this.add(this.db.insert(schema.stockMoves).values({
         companyId: 1, productId, type: "keluar", qty: take, refType, refId,
         note: `${note} (batch ${b.batchNo})`, batchId: b.id, warehouse,
+        unitCost: avgToDb(take > 0 ? takeCost / take : unitCost), totalCost: takeCost,
       }));
       remaining -= take;
     }
     this.stockFinal.set(k, (this.stockFinal.get(k) ?? 0) - qty);
-    return cost;
+    return { unitCost, totalCost, snapshotTotal, difference, avgCostPrice: this.avgStates.get(productId)?.avg ?? state.avg };
   }
 
   /** Kas/bank akun asal bergerak + arus kas tercatat. delta + = masuk. */
@@ -284,17 +370,32 @@ class Plan {
     if (dTotalSpent !== 0) this.note(`Total belanja member ${dTotalSpent > 0 ? "bertambah" : "berkurang"} ${rp(Math.abs(dTotalSpent))}, tier dihitung ulang`);
   }
 
-  /** Tutup rencana: batch stok, saldo kas, member — jadi query terakhir. */
+  /** Tutup rencana: batch stok, rata-rata produk, saldo kas, member — jadi query terakhir. */
   finalize() {
     for (const [batchId, delta] of this.batchDelta) {
       const b = this.s.batches.find((x: { id: number }) => x.id === batchId);
-      if (b) this.add(this.db.update(schema.batches).set({ qty: b.qty + delta }).where(eq(schema.batches.id, batchId)));
+      if (!b) continue;
+      const inValue = this.batchInValue.get(batchId);
+      const patch: { qty: number; costPrice?: number } = { qty: b.qty + delta };
+      if (inValue && b.qty + inValue.qty > 0) {
+        const oldUnit = b.costPrice > 0 ? b.costPrice : inValue.value / Math.max(1, inValue.qty);
+        patch.costPrice = Math.round((b.qty * oldUnit + inValue.value) / (b.qty + inValue.qty));
+      }
+      this.add(this.db.update(schema.batches).set(patch).where(eq(schema.batches.id, batchId)));
     }
     for (const nb of this.newBatches.values()) {
       this.add(this.db.insert(schema.batches).values({
         companyId: 1, productId: nb.productId, warehouse: nb.warehouse,
-        batchNo: nb.batchNo, expiryDate: "", qty: nb.qty, costPrice: nb.costPrice,
+        batchNo: nb.batchNo, expiryDate: "", qty: nb.qty,
+        costPrice: nb.qty > 0 ? Math.round(nb.totalCost / nb.qty) : nb.costPrice,
       }));
+    }
+    for (const [productId, state] of this.avgStates) {
+      this.add(this.db.update(schema.products).set({
+        avgCostPrice: avgToDb(state.avg),
+        inventoryValue: Math.round(state.value),
+        avgCostInitialized: true,
+      }).where(eq(schema.products.id, productId)));
     }
     for (const [k, qty] of this.stockFinal) {
       const [productId, warehouse] = k.split("|");
@@ -355,10 +456,52 @@ function returnedQtyPurchase(s: Snap, purchaseOrderId: string, excludeReturnId =
   return out;
 }
 
-/** HPP snapshot per produk dari batch asal yang keluar (fallback costPrice master). */
-function costSnapshot(s: Snap, productId: string): number {
-  const prod = s.products.find((p: { id: string }) => p.id === productId);
-  return prod?.costPrice ?? 0;
+type OriginItem = {
+  productId: string;
+  qty: number;
+  price: number;
+  costPrice?: number | string;
+  costTotal?: number;
+  costSnapshot?: boolean;
+};
+
+/**
+ * Snapshot HPP total satu baris dokumen asal penjualan.
+ * Urutan: snapshot baris (cost_total saat barang keluar, termasuk isian
+ * migrasi 0018 untuk transaksi lama) → snapshot mutasi stok asal
+ * (stock_moves POS/DO) → rata-rata berjalan/master (data sangat lama
+ * tanpa snapshot; angka terbaik yang tersedia, dicatat di laporan).
+ */
+function originCostTotal(
+  s: Snap,
+  item: OriginItem,
+  originRef?: { refTypes: string[]; refId: string },
+): number {
+  if (item.costSnapshot) return Math.round(item.costTotal ?? parseAvg(item.costPrice) * item.qty);
+  if (originRef?.refId) {
+    const moves = s.stockMoves.filter((m: { productId: string; type: string; refType: string; refId: string; totalCost?: number }) =>
+      m.productId === item.productId && m.type === "keluar" &&
+      originRef.refTypes.includes(m.refType) && m.refId === originRef.refId && (m.totalCost ?? 0) > 0);
+    const moveQty = moves.reduce((a: number, m: { qty: number }) => a + m.qty, 0);
+    const moveTotal = moves.reduce((a: number, m: { totalCost?: number }) => a + (m.totalCost ?? 0), 0);
+    if (moveQty > 0 && moveTotal > 0) return Math.round((moveTotal * item.qty) / moveQty);
+  }
+  const prod = s.products.find((p: { id: string }) => p.id === item.productId);
+  return Math.round(effectiveAvg(prod) * item.qty);
+}
+
+/** Qty retur penjualan selesai yang kondisinya baik, per produk. */
+function returnedGoodQtySales(s: Snap, match: { salesOrderId?: string; posSaleId?: string }, excludeReturnId = ""): Map<string, number> {
+  const ids = new Set(s.salesReturns
+    .filter((r: { id: string; status: string; salesOrderId: string; posSaleId: string }) =>
+      r.id !== excludeReturnId && r.status === "selesai" &&
+      ((match.posSaleId && r.posSaleId === match.posSaleId) || (match.salesOrderId && r.salesOrderId === match.salesOrderId && !r.posSaleId)))
+    .map((r: { id: string }) => r.id));
+  const out = new Map<string, number>();
+  for (const it of s.salesReturnItems) {
+    if (ids.has(it.returnId) && it.condition === "baik") out.set(it.productId, (out.get(it.productId) ?? 0) + it.qty);
+  }
+  return out;
 }
 
 /** Akun kas asal pembayaran faktur (transaksi kas terakhir belum dibalik). */
@@ -380,17 +523,25 @@ function planSalesVoid(db: Db, s: Snap, plan: Plan, input: {
   invoice?: Snap["receivables"][number] | null;
   pos?: Snap["posSales"][number] | null;
   so?: Snap["salesOrders"][number] | null;
-  items: { productId: string; qty: number; price: number }[];
+  items: OriginItem[];
   dpp: number; ppn: number; total: number;
   label: string;
 }) {
   const { invoice, pos, so, items, dpp, ppn, total } = input;
-  // Stok + HPP kembali (snapshot costPrice produk saat transaksi; batch asal).
+  // Stok + HPP kembali sebesar snapshot HPP asal per baris (bukan
+  // rata-rata hari ini); rata-rata produk dihitung ulang dari nilai itu.
+  const delivery = so
+    ? s.deliveries.find((d: { salesOrderId: string; status: string }) => d.salesOrderId === so.id && d.status === "diterima")
+      ?? s.deliveries.find((d: { salesOrderId: string }) => d.salesOrderId === so.id)
+    : null;
+  const originRef = pos
+    ? { refTypes: ["POS"], refId: pos.id }
+    : delivery ? { refTypes: ["DO"], refId: delivery.id } : undefined;
   let hpp = 0;
   for (const it of items) {
-    const cost = costSnapshot(s, it.productId);
-    hpp += cost * it.qty;
-    plan.stockIn(it.productId, it.qty, cost, "pembalikan", plan.revId, `Void ${input.label} — stok kembali`);
+    const lineCost = originCostTotal(s, it, originRef);
+    hpp += lineCost;
+    plan.stockIn(it.productId, it.qty, it.qty > 0 ? lineCost / it.qty : 0, "pembalikan", plan.revId, `Void ${input.label} — stok kembali`, "Gudang Utama", { totalCost: lineCost });
   }
   if (items.length > 0) plan.note(`Stok kembali ${items.reduce((a, i) => a + i.qty, 0)} unit, HPP dibalik ${rp(hpp)}`);
 
@@ -604,11 +755,19 @@ export async function buildReversalPlan(req: ReversalRequest, db: Db = realDb): 
         const dpp = po ? po.total : ap.amount;
         const ppn = Math.max(0, ap.amount - dpp);
         amount = ap.amount;
-        // Barang keluar kembali ke supplier (gagal bila sudah terpakai).
+        // Barang keluar kembali ke supplier sebesar harga beli asal
+        // (snapshot PO); rata-rata sisa = nilai sisa ÷ qty sisa.
+        let persediaanKeluar = 0;
+        let selisihPersediaan = 0;
         for (const it of items) {
-          plan.stockOut(it.productId, it.qty, "pembalikan", revId, `Void ${isPo ? `PO ${po!.id}` : `faktur beli ${ap.id}`} — barang kembali ke supplier`);
+          const out = plan.stockOut(it.productId, it.qty, "pembalikan", revId, `Void ${isPo ? `PO ${po!.id}` : `faktur beli ${ap.id}`} — barang kembali ke supplier`, "Gudang Utama", {
+            valuation: "snapshot",
+            totalCost: it.price * it.qty,
+          });
+          persediaanKeluar += out.totalCost;
+          selisihPersediaan += out.difference;
         }
-        if (items.length > 0) plan.note(`Stok keluar kembali ke supplier ${items.reduce((a: number, i: { qty: number }) => a + i.qty, 0)} unit, persediaan berkurang ${rp(dpp)}`);
+        if (items.length > 0) plan.note(`Stok keluar kembali ke supplier ${items.reduce((a: number, i: { qty: number }) => a + i.qty, 0)} unit, persediaan berkurang ${rp(persediaanKeluar)}${selisihPersediaan > 0 ? `, selisih di atas nilai tercatat ${rp(selisihPersediaan)} ke pendapatan lain-lain` : ""}`);
         const paidPart = Math.min(ap.paid, ap.amount);
         const payablePart = ap.amount - paidPart;
         let cashAcc = paidPart > 0 ? originCashAccount(s, ["AP"], ap.id) ?? plan.cashAccountByName("Kas") : null;
@@ -616,7 +775,8 @@ export async function buildReversalPlan(req: ReversalRequest, db: Db = realDb): 
         plan.journal(`Pembalikan ${isPo ? `PO ${po!.id}` : `faktur pembelian ${ap.id}`} (${revId})`, [
           ...(payablePart > 0 ? [{ code: "2101", debit: payablePart }] : []),
           ...(paidPart > 0 ? [{ code: plan.cashCode(cashAcc?.id ?? null), debit: paidPart }] : []),
-          { code: "1301", kredit: dpp },
+          ...(persediaanKeluar > 0 ? [{ code: "1301", kredit: persediaanKeluar }] : []),
+          ...(selisihPersediaan > 0 ? [{ code: "4301", kredit: selisihPersediaan }] : []),
           ...(ppn > 0 ? [{ code: "1105", kredit: ppn }] : []),
         ]);
         plan.note(`Hutang supplier berkurang ${rp(payablePart)}${ppn > 0 ? `, PPN Masukan berkurang ${rp(ppn)}` : ""}`);
@@ -632,7 +792,7 @@ export async function buildReversalPlan(req: ReversalRequest, db: Db = realDb): 
           plan.add(db.update(schema.taxInputs).set({ dpp: 0, ppn: 0 }).where(eq(schema.taxInputs.id, t.id)));
           plan.note(`PPN Masukan PO ${po!.id} dinolkan (${rp(t.ppn)})`);
         }
-        Object.assign(payload, { snapshot: { amount: ap.amount, paid: ap.paid, dpp, ppn, poId: po?.id ?? "" } });
+        Object.assign(payload, { snapshot: { amount: ap.amount, paid: ap.paid, dpp, ppn, poId: po?.id ?? "", persediaanKeluar, selisihPersediaan } });
         break;
       }
       case "batal_bayar_piutang":
@@ -834,13 +994,36 @@ function planSalesReturn(db: Db, s: Snap, plan: Plan, returnId: string, payload:
   const dppPart = gross - ppnPart;
   if (gross <= 0) throw new Error("Nilai refund retur 0");
 
-  // Stok + HPP kembali hanya barang baik; rusak dibebankan (HPP tetap).
-  let hpp = 0;
+  // Stok + HPP kembali hanya barang baik, sebesar snapshot HPP asal
+  // (alokasi kumulatif agar retur berkali-kali persis total asal);
+  // rusak dibebankan (HPP tetap). Rata-rata dihitung ulang dari nilai
+  // snapshot yang masuk kembali.
+  const delivery = so
+    ? s.deliveries.find((d: { salesOrderId: string; status: string }) => d.salesOrderId === so.id && d.status === "diterima")
+      ?? s.deliveries.find((d: { salesOrderId: string }) => d.salesOrderId === so.id)
+    : null;
+  const originRef = pos
+    ? { refTypes: ["POS"], refId: pos.id }
+    : delivery ? { refTypes: ["DO"], refId: delivery.id } : undefined;
+  const alreadyGood = returnedGoodQtySales(s, { salesOrderId: so?.id, posSaleId: pos?.id }, returnId);
+  const goodByProduct = new Map<string, number>();
   for (const it of priced) {
     if (it.condition !== "baik") continue;
-    const cost = costSnapshot(s, it.productId);
-    hpp += cost * it.qty;
-    plan.stockIn(it.productId, it.qty, cost, "retur_jual", returnId, `Retur penjualan ${returnId}`);
+    goodByProduct.set(it.productId, (goodByProduct.get(it.productId) ?? 0) + it.qty);
+  }
+  let hpp = 0;
+  for (const [productId, goodQty] of goodByProduct) {
+    const originLines = originItems.filter((o: OriginItem) => o.productId === productId);
+    const originQty = originLines.reduce((a: number, o: OriginItem) => a + o.qty, 0);
+    const originTotalCost = originLines.reduce((a: number, o: OriginItem) => a + originCostTotal(s, o, originRef), 0);
+    const lineCost = cumulativeSnapshotCost({
+      originQty,
+      originTotalCost,
+      alreadyReturnedQty: alreadyGood.get(productId) ?? 0,
+      returnQty: goodQty,
+    });
+    hpp += lineCost;
+    plan.stockIn(productId, goodQty, goodQty > 0 ? lineCost / goodQty : 0, "retur_jual", returnId, `Retur penjualan ${returnId}`, "Gudang Utama", { totalCost: lineCost });
   }
   const rusakQty = priced.filter((i: { condition: string }) => i.condition !== "baik").reduce((a: number, i: { qty: number }) => a + i.qty, 0);
   plan.note(`Stok kembali ${priced.filter((i: { condition: string }) => i.condition === "baik").reduce((a: number, i: { qty: number }) => a + i.qty, 0)} unit baik, HPP dibalik ${rp(hpp)}${rusakQty > 0 ? `; ${rusakQty} unit rusak tidak kembali ke stok/HPP` : ""}`);
@@ -956,10 +1139,21 @@ function planPurchaseReturn(db: Db, s: Snap, plan: Plan, returnId: string, paylo
   const gross = dpp + ppn;
   if (gross <= 0) throw new Error("Nilai retur 0");
 
+  // Keluar sebesar harga beli asal (snapshot PO); rata-rata sisa
+  // dihitung ulang = nilai sisa ÷ qty sisa.
+  let persediaanKeluar = 0;
+  let selisihPersediaan = 0;
+  const avgSisa: string[] = [];
   for (const it of priced) {
-    plan.stockOut(it.productId, it.qty, "retur_beli", returnId, `Retur pembelian ${returnId} (${po.id})`);
+    const out = plan.stockOut(it.productId, it.qty, "retur_beli", returnId, `Retur pembelian ${returnId} (${po.id})`, "Gudang Utama", {
+      valuation: "snapshot",
+      totalCost: it.price * it.qty,
+    });
+    persediaanKeluar += out.totalCost;
+    selisihPersediaan += out.difference;
+    avgSisa.push(`${it.productId} rata-rata sisa ${rp(out.avgCostPrice)}/unit`);
   }
-  plan.note(`Stok keluar ke supplier ${priced.reduce((a: number, i: { qty: number }) => a + i.qty, 0)} unit, persediaan berkurang ${rp(dpp)}`);
+  plan.note(`Stok keluar ke supplier ${priced.reduce((a: number, i: { qty: number }) => a + i.qty, 0)} unit, persediaan berkurang ${rp(persediaanKeluar)}${selisihPersediaan > 0 ? `, selisih di atas nilai tercatat ${rp(selisihPersediaan)} ke pendapatan lain-lain` : ""}; ${avgSisa.join(", ")}`);
 
   const returnedBefore = returnedPurchase(s, po.id);
   const sisaHutang = ap ? Math.max(0, ap.amount - ap.paid - returnedBefore) : 0;
@@ -970,7 +1164,8 @@ function planPurchaseReturn(db: Db, s: Snap, plan: Plan, returnId: string, paylo
   plan.journal(`Retur pembelian ${returnId} (${plan.revId})`, [
     ...(payablePart > 0 ? [{ code: "2101", debit: payablePart }] : []),
     ...(cashPart > 0 ? [{ code: plan.cashCode(cashAcc?.id ?? null), debit: cashPart }] : []),
-    { code: "1301", kredit: dpp },
+    ...(persediaanKeluar > 0 ? [{ code: "1301", kredit: persediaanKeluar }] : []),
+    ...(selisihPersediaan > 0 ? [{ code: "4301", kredit: selisihPersediaan }] : []),
     ...(ppn > 0 ? [{ code: "1105", kredit: ppn }] : []),
   ]);
   plan.note(`Hutang berkurang ${rp(payablePart)}${ppn > 0 ? `, PPN Masukan berkurang ${rp(ppn)}` : ""} — jurnal sama persis dengan hutang yang berkurang`);
@@ -988,7 +1183,7 @@ function planPurchaseReturn(db: Db, s: Snap, plan: Plan, returnId: string, paylo
     plan.note(`PPN Masukan PO ${po.id} disesuaikan berkurang ${rp(ppn)}`);
   }
   plan.add(db.update(schema.purchaseReturns).set({ status: "selesai", total: gross }).where(eq(schema.purchaseReturns.id, returnId)));
-  Object.assign(payload, { snapshot: { gross, dpp, ppn, payablePart, cashPart, poId: po.id, apId: ap?.id ?? "" } });
+  Object.assign(payload, { snapshot: { gross, dpp, ppn, payablePart, cashPart, poId: po.id, apId: ap?.id ?? "", persediaanKeluar, selisihPersediaan } });
   return { refType: "retur_beli", amount: gross };
 }
 
