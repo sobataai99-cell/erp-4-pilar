@@ -44,6 +44,9 @@ export default async function SuppliersPage() {
               <Field label="Kontak"><input name="contact" className={inputCls} placeholder="Nama orang" /></Field>
               <Field label="Telepon"><input name="phone" className={inputCls} placeholder="08xxxxxxxxxx" /></Field>
               <Field label="Email"><input name="email" type="email" className={inputCls} placeholder="email@contoh.id" /></Field>
+              <Field label="Alamat"><input name="address" className={inputCls} placeholder="Alamat supplier" /></Field>
+              <Field label="Waktu kirim (hari)"><input name="leadTimeDays" type="number" min="0" className={inputCls} placeholder="0" /></Field>
+              <Field label="Catatan"><input name="notes" className={inputCls} placeholder="Catatan supplier" /></Field>
               <div className="sm:col-span-2"><SubmitButton label="Simpan supplier" /></div>
             </form>
           )}

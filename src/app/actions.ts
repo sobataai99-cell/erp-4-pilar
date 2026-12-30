@@ -383,6 +383,7 @@ export async function updateCustomer(formData: FormData): Promise<void> {
     address: str(formData.get("address")),
     source: str(formData.get("source")),
     referredByCustomerId: str(formData.get("referredByCustomerId")) || null,
+    notes: str(formData.get("notes")),
   });
   revalidatePath("/marketing/customers");
   const params = new URLSearchParams();
@@ -1569,14 +1570,29 @@ export async function createAccount(formData: FormData): Promise<void> {
   return;
 }
 
-/** Kas masuk/keluar manual: masuk → Dr Kas / Cr Pendapatan lain-lain; keluar → Dr Beban lain-lain / Cr Kas. */
+/**
+ * Kas masuk/keluar manual: masuk → Dr Rekening terpilih / Cr Pendapatan
+ * lain-lain; keluar → Dr Beban lain-lain / Cr Rekening terpilih.
+ * Rekening pilihan form (Kas/Bank) menentukan akun jurnalnya — dicari di
+ * COA berdasar nama rekening, cadangan 1101 (kas) / 1102 (bank) menurut
+ * jenis rekening. Audit isian mati 2026-12-31: sebelumnya jurnal selalu
+ * ke 1101 Kas walau yang dipilih Bank, saldo bank naik tapi buku besar
+ * Kas yang bergerak.
+ */
 export async function createCashTransaction(formData: FormData): Promise<void> {
   if (!db) return;
   const amount = num(formData.get("amount"));
   const type = str(formData.get("type")) as "masuk" | "keluar";
   if (amount <= 0) return;
-  const kasId = await cashAccountId(str(formData.get("accountName")) || "Kas");
+  const accountName = str(formData.get("accountName")) || "Kas";
+  const kasId = await cashAccountId(accountName);
   if (!kasId) return;
+  const cashRows = await db.select().from(schema.cashAccounts);
+  const cashRow = cashRows.find((a) => a.id === kasId);
+  const coaRows = await db.select().from(schema.chartOfAccounts);
+  const accountCode =
+    coaRows.find((a) => a.name.toLowerCase() === accountName.toLowerCase())?.code ??
+    (cashRow?.type === "bank" ? "1102" : "1101");
   const jeId = await nextJournalId();
   const j = await postJournal({
     id: jeId,
@@ -1587,12 +1603,12 @@ export async function createCashTransaction(formData: FormData): Promise<void> {
     lines:
       type === "masuk"
         ? [
-            { accountCode: "1101", debit: amount },
+            { accountCode, debit: amount },
             { accountCode: "4301", kredit: amount },
           ]
         : [
             { accountCode: "6701", debit: amount },
-            { accountCode: "1101", kredit: amount },
+            { accountCode, kredit: amount },
           ],
   });
   if (!j.ok) return;

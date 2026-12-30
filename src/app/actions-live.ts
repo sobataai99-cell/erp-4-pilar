@@ -16,6 +16,7 @@ import { nextDocId, nextJournalId, postJournal, adjustStock } from "@/lib/journa
 import { ACTIVITY_CATEGORIES, CAMPAIGN_TYPES, CHANNELS } from "@/lib/catalog";
 import { HANDBOOK_MODULES, packageKeys, withDependencies } from "@/lib/handbook";
 import { todayStr } from "@/lib/data";
+import { setSetting } from "@/lib/settings";
 
 function str(v: FormDataEntryValue | null): string { return typeof v === "string" ? v.trim() : ""; }
 function num(v: FormDataEntryValue | null): number { const n = Number(v); return Number.isFinite(n) ? Math.round(n) : 0; }
@@ -187,7 +188,10 @@ export async function updateCampaignChannel(formData: FormData): Promise<void> {
     activity: str(formData.get("activity")),
     budget: Math.max(0, num(formData.get("budget"))),
     targetLead: Math.max(0, num(formData.get("targetLead"))),
-    active: str(formData.get("active")) !== "0",
+    // Checkbox "Channel aktif" value="1": tidak tercentang = tidak terkirim
+    // sama sekali, jadi aktif hanya bila nilainya persis "1" (audit isian
+    // mati 2026-12-31: sebelumnya !== "0" membuat channel tidak bisa mati).
+    active: str(formData.get("active")) === "1",
   };
   const rows = await db.select().from(schema.campaignChannels);
   const existing = rows.find((r) => r.campaignId === campaignId && r.channel === channel);
@@ -626,6 +630,10 @@ export async function saveModulePackage(formData: FormData): Promise<void> {
     if (existing) await db.update(schema.moduleActivations).set({ active }).where(eq(schema.moduleActivations.id, existing.id));
     else await db.insert(schema.moduleActivations).values({ companyId: 1, moduleKey: m.key, active });
   }
+  // Pilihan paketnya sendiri ikut disimpan supaya radio di halaman
+  // Modul & Paket menampilkan paket terakhir yang dipilih, bukan selalu
+  // Custom (audit isian mati 2026-12-31).
+  await setSetting("module_package", pkg);
   await audit(`Paket modul diubah: ${pkg}`, `Modul aktif: ${[...keys].join(", ")}`, "Pengaturan", pkg);
   reval("/pengaturan/modul-paket", "/", "/marketing", "/sales");
 }

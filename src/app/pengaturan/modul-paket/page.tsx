@@ -5,6 +5,7 @@ import { hasDb } from "@/db";
 import { getSessionUser } from "@/lib/auth";
 import { HANDBOOK_MODULES, MODULE_PACKAGES } from "@/lib/handbook";
 import { saveModulePackage } from "@/app/actions-live";
+import { getSetting } from "@/lib/settings";
 import { Card, CardHeader, PageHeader, Stat, Field, inputCls, SubmitButton, NoDbNote } from "@/components/ui";
 
 export default async function ModulPaketPage() {
@@ -13,6 +14,7 @@ export default async function ModulPaketPage() {
   if (!user) redirect("/login");
   const canEdit = user.role === "Owner" || user.role === "Direktur";
   const activations = await loadModuleActivations();
+  const savedPackage = (await getSetting("module_package")) || "custom";
   const activeOf = (key: string) => activations.length === 0 || activations.find((a) => a.moduleKey === key)?.active !== false;
   return (
     <div>
@@ -31,7 +33,7 @@ export default async function ModulPaketPage() {
             {MODULE_PACKAGES.map((p) => (
               <label key={p.id} className="rounded-xl border border-slate-200 p-4">
                 <span className="flex items-center gap-2 font-bold text-slate-900">
-                  <input type="radio" name="package" value={p.id} defaultChecked={p.id === "custom"} className="h-4 w-4" /> {p.name}
+                  <input type="radio" name="package" value={p.id} defaultChecked={p.id === savedPackage} className="h-4 w-4" /> {p.name}
                 </span>
                 <span className="mt-1 block text-xs text-slate-500">{p.description}</span>
               </label>

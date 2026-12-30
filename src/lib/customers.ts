@@ -27,6 +27,7 @@ export type CustomerUpdate = {
   address: string;
   source: string;
   referredByCustomerId?: string | null;
+  notes?: string;
 };
 
 /**
@@ -73,6 +74,9 @@ export async function updateCustomer(
       address: (fields.address ?? "").trim(),
       source,
       referredByCustomerId,
+      // Catatan ikut diubah bila form mengirimnya (audit isian mati
+      // 2026-12-31: sebelumnya catatan hanya bisa diisi saat buat).
+      ...(fields.notes !== undefined ? { notes: fields.notes.trim() } : {}),
     })
     .where(eq(schema.customers.id, customerId));
   const describe = [phone ? `WA ${phone}` : "", email ? `email ${email}` : "", contactHandle ? `akun ${contactHandle}` : ""]

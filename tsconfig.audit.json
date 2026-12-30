@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@/db": ["./scripts/audit-shims/db.ts"],
+      "next/cache": ["./scripts/audit-shims/next-cache.ts"],
+      "next/navigation": ["./scripts/audit-shims/next-navigation.ts"],
+      "next/headers": ["./scripts/audit-shims/next-headers.ts"],
+      "@/*": ["./src/*"]
+    }
+  },
+  "include": ["scripts/audit-form-uji.ts", "scripts/audit-shims/**/*.ts", "src/**/*.ts"]
+}

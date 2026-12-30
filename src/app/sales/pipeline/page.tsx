@@ -107,7 +107,6 @@ export default async function SalesPipelinePage({ searchParams }: { searchParams
             <input type="hidden" name="category" value="eksisting" />
             <input type="hidden" name="touchType" value="personal" />
             <input type="hidden" name="opportunitySource" value="aktivitas_sales" />
-            <input type="hidden" name="attachExistingCustomer" value="1" />
             <Field label="Customer lama *" hint="Ketik sebagian nama/ID/nomor untuk mencari.">
               <MasterSearch name="customerId" required placeholder="Ketik nama / ID / nomor customer…" options={customers.filter((c) => c.id !== "CUST-RETAIL").map((c) => ({ id: c.id, label: c.name, hint: [c.phone, `${historyOf(c.id).count} order`, `AOV ${rp(historyOf(c.id).aov)}`].filter(Boolean).join(" · ") }))} />
             </Field>

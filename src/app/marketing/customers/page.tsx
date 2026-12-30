@@ -222,6 +222,10 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
                                 ))}
                               </select>
                             </label>
+                            <label className="text-[11px] font-semibold text-slate-500">
+                              Catatan
+                              <input name="notes" defaultValue={c.notes} className="mt-0.5 w-full rounded-lg border border-slate-200 px-2 py-1.5 text-xs font-normal" placeholder="Catatan pelanggan" />
+                            </label>
                             <p className="text-[11px] leading-snug text-slate-400">Minimal satu jalur kontak harus terisi — nomor WA, email, atau nama akun.</p>
                             <div><RowButton label="Simpan perubahan" /></div>
                           </form>

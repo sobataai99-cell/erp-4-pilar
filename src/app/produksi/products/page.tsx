@@ -1,24 +1,12 @@
 import { connection } from "next/server";
-import { redirect } from "next/navigation";
 import { loadProducts, loadBom, loadIncomeStreams } from "@/lib/data";
 import { hasDb } from "@/db";
 import { canManage } from "@/lib/rbac";
 import { createProduct } from "@/app/actions";
-import { updateProductTax } from "@/app/actions-inventory";
+import ProductTaxForm from "./ProductTaxForm";
 import { Card, CardHeader, PageHeader, TableWrap, Th, Td, Money, Empty, Field, inputCls, SubmitButton, NoDbNote, Badge } from "@/components/ui";
 
 type TaxClass = "kena_ppn" | "non_ppn" | "bebas_ppn";
-
-async function submitProductTax(formData: FormData) {
-  "use server";
-  const productId = String(formData.get("productId") ?? "");
-  const barcode = String(formData.get("barcode") ?? "");
-  const taxClass = String(formData.get("taxClass") ?? "kena_ppn") as TaxClass;
-  const isSerialized = String(formData.get("isSerialized") ?? "tidak") === "ya";
-  const r = await updateProductTax(productId, barcode, taxClass, isSerialized);
-  if (r.ok) redirect(`/produksi/products?pesan=ok&detail=${encodeURIComponent(`Produk ${productId} diperbarui.`)}`);
-  redirect(`/produksi/products?pesan=gagal&detail=${encodeURIComponent(r.error ?? "Gagal memperbarui produk.")}`);
-}
 
 const TAX_LABEL: Record<TaxClass, string> = { kena_ppn: "Kena PPn", non_ppn: "Non PPn", bebas_ppn: "Bebas PPn" };
 
@@ -82,30 +70,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
       {canEdit && hasDb && (
         <Card className="mt-3">
           <CardHeader title="Ubah barcode, pajak & nomor seri" sub="Barcode dipakai pencarian cepat di kasir (POS). Klasifikasi pajak menentukan PPn di faktur. Produk serialized memakai satu nomor seri per unit." />
-          <form action={submitProductTax} className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Field label="Produk">
-              <select name="productId" required className={inputCls}>
-                {enriched.map((p) => (
-                  <option key={p.id} value={p.id}>{p.name} ({p.id})</option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Barcode" hint="Boleh kosong bila produk tidak punya barcode."><input name="barcode" className={inputCls} placeholder="Mis. 8991234567890" /></Field>
-            <Field label="Klasifikasi pajak">
-              <select name="taxClass" className={inputCls}>
-                <option value="kena_ppn">Kena PPn</option>
-                <option value="non_ppn">Non PPn</option>
-                <option value="bebas_ppn">Bebas PPn</option>
-              </select>
-            </Field>
-            <Field label="Bernomor seri (serialized)">
-              <select name="isSerialized" className={inputCls}>
-                <option value="tidak">Tidak</option>
-                <option value="ya">Ya — satu unit satu nomor seri</option>
-              </select>
-            </Field>
-            <div className="sm:col-span-2 lg:col-span-4"><SubmitButton label="Simpan perubahan" /></div>
-          </form>
+          <ProductTaxForm products={enriched.map((p) => ({ id: p.id, name: p.name, barcode: p.barcode ?? "", taxClass: p.taxClass ?? "kena_ppn", isSerialized: Boolean(p.isSerialized) }))} />
         </Card>
       )}
       {canEdit && (
@@ -130,6 +95,8 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
               </select>
             </Field>
             <Field label="HPP awal / master (Rp)" hint="Rata-rata berjalan dihitung otomatis dari pembelian/produksi."><input name="costPrice" type="number" min="0" className={inputCls} placeholder="0" /></Field>
+            <Field label="Stok minimum" hint="Di bawah ini tampil peringatan stok kritis."><input name="minStock" type="number" min="0" className={inputCls} placeholder="0" /></Field>
+            <Field label="Catatan"><input name="notes" className={inputCls} placeholder="Catatan produk" /></Field>
             <div className="sm:col-span-2 lg:col-span-3"><SubmitButton label="Simpan produk" /></div>
           </form>
         </Card>
