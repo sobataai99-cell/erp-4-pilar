@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { loginAction, verifyTotpLoginAction } from "@/app/actions-auth";
+import PasswordInput from "@/components/PasswordInput";
 
 /**
  * Formulir login 2 langkah:
@@ -89,9 +90,8 @@ export default function LoginForm() {
               </label>
               <label className="block">
                 <span className="mb-1 block text-xs font-semibold tracking-wide text-slate-500 uppercase">Kata sandi</span>
-                <input
+                <PasswordInput
                   name="password"
-                  type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required

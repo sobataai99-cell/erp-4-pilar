@@ -8,6 +8,7 @@ import {
   disable2faAction,
 } from "@/app/actions-auth";
 import { Card, CardHeader, Field, inputCls, SubmitButton, Badge } from "@/components/ui";
+import PasswordInput from "@/components/PasswordInput";
 
 /** Formulir keamanan akun sendiri (client): ganti kata sandi + setup/matikan 2FA. */
 export default function KeamananClient({
@@ -93,13 +94,13 @@ export default function KeamananClient({
         <CardHeader title="Ganti kata sandi" sub={`Akun ${user.name} (${user.username}, ${user.role}). Kata sandi baru minimal 8 karakter.`} />
         <form onSubmit={submitPassword} className="grid gap-3 p-3">
           <Field label="Kata sandi lama">
-            <input name="oldPassword" type="password" required autoComplete="current-password" className={inputCls} />
+            <PasswordInput name="oldPassword" required autoComplete="current-password" className={inputCls} />
           </Field>
           <Field label="Kata sandi baru">
-            <input name="newPassword" type="password" required minLength={8} autoComplete="new-password" className={inputCls} />
+            <PasswordInput name="newPassword" required minLength={8} autoComplete="new-password" className={inputCls} />
           </Field>
           <Field label="Ulangi kata sandi baru">
-            <input name="confirmPassword" type="password" required minLength={8} autoComplete="new-password" className={inputCls} />
+            <PasswordInput name="confirmPassword" required minLength={8} autoComplete="new-password" className={inputCls} />
           </Field>
           {pwMsg && (
             <p className={`rounded-xl px-3 py-2 text-sm font-medium ${pwMsg.ok ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`} role="alert">

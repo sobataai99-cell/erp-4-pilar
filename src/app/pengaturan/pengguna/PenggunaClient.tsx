@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { createUserAction, updateUserAction, resetUserPasswordAction } from "@/app/actions-users";
 import { Card, CardHeader, Field, inputCls, SubmitButton, Badge, TableWrap, Th, Td, Empty } from "@/components/ui";
+import PasswordInput from "@/components/PasswordInput";
 import type { UserRow } from "@/lib/users";
 
 /** Formulir Manajemen Pengguna (client): buat, ubah, reset kata sandi. */
@@ -160,10 +161,10 @@ export default function PenggunaClient({
               </select>
             </Field>
             <Field label="Kata sandi awal" hint="Minimal 8 karakter.">
-              <input name="password" type="password" required minLength={8} autoComplete="new-password" className={inputCls} />
+              <PasswordInput name="password" required minLength={8} autoComplete="new-password" className={inputCls} />
             </Field>
             <Field label="Ulangi kata sandi awal">
-              <input name="confirmPassword" type="password" required minLength={8} autoComplete="new-password" className={inputCls} />
+              <PasswordInput name="confirmPassword" required minLength={8} autoComplete="new-password" className={inputCls} />
             </Field>
             {msgBox(createMsg)}
             <div>
@@ -237,10 +238,10 @@ export default function PenggunaClient({
             </select>
           </Field>
           <Field label="Kata sandi baru" hint="Minimal 8 karakter.">
-            <input name="password" type="password" required minLength={8} autoComplete="new-password" className={inputCls} />
+            <PasswordInput name="password" required minLength={8} autoComplete="new-password" className={inputCls} />
           </Field>
           <Field label="Ulangi kata sandi baru">
-            <input name="confirmPassword" type="password" required minLength={8} autoComplete="new-password" className={inputCls} />
+            <PasswordInput name="confirmPassword" required minLength={8} autoComplete="new-password" className={inputCls} />
           </Field>
           <div>
             <SubmitButton label={resetBusy ? "Mereset…" : "Reset kata sandi"} />
