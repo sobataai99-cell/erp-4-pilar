@@ -59,6 +59,19 @@ export default function StrukPage({ params }: { params: Promise<{ id: string }> 
             >
               Cetak Struk
             </button>
+            <button
+              type="button"
+              title="Pilih “Simpan sebagai PDF” pada dialog yang muncul"
+              onClick={() => {
+                const judulAsli = document.title;
+                document.title = `Struk-${id.replace(/[^a-zA-Z0-9-_]+/g, "-")}`;
+                window.addEventListener("afterprint", () => { document.title = judulAsli; }, { once: true });
+                window.print();
+              }}
+              className="rounded-xl bg-blue-800 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-900"
+            >
+              Jadikan PDF
+            </button>
             {data.sale.status === "dibatalkan" ? (
               <span className="rounded bg-rose-600 px-2 py-1 text-xs font-bold text-white">BATAL — penjualan ini sudah di-void</span>
             ) : (
