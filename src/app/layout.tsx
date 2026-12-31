@@ -33,7 +33,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
       </Suspense>
       <div className="pb-16 lg:pb-0 lg:pl-64">
         <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:py-8">{children}</main>
-        <footer className="mx-auto w-full max-w-6xl px-4 pb-8 text-xs leading-relaxed text-slate-400 sm:px-6">
+        <footer className="print:hidden mx-auto w-full max-w-6xl px-4 pb-8 text-xs leading-relaxed text-slate-400 sm:px-6">
           ERP 4 Pilar. Data contoh untuk demo; ganti dengan data perusahaan klien saat go-live.
           Setiap angka di dashboard dihitung dari data transaksi di database, bukan angka yang ditulis manual.
           <span className="mt-1 block">by RancangAlur</span>
