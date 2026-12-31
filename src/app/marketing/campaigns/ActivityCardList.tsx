@@ -5,6 +5,7 @@ import { Card, CardHeader, Badge, Empty, Field, inputCls } from "@/components/ui
 import type { ActivityChannelReport, ActivityReportDetail, SubActivityReport } from "@/lib/marketing-report";
 import type { MarketingActivity } from "@/lib/data";
 import { ReversalButton } from "@/components/ReversalButton";
+import { ActivityLinkChip, ActivityMediaFields, ActivityThumb } from "@/components/ActivityMedia";
 
 function fmtRp(n: number): string {
   return `Rp ${Math.round(n).toLocaleString("id-ID")}`;
@@ -403,6 +404,18 @@ export function ActivityCardList({
                 }
               />
 
+              {(activity.screenshotThumb || activity.contentUrl) && (
+                <div className="flex items-center gap-2.5 border-b border-slate-200 bg-white px-3 py-2">
+                  <ActivityThumb activityId={activity.id} thumb={activity.screenshotThumb} name={activity.name} />
+                  <div className="min-w-0">
+                    <ActivityLinkChip url={activity.contentUrl} />
+                    {activity.screenshotThumb && (
+                      <p className="mt-1 text-[11px] text-slate-500">Screenshot konten — klik gambar untuk versi jelas.</p>
+                    )}
+                  </div>
+                </div>
+              )}
+
               <SummaryStrip
                 views={rep.totalViews}
                 reach={rep.totalReach}
@@ -543,6 +556,12 @@ export function ActivityCardList({
                         )}
                       </div>
                     </div>
+                    {(activity.screenshotThumb || activity.contentUrl) && (
+                      <div className="flex items-center gap-2 border-b border-slate-100 px-3 py-1.5">
+                        <ActivityThumb activityId={activity.id} thumb={activity.screenshotThumb} name={activity.name} className="h-10 w-16" />
+                        <ActivityLinkChip url={activity.contentUrl} />
+                      </div>
+                    )}
 
                     <div className="grid grid-cols-1 gap-2 p-2.5 sm:grid-cols-2">
                       {ch.subActivities.map((sub) => (
@@ -707,6 +726,10 @@ export function ActivityCardList({
                     ))}
                   </select>
                 </Field>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <ActivityMediaFields defaultUrl={editingAct.contentUrl} defaultThumb={editingAct.screenshotThumb} />
               </div>
 
               <Field label="Catatan">

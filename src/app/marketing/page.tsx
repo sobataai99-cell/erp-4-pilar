@@ -14,6 +14,7 @@ import { loadActivityAwareness } from "@/lib/awareness";
 import { activityHierarchicalReport, campaignChannelReport, countedLeads } from "@/lib/marketing-report";
 import { Badge, Card, CardHeader, Empty, Stat } from "@/components/ui";
 import { DashboardFilters, DonutComposition, FunnelVisual, TrendBarChart } from "./ExecutiveCharts";
+import { ActivityLinkChip, ActivityThumb } from "@/components/ActivityMedia";
 
 function jakartaMonthNow(): string {
   return new Intl.DateTimeFormat("en-CA", {
@@ -264,6 +265,13 @@ export default async function MarketingPage({
       : []),
   ];
 
+  // Gambaran visual konten aktivitas (pilot link+screenshot 2026-12-31):
+  // thumbnail ringan dari aktivitas yang sama, klik untuk versi jelas.
+  const mediaActivities = [...filteredActivities]
+    .filter((a) => a.screenshotThumb || a.contentUrl)
+    .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""))
+    .slice(0, 8);
+
   return (
     <div className="space-y-3">
       {/* Header Eksekutif + Filter Periode & Channel */}
@@ -307,6 +315,37 @@ export default async function MarketingPage({
           variant="red"
         />
       </div>
+
+      {/* Gambaran visual: konten aktivitas terbaru berlink/berscreenshot */}
+      {mediaActivities.length > 0 && (
+        <Card>
+          <CardHeader
+            title="Konten Aktivitas Terbaru"
+            sub="Screenshot & link konten — klik gambar untuk versi jelas"
+            action={
+              <Link href="/marketing/campaigns?tab=aktivitas" className="rounded bg-white/15 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-white/25">
+                Aktivitas Marketing
+              </Link>
+            }
+          />
+          <div className="flex gap-2.5 overflow-x-auto p-3">
+            {mediaActivities.map((a) => (
+              <div key={a.id} className="w-36 shrink-0">
+                {a.screenshotThumb ? (
+                  <ActivityThumb activityId={a.id} thumb={a.screenshotThumb} name={a.name} className="h-20 w-36" />
+                ) : (
+                  <div className="flex h-20 w-36 items-center justify-center rounded-lg border border-dashed border-blue-300 bg-blue-50 px-2 text-center text-[11px] font-semibold text-blue-800">
+                    Tanpa screenshot
+                  </div>
+                )}
+                <p className="mt-1 truncate text-[11px] font-bold text-slate-900" title={a.name}>{a.name}</p>
+                <p className="truncate text-[11px] text-slate-500">{a.channel}</p>
+                <div className="mt-0.5"><ActivityLinkChip url={a.contentUrl} /></div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       {/* Baris 2: Funnel · Tren Lead & Omzet · Komposisi Lead */}
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">

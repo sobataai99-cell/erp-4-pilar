@@ -1347,6 +1347,12 @@ export const marketingActivities = pgTable("marketing_activities", {
   /** 0 = organik, terisi = berbayar (badge otomatis). */
   cost: integer("cost").notNull().default(0),
   notes: text("notes").notNull().default(""),
+  /** Link konten aktivitas (opsional, pilot Amir 2026-12-31). */
+  contentUrl: text("content_url").notNull().default(""),
+  /** Thumbnail screenshot konten (data URL JPEG kecil) untuk daftar/dashboard. */
+  screenshotThumb: text("screenshot_thumb").notNull().default(""),
+  /** Screenshot konten versi jelas (data URL JPEG terkompres), dimuat saat thumbnail diklik. */
+  screenshotData: text("screenshot_data").notNull().default(""),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

@@ -31,6 +31,7 @@ const activity: MarketingActivity = {
   id: "AKT-T", name: "Reels uji", category: "Campaign & Promosi", campaignId: "CMP-T",
   channel: "Instagram", activityType: "Reels", cost: 900000, notes: "", createdAt: "",
   channels: [{ channel: "Instagram", types: ["Reels"], cost: 900000 }],
+  contentUrl: "", screenshotThumb: "",
 };
 const awareness: ActivityAwarenessRow[] = [{
   id: 1, activityId: "AKT-T", channel: "Instagram", subActivity: "Reels",

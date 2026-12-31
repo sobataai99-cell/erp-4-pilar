@@ -87,6 +87,7 @@ const SECTIONS: { title: string; items: string[] }[] = [
       "Filter dan pilihan dibuat compact; begitu terpilih langsung jalan tanpa menekan tombol Filter/Terapkan.",
       "Keadaan yang bertentangan tidak boleh tampil bersamaan: pada filter waktu, memilih bulan otomatis mode bulan tertentu dan memilih Semua waktu membersihkan bulan.",
       "Bulan dan tahun dipilih dari satu kotak yang sama: kotak menampilkan pilihan sekarang (Semua waktu atau mis. Des 2026), diklik membuka kalender tahunan (geser tahun + grid bulan Jan–Des); berlaku di semua model filter (pipeline, Campaign, Aktivitas, Distribusi Target, Pajak). Bar filter satu baris compact: Cari, kotak waktu, status/filter khusus tiap menu, dan Reset sejajar.",
+      "Tiap Aktivitas Marketing boleh diberi link konten dan/atau screenshot kontennya (pilot ERP 31 Des 2026) supaya dashboard ada gambaran visual. Satu sumber melekat aktivitas: daftar aktivitas, dashboard campaign, dan Ringkasan Marketing membaca dari aktivitas yang sama, tanpa dobel isian. Gambar otomatis dikompres saat unggah (thumbnail ringan di daftar, klik untuk versi jelas) dan disimpan di database ERP yang sama.",
     ],
   },
 ];

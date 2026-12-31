@@ -100,7 +100,7 @@ export type IncomeStream = { id: string; name: string; kind: string; active: boo
 export type StreamTarget = { id: number; period: string; streamId: string; targetNew: number; targetExisting: number };
 export type CampaignChannel = { id: number; campaignId: string; channel: string; activity: string; budget: number; spent: number; targetLead: number; active: boolean };
 export type MarketingActivityChannel = { channel: string; types: string[]; cost: number };
-export type MarketingActivity = { id: string; name: string; category: string; campaignId: string; channel: string; activityType: string; cost: number; notes: string; createdAt: string; channels: MarketingActivityChannel[] };
+export type MarketingActivity = { id: string; name: string; category: string; campaignId: string; channel: string; activityType: string; cost: number; notes: string; createdAt: string; channels: MarketingActivityChannel[]; contentUrl: string; screenshotThumb: string };
 export type ActivityType = { id: number; channel: string; name: string; active: boolean };
 export type LeadTouch = { id: number; leadId: string; channel: string; campaignId: string; activityId: string; note: string; createdAt: string };
 export type OtherIncome = { id: string; date: string; description: string; amount: number; streamId: string; journalEntryId: string };
@@ -885,7 +885,22 @@ export async function loadCampaignChannels(): Promise<CampaignChannel[]> {
 export async function loadMarketingActivities(): Promise<MarketingActivity[]> {
   if (db) { try {
     const [rows, channelRows] = await Promise.all([
-      db.select().from(schema.marketingActivities),
+      // Screenshot versi jelas sengaja tidak ikut dimuat di daftar/
+      // dashboard (hanya thumbnail ringan); versi jelas dimuat
+      // terpisah lewat /api/aktivitas-screenshot/[id] saat diklik.
+      db.select({
+        id: schema.marketingActivities.id,
+        name: schema.marketingActivities.name,
+        category: schema.marketingActivities.category,
+        campaignId: schema.marketingActivities.campaignId,
+        channel: schema.marketingActivities.channel,
+        activityType: schema.marketingActivities.activityType,
+        cost: schema.marketingActivities.cost,
+        notes: schema.marketingActivities.notes,
+        contentUrl: schema.marketingActivities.contentUrl,
+        screenshotThumb: schema.marketingActivities.screenshotThumb,
+        createdAt: schema.marketingActivities.createdAt,
+      }).from(schema.marketingActivities),
       db.select().from(schema.marketingActivityChannels).catch(() => []),
     ]);
     return rows.map((r) => {
@@ -893,7 +908,7 @@ export async function loadMarketingActivities(): Promise<MarketingActivity[]> {
       const channels: MarketingActivityChannel[] = mine.length
         ? mine.map((c) => ({ channel: c.channel, types: c.activityTypes.split(",").map((t) => t.trim()).filter(Boolean), cost: c.cost }))
         : [{ channel: r.channel, types: r.activityType ? [r.activityType] : [], cost: r.cost }];
-      return { id: r.id, name: r.name, category: r.category, campaignId: r.campaignId ?? "", channel: channels.map((c) => c.channel).join(", "), activityType: channels.flatMap((c) => c.types).join(", "), cost: channels.reduce((sum, c) => sum + c.cost, 0), notes: r.notes, createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : String(r.createdAt ?? ""), channels };
+      return { id: r.id, name: r.name, category: r.category, campaignId: r.campaignId ?? "", channel: channels.map((c) => c.channel).join(", "), activityType: channels.flatMap((c) => c.types).join(", "), cost: channels.reduce((sum, c) => sum + c.cost, 0), notes: r.notes, createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : String(r.createdAt ?? ""), channels, contentUrl: r.contentUrl ?? "", screenshotThumb: r.screenshotThumb ?? "" };
     });
   } catch {} }
   return [];

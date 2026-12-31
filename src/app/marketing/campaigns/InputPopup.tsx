@@ -4,6 +4,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Field, inputCls } from "@/components/ui";
 import { CampaignChannelPicker, ActivityMultiChannelFields } from "./CampaignForms";
+import { ActivityMediaFields } from "@/components/ActivityMedia";
 
 /**
  * Tombol Input pojok kanan atas + pop-up form input (pilihan B Amir
@@ -121,6 +122,7 @@ export function InputPopup({
                       </select>
                     </Field>
                     <ActivityMultiChannelFields channels={channels} activityTypes={activityTypes} />
+                    <ActivityMediaFields />
                     <Field label="Catatan"><input name="notes" className={inputCls} /></Field>
                   </>
                 )}

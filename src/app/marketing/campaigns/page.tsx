@@ -18,6 +18,7 @@ import { InputPopup } from "./InputPopup";
 import { parseTimeFilter, leadInTimeFilter } from "@/components/TimeFilterFields";
 import { TimeFilterPanel } from "@/components/TimeFilterPanel";
 import { AutoSearchInput, AutoSelect } from "@/components/AutoFilter";
+import { ActivityLinkChip, ActivityThumb } from "@/components/ActivityMedia";
 
 const ACTIVITY_PLACEHOLDER: Record<string, string> = {
   WhatsApp: "Contoh: Broadcast promo ke customer lama",
@@ -320,8 +321,12 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                                   return (
                                     <div key={rep.activity.id} className="rounded-lg border border-slate-200 bg-white p-2">
                                       <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1">
-                                        <span className="text-xs font-bold text-slate-900">
-                                          {rep.activity.name} <span className="font-normal text-slate-400">({rep.activity.id})</span>
+                                        <span className="flex min-w-0 items-center gap-2">
+                                          <ActivityThumb activityId={rep.activity.id} thumb={rep.activity.screenshotThumb} name={rep.activity.name} className="h-9 w-14" />
+                                          <span className="text-xs font-bold text-slate-900">
+                                            {rep.activity.name} <span className="font-normal text-slate-400">({rep.activity.id})</span>
+                                          </span>
+                                          <ActivityLinkChip url={rep.activity.contentUrl} />
                                         </span>
                                         <span className="text-[11px] font-semibold text-slate-600">
                                           {chRep.views.toLocaleString("id-ID")} views · {chRep.leadsTotal} lead · {rp(chRep.cost)}

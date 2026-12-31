@@ -17,6 +17,7 @@ import { ACTIVITY_CATEGORIES, CAMPAIGN_TYPES, CHANNELS } from "@/lib/catalog";
 import { HANDBOOK_MODULES, packageKeys, withDependencies } from "@/lib/handbook";
 import { todayStr } from "@/lib/data";
 import { setSetting } from "@/lib/settings";
+import { normalizeContentUrl, validScreenshotPair } from "@/lib/activity-media";
 
 function str(v: FormDataEntryValue | null): string { return typeof v === "string" ? v.trim() : ""; }
 function num(v: FormDataEntryValue | null): number { const n = Number(v); return Number.isFinite(n) ? Math.round(n) : 0; }
@@ -249,11 +250,19 @@ export async function createMarketingActivity(formData: FormData): Promise<boole
   const rows = await db.select({ id: schema.marketingActivities.id }).from(schema.marketingActivities);
   const id = await nextDocId("AKT", rows.map((r) => r.id));
   const cost = channelInputs.reduce((sum, c) => sum + c.cost, 0);
+  // Link + screenshot konten opsional (pilot 2026-12-31), satu sumber
+  // melekat aktivitas. Gambar sudah dikompres browser; server
+  // memeriksa ulang bentuk + ukurannya.
+  const contentUrl = normalizeContentUrl(str(formData.get("contentUrl")));
+  const screenshotData = str(formData.get("screenshotData"));
+  const screenshotThumb = str(formData.get("screenshotThumb"));
+  if (contentUrl === null || !validScreenshotPair(screenshotData, screenshotThumb)) return false;
   await db.insert(schema.marketingActivities).values({
     id, companyId: 1, name, category, campaignId,
     channel: channelInputs.map((c) => c.channel).join(", "),
     activityType: channelInputs.flatMap((c) => c.types).join(", "),
     cost, notes: str(formData.get("notes")),
+    contentUrl, screenshotThumb, screenshotData,
   });
   for (const input of channelInputs) {
     await db.insert(schema.marketingActivityChannels).values({
@@ -367,6 +376,18 @@ export async function updateMarketingActivity(formData: FormData): Promise<boole
   if (channelInputs.some((c) => c.types.length === 0)) return false;
 
   const totalCost = channelInputs.reduce((sum, c) => sum + c.cost, 0);
+  // Link + screenshot konten (pilot 2026-12-31): link mengikuti isian
+  // form; screenshot hanya berubah bila unggah baru atau dihapus,
+  // selain itu yang lama dipertahankan.
+  const contentUrl = normalizeContentUrl(str(formData.get("contentUrl")));
+  const screenshotData = str(formData.get("screenshotData"));
+  const screenshotThumb = str(formData.get("screenshotThumb"));
+  if (contentUrl === null || !validScreenshotPair(screenshotData, screenshotThumb)) return false;
+  const screenshotPatch = str(formData.get("screenshotRemove")) === "1"
+    ? { screenshotThumb: "", screenshotData: "" }
+    : screenshotData
+      ? { screenshotThumb, screenshotData }
+      : {};
   await db
     .update(schema.marketingActivities)
     .set({
@@ -376,6 +397,8 @@ export async function updateMarketingActivity(formData: FormData): Promise<boole
       channel: channelInputs.map((c) => c.channel).join(", "),
       activityType: channelInputs.flatMap((c) => c.types).join(", "),
       cost: totalCost,
+      contentUrl,
+      ...screenshotPatch,
     })
     .where(eq(schema.marketingActivities.id, activityId));
 

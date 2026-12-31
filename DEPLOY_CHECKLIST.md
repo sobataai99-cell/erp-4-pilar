@@ -1229,3 +1229,45 @@ yang sama).
   persis baseline, target satu kali, void POS Retail, batal pembayaran,
   retur pembelian hutang lunas, batal payroll, approval besar, jurnal
   debit=kredit, neraca selisih Rp0. Build + TypeScript bersih.
+
+## Pilot Link + Screenshot Aktivitas Marketing (2026-12-31)
+
+- Perintah Amir: tiap aktivitas diberikan link-nya atau screenshot
+  kontennya sehingga dashboard ada gambaran lebih menarik; kerjakan
+  di ERP dulu, kalau sudah oke baru konfirmasi semua aplikasi.
+  Aplikasi lain TIDAK disentuh.
+- Cek kode terbaru: head remote b1e075ad sama persis sync record
+  51 entri (awal + akhir), tidak ada perbaikan di luar Muse yang
+  baru, tidak ada yang tertimpa.
+- Penyimpanan: database ERP yang sama (pola gambar QRIS yang sudah
+  ada), tanpa layanan baru. Gambar dikompres di browser saat unggah:
+  versi jelas maks 1280px JPEG (kualitas turun bertahap bila masih
+  besar, server menolak di atas ±675 KB) + thumbnail maks 360px
+  ringan. Daftar/dashboard hanya memuat thumbnail; versi jelas
+  dimuat terpisah /api/aktivitas-screenshot/[id] wajib login saat
+  thumbnail diklik.
+- Form Input Aktivitas (pop-up gaya ERP) + Edit Aktivitas tambah
+  Link Konten URL opsional + unggah Screenshot Konten opsional,
+  simbol ? keterangan, pratinjau thumbnail + ukuran hasil kompres,
+  hapus screenshot. Link tanpa skema dianggap https, hanya
+  http/https. Edit tanpa unggah baru mempertahankan screenshot lama.
+- Tampil satu sumber melekat aktivitas: kartu Aktivitas Marketing
+  (per aktivitas + per channel) thumbnail + chip Link konten,
+  dashboard Campaign & Promosi thumbnail kecil + chip di sub-aktivitas
+  channel, Ringkasan Marketing strip compact "Konten Aktivitas
+  Terbaru" (8 terakhir berlink/berscreenshot). Gaya Aktivitas yang
+  sudah cocok tidak diubah selain tambahan ini; Aturan & Keputusan
+  diperbarui.
+- Migrasi 0019_aktivitas-link-screenshot.sql (content_url,
+  screenshot_thumb, screenshot_data di marketing_activities)
+  diterapkan manual ke Neon + terverifikasi sebelum push.
+- Uji: tsc + build bersih; baru scripts/test-aktivitas-media.ts
+  23/23 lawan server uji lokal 3105 (berlink+berscreenshot, tanpa
+  keduanya, link rusak + gambar raksasa ditolak, loader hanya
+  thumbnail, edit pertahankan/hapus, daftar + Ringkasan tampil,
+  pop-up input berisian baru, API versi jelas login/anon/palsu/404,
+  cleanup aktivitas + gambar uji bersih, target Desember utuh
+  Rp35jt = New Rp5jt + Eksisting Rp30jt); regresi
+  test-submenu-campaign-http 14/14 + test-filter-otomatis-http
+  20/20. Server uji dimatikan per-PID.
+- BELUM push — menunggu konfirmasi segar Amir pegang HP.
